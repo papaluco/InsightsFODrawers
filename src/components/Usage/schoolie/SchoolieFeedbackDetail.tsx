@@ -2,7 +2,8 @@ import React, { useEffect } from 'react';
 import { X, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { FeedbackRecord } from '../../../types/feedbackTypes';
 import { SCHOOLIE_USER_NAMES, SCHOOLIE_DISTRICT_NAMES } from '../../../data/mockSchoolieUsageData';
-import { getPromptName, getPromptTypeDisplay, getReasonDisplay } from '../feedback/feedbackHelpers';
+import { getPromptName, getPromptTypeDisplay, getReasonDisplay } from '../../Settings/Feedback/feedbackHelpers';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   record: FeedbackRecord | null;
@@ -90,10 +91,10 @@ const SchoolieFeedbackDetail: React.FC<Props> = ({ record, isOpen, onClose }) =>
                 <dl>
                   <Row label="User" value={userName} />
                   <Row label="District" value={districtName} />
-                  <Row label="Platform" value={record.platform} />
+                  <Row label="Platform" value={formatPlatform(record.platform)} />
                   <Row label="Prompt Type" value={getPromptTypeDisplay(record.sourceEntryPoint)} />
                   <Row label="Prompt Name" value={getPromptName(record)} />
-                  <Row label="Version" value={`v${record.promptVersion}`} />
+                  <Row label="Version" value={record.promptVersion != null ? `v${record.promptVersion}` : undefined} />
                   <Row label="KPI" value={record.kpiIdentifier} />
                   <Row label="Date Range" value={ctx.dateRange as string} />
                   <Row label="Site" value={ctx.siteName as string} />

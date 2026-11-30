@@ -1,25 +1,26 @@
 import React, { useMemo } from 'react';
 import { FeedbackRecord } from '../../../types/feedbackTypes';
 import FeedbackPieChart, { PieDataItem } from './FeedbackPieChart';
-import { getPromptTypeDisplay } from './feedbackHelpers';
+import { getAreaLabel } from './feedbackHelpers';
+import { classifyFeedback } from '../../../services/feedbackCatalog';
 
 interface Props {
   data: FeedbackRecord[];
-  onSegmentClick?: (promptType: string) => void;
+  onSegmentClick?: (area: string) => void;
 }
 
-const FeedbackByPromptTypeChart: React.FC<Props> = ({ data, onSegmentClick }) => {
+const FeedbackByAreaChart: React.FC<Props> = ({ data, onSegmentClick }) => {
   const chartData = useMemo<PieDataItem[]>(() => {
     const map = new Map<string, { helpful: number; notHelpful: number }>();
     data.forEach(r => {
-      const key = r.sourceEntryPoint;
+      const key = classifyFeedback(r).area;
       const cur = map.get(key) ?? { helpful: 0, notHelpful: 0 };
       if (r.feedbackValue === 'thumbs_up') cur.helpful++;
       else cur.notHelpful++;
       map.set(key, cur);
     });
     return [...map.entries()].map(([key, counts]) => ({
-      name: getPromptTypeDisplay(key),
+      name: getAreaLabel(key),
       value: counts.helpful + counts.notHelpful,
       helpful: counts.helpful,
       notHelpful: counts.notHelpful,
@@ -37,10 +38,10 @@ const FeedbackByPromptTypeChart: React.FC<Props> = ({ data, onSegmentClick }) =>
   return (
     <FeedbackPieChart
       data={chartData}
-      title="Feedback by Prompt Type"
+      title="Feedback by Area"
       onSegmentClick={handleClick}
     />
   );
 };
 
-export default FeedbackByPromptTypeChart;
+export default FeedbackByAreaChart;

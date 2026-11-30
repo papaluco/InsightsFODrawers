@@ -14,6 +14,14 @@ export async function getPrompts(): Promise<SchooliePrompt[]> {
   return [...promptStore];
 }
 
+/**
+ * Current version of a Schoolie prompt in the prompt library, or null if the prompt isn't in the
+ * library. Recorded with feedback and telemetry so ratings can be compared across prompt versions.
+ */
+export function getCurrentPromptVersion(promptId: string): number | null {
+  return promptStore.find(p => p.id === promptId)?.version ?? null;
+}
+
 export async function getAllVersions(): Promise<SchoolieVersion[]> {
   await delay(75);
   return [...versionStore];

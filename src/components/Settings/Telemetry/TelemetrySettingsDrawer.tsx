@@ -7,7 +7,7 @@ import type {
 } from '../../../telemetry/types';
 import { TelemetryConfigResolver } from '../../../telemetry';
 import { MultiSelectDropdown } from '../../Common/MultiSelectDropdown';
-import FeedbackKPICard from '../../Usage/feedback/FeedbackKPICard';
+import FeedbackKPICard from '../Feedback/FeedbackKPICard';
 import { TAB_TAILWIND , USAGE_ICONS } from '../../Usage/common/usageHelpers';
 
 interface DistrictOption {

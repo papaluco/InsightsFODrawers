@@ -3,6 +3,7 @@ import { X, Eye, Play, Download, Mail, Share2, Settings } from 'lucide-react';
 import { ReportUsageEvent, ReportEventType } from '../../../types/reportUsageTypes';
 import { getUsageEventFriendlyName } from '../../../constants/usageEventTypes';
 import { REPORT_USER_NAMES, REPORT_DISTRICT_NAMES } from '../../../data/mockReportUsageData';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   event: ReportUsageEvent | null;
@@ -83,7 +84,7 @@ const ReportEventDetailDrawer: React.FC<Props> = ({ event, isOpen, onClose }) =>
                 <dl>
                   <Row label="User" value={userName} />
                   <Row label="District" value={districtName} />
-                  <Row label="Platform" value={event.platform} />
+                  <Row label="Platform" value={formatPlatform(event.platform)} />
                   <Row label="Session" value={event.sessionId} />
                   <Row label="Timestamp" value={new Date(event.timestamp).toLocaleString()} />
                 </dl>

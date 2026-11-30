@@ -26,7 +26,7 @@ import {
 import {
   TOPIC_COLORS, TOPIC_TAILWIND, TAB_COLORS, USAGE_ICONS, fmtDate,
 } from '../common/usageHelpers';
-import FeedbackKPICard from '../feedback/FeedbackKPICard';
+import FeedbackKPICard from '../../Settings/Feedback/FeedbackKPICard';
 import SchoolieUserListDrawer from './SchoolieUserListDrawer';
 import SchoolieDistrictListDrawer from './SchoolieDistrictListDrawer';
 import SchoolieDistrictDetailDrawer from './SchoolieDistrictDetailDrawer';

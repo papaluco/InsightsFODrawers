@@ -3,7 +3,8 @@ import { X, Zap } from 'lucide-react';
 import { MenuUserStatRow, MenuSessionRow } from '../../../types/menuUsageTypes';
 import { fmtDate, TAB_COLORS, TAB_TAILWIND, USAGE_ICONS } from '../common/usageHelpers';
 import MenuSessionGrid from './MenuSessionGrid';
-import FeedbackKPICard from '../feedback/FeedbackKPICard';
+import FeedbackKPICard from '../../Settings/Feedback/FeedbackKPICard';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   user: MenuUserStatRow | null;
@@ -71,7 +72,7 @@ const MenuUserDetailDrawer: React.FC<Props> = ({
               </h3>
               {user && (
                 <p className="text-xs text-gray-400">
-                  {user.districtName} · {user.platform}
+                  {user.districtName} · {formatPlatform(user.platform)}
                 </p>
               )}
             </div>

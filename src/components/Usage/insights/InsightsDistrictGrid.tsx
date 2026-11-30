@@ -9,6 +9,7 @@ import { getEngagementTier, calcInsightsDistrictScore, EngagementTier } from '..
 import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';
 import { CSVExpButton } from '../../Downloading/CSVGen/CSVExpButton';
 import type { ICSVReportData } from '../../Downloading/CSVGen/CSVContract';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 function CollapseChevron({ expanded }: { expanded: boolean }) {
   return (
@@ -40,8 +41,8 @@ const COLUMNS: ColDef[] = [
   },
   {
     key: 'platform', label: 'Platform', defaultVisible: true,
-    sortValue: r => r.platform, getValue: r => r.platform,
-    render: r => <span className="text-sm text-slate-500">{r.platform}</span>,
+    sortValue: r => formatPlatform(r.platform), getValue: r => formatPlatform(r.platform),
+    render: r => <span className="text-sm text-slate-500">{formatPlatform(r.platform)}</span>,
   },
   {
     key: 'activeUsers', label: 'Active Users', defaultVisible: true,

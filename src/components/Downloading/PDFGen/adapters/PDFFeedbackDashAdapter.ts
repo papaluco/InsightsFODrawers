@@ -1,27 +1,32 @@
 import { IPDFDashReportData } from '../PDFDashContract';
 import { FeedbackRecord } from '../../../../types/feedbackTypes';
 import { USER_DISPLAY_NAMES, DISTRICT_DISPLAY_NAMES } from '../../../../data/mockFeedbackData';
-import { getPromptName, getPromptTypeDisplay, pct } from '../../../Usage/feedback/feedbackHelpers';
+import { pct } from '../../../Settings/Feedback/feedbackHelpers';
+import { classifyFeedback, getItemFullLabel } from '../../../../services/feedbackCatalog';
 
-export const prepareFeedbackDashPDFData = (data: FeedbackRecord[]): IPDFDashReportData => {
+/** @param filterChips the active dashboard filters; printed in the subtitle so the PDF says what it covers */
+export const prepareFeedbackDashPDFData = (
+  data: FeedbackRecord[],
+  filterChips: { label: string; value: string }[] = []
+): IPDFDashReportData => {
   const total = data.length;
   const helpfulCount = data.filter(r => r.feedbackValue === 'thumbs_up').length;
   const notHelpfulCount = total - helpfulCount;
 
-  // By prompt type
+  // By area
   const byType = new Map<string, { helpful: number; total: number }>();
   data.forEach(r => {
-    const key = getPromptTypeDisplay(r.sourceEntryPoint);
+    const key = classifyFeedback(r).areaLabel;
     const entry = byType.get(key) ?? { helpful: 0, total: 0 };
     entry.total++;
     if (r.feedbackValue === 'thumbs_up') entry.helpful++;
     byType.set(key, entry);
   });
 
-  // By prompt name
+  // By item
   const byPrompt = new Map<string, { helpful: number; total: number }>();
   data.forEach(r => {
-    const key = getPromptName(r);
+    const key = getItemFullLabel(classifyFeedback(r).item);
     const entry = byPrompt.get(key) ?? { helpful: 0, total: 0 };
     entry.total++;
     if (r.feedbackValue === 'thumbs_up') entry.helpful++;
@@ -54,8 +59,13 @@ export const prepareFeedbackDashPDFData = (data: FeedbackRecord[]): IPDFDashRepo
       .map(([name, v]) => [name, v.total, v.helpful, notHelpfulCount >= 0 ? v.total - v.helpful : 0, pct(v.helpful, v.total)]);
 
   return {
-    reportTitle: 'Schoolie Feedback Dashboard',
-    subTitle: `${total} feedback record${total !== 1 ? 's' : ''} — ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`,
+    reportTitle: 'Product Feedback Dashboard',
+    subTitle: [
+      `${total} feedback record${total !== 1 ? 's' : ''} — ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`,
+      filterChips.length > 0
+        ? `Filtered by ${filterChips.map(c => `${c.label}: ${c.value}`).join(' · ')}`
+        : 'All feedback',
+    ].join(' — '),
     districtName: 'Katy ISD',
     generatedBy: {
       userName: 'Johnathon',
@@ -84,16 +94,16 @@ export const prepareFeedbackDashPDFData = (data: FeedbackRecord[]): IPDFDashRepo
       },
       {
         id: 'by-type',
-        title: 'Feedback by Prompt Type',
+        title: 'Feedback by Area',
         type: 'table',
-        headers: ['Prompt Type', 'Total', 'Helpful', 'Not Helpful', '% Helpful'],
+        headers: ['Area', 'Total', 'Helpful', 'Not Helpful', '% Helpful'],
         rows: toSortedRows(byType),
       },
       {
         id: 'by-prompt',
-        title: 'Feedback by Prompt Name',
+        title: 'Feedback by Item',
         type: 'table',
-        headers: ['Prompt Name', 'Total', 'Helpful', 'Not Helpful', '% Helpful'],
+        headers: ['Item', 'Total', 'Helpful', 'Not Helpful', '% Helpful'],
         rows: toSortedRows(byPrompt),
       },
       {

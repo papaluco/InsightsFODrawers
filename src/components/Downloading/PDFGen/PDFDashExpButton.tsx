@@ -16,7 +16,7 @@ export const PDFDashExpButton: React.FC<PDFDashExpButtonProps> = ({ data, onClos
       .toISOString()
       .replace(/[:.]/g, '-')
       .slice(0, 19);
-    return `Schoolie_Feedback_Dashboard_${district}_${timestamp}.pdf`;
+    return `Product_Feedback_Dashboard_${district}_${timestamp}.pdf`;
   };
 
   return (

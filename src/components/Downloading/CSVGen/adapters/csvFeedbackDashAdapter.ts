@@ -2,7 +2,8 @@ import { ICSVReportData } from '../CSVContract';
 import { FeedbackRecord } from '../../../../types/feedbackTypes';
 import { FEEDBACK_COLUMNS } from './csvFeedbackUsageAdapter';
 
-export const CSVFeedbackDashAdapter = (data: FeedbackRecord[]): ICSVReportData => {
+/** @param filtered true when `data` is a filtered subset — reflected in the file name */
+export const CSVFeedbackDashAdapter = (data: FeedbackRecord[], filtered = false): ICSVReportData => {
   const district = 'Katy_ISD';
   const allKeys = FEEDBACK_COLUMNS.map(c => c.key);
   const headers = FEEDBACK_COLUMNS.map(c => c.label);
@@ -22,7 +23,7 @@ export const CSVFeedbackDashAdapter = (data: FeedbackRecord[]): ICSVReportData =
     .slice(0, 19);
 
   return {
-    fileName: `Schoolie_Feedback_Full_${district}_${timestamp}.csv`,
+    fileName: `Product_Feedback_${filtered ? 'Filtered' : 'Full'}_${district}_${timestamp}.csv`,
     headers,
     rows,
   };

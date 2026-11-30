@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { X, ChevronLeft, CheckCircle2, AlertCircle, Lightbulb, Loader2, AlertTriangle, Inbox, RotateCcw } from 'lucide-react';
 import { SchoolieIcon, SparklesIcon } from '../Common/Icons';
 import { KPIKey, AIResponsePayload } from '../../types/SchoolieTypes';
-import { getKPIAnalysis } from '../../services/schoolieService';
+import { getKPIAnalysis, getCurrentPromptVersion } from '../../services/schoolieService';
+import { KPI_CATALOG } from '../../services/feedbackCatalog';
 import { ProductFeedback } from '../Feedback/ProductFeedback';
 import { telemetry } from '../../telemetry';
 import { MOCK_CURRENT_USER } from '../../data/mockCurrentUser';
@@ -34,6 +35,9 @@ export const AIKPIDrawer: React.FC<AIKPIDrawerProps> = ({
   dateRange,
   siteName,
 }) => {
+  // Schoolie prompt that analyzes this KPI, and its current library version
+  const schooliePromptId = KPI_CATALOG.find(k => k.key === kpiKey)?.schooliePromptId ?? kpiKey;
+  const promptVersion = getCurrentPromptVersion(schooliePromptId);
   const [drawerState, setDrawerState] = useState<DrawerState>('loading');
   const [response, setResponse] = useState<AIResponsePayload | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -66,7 +70,7 @@ export const AIKPIDrawer: React.FC<AIKPIDrawerProps> = ({
       properties: {
         analysisIdentifier: kpiKey,
         sourceEntryPoint: 'KpiDrawer',
-        promptVersion: 1,
+        promptVersion,
         modelVersion: 'gpt-4o',
       },
     });
@@ -112,7 +116,7 @@ export const AIKPIDrawer: React.FC<AIKPIDrawerProps> = ({
       cancelled = true;
       timer.cancel();
     };
-  }, [isOpen, kpiKey, retryKey]);
+  }, [isOpen, kpiKey, promptVersion, retryKey]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -290,7 +294,10 @@ export const AIKPIDrawer: React.FC<AIKPIDrawerProps> = ({
                   feedbackType='Schoolie'
                   variant='drawer'
                   sourceEntryPoint='KpiDrawer'
-                  analysisIdentifier='Schoolie'
+                  analysisIdentifier={schooliePromptId}
+                  kpiIdentifier={kpiKey}
+                  promptVersion={promptVersion}
+                  drawerType='District'
                 />
               </div>
             </div>

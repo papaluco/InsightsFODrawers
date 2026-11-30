@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { X, Target, ChevronDown, Download } from 'lucide-react';
 import { SchoolieIcon } from '../../Common/Icons';
 import { KPIAbout } from '../KPIAbout';
+import { ProductFeedback } from '../../Feedback/ProductFeedback';
 
 // DEMO ONLY: static layout with hardcoded dummy values. Nothing here is calculated.
 interface WasteDrawerProps {
@@ -165,6 +166,15 @@ export const WasteDrawer: React.FC<WasteDrawerProps> = ({
 
             <KPIAbout
               content="Waste measures the amount and financial value of food produced but not served or returned to stock. Actual waste is calculated from recorded waste portions and their associated portion costs and is compared with expected waste to identify the difference in waste performance."
+            />
+
+            <ProductFeedback
+              feedbackType='Insights'
+              variant='drawer'
+              sourceEntryPoint='KpiDrawer'
+              analysisIdentifier='WASTE'
+              kpiIdentifier='WASTE'
+              drawerType='District'
             />
           </div>
         </div>

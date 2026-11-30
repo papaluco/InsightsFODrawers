@@ -145,6 +145,8 @@ export function SingleSchoolENPDrawer({
             variant='drawer'
             sourceEntryPoint='KpiDrawer'
             analysisIdentifier='ENP_SingleSchool'
+            kpiIdentifier='ENP'
+            drawerType='Site'
           />
         </div>
       </div>

@@ -7,6 +7,7 @@ import { FilterIcon, SettingsIcon, AlertIcon } from '../../Common/Icons';
 import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';
 import { CSVExpButton } from '../../Downloading/CSVGen/CSVExpButton';
 import type { ICSVReportData } from '../../Downloading/CSVGen/CSVContract';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   data: AppUserStatRow[];
@@ -40,7 +41,7 @@ function getCsvValue(row: AppUserStatRow, key: ColKey): string {
   switch (key) {
     case 'userName':           return row.userName;
     case 'districtName':       return row.districtName;
-    case 'platform':           return row.platform;
+    case 'platform':           return formatPlatform(row.platform);
     case 'sessions':           return String(row.sessions);
     case 'eventCount':         return String(row.eventCount);
     case 'lastActive':         return fmtDate(row.lastActive);
@@ -271,7 +272,7 @@ const AppUserGrid: React.FC<Props> = ({ data, onRowClick, onUserClick, onSession
                         >
                           {col.key === 'userName' && <span className="font-medium text-slate-700">{row.userName}</span>}
                           {col.key === 'districtName' && row.districtName}
-                          {col.key === 'platform' && row.platform}
+                          {col.key === 'platform' && formatPlatform(row.platform)}
                           {col.key === 'sessions' && (
                             <button
                               onClick={e => { e.stopPropagation(); onSessionsClick?.(row); }}

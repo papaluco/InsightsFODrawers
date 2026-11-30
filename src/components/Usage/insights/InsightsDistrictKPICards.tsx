@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Building2, Users, Layers, Activity, CheckCircle2, AlertCircle } from 'lucide-react';
 import { InsightsDistrictStatRow } from '../../../types/insightsUsageTypes';
-import FeedbackKPICard from '../feedback/FeedbackKPICard';
+import FeedbackKPICard from '../../Settings/Feedback/FeedbackKPICard';
 
 function CollapseChevron({ expanded }: { expanded: boolean }) {
   return (

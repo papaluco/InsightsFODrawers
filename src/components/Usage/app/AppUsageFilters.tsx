@@ -101,7 +101,7 @@ const AppUsageFiltersBar: React.FC<Props> = ({ filters, onChange, allEvents }) =
               className="text-sm border border-gray-200 rounded-lg px-2 py-1.5 bg-white focus:ring-2 focus:ring-teal-200 focus:border-teal-400 outline-none"
             >
               <option value="">All</option>
-              <option value="SchoolCafe">SchoolCafe</option>
+              <option value="SchoolCafe">SchoolCafé</option>
               <option value="PrimeroEdge">PrimeroEdge</option>
             </select>
           </div>

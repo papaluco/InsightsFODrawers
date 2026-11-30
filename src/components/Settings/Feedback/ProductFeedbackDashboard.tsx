@@ -1,6 +1,7 @@
 import React, { useMemo, useState, lazy, Suspense } from 'react';
 import { FeedbackRecord } from '../../../types/feedbackTypes';
-import { DashboardFilters, applyFilters, getPromptName, getPromptTypeDisplay } from './feedbackHelpers';
+import { DashboardFilters, applyFilters, getAreaLabel } from './feedbackHelpers';
+import { classifyFeedback, getItemLabelForKey } from '../../../services/feedbackCatalog';
 import FeedbackFilters from './FeedbackFilters';
 import FeedbackKPICards from './FeedbackKPICards';
 
@@ -9,8 +10,9 @@ const FeedbackList = lazy(() => import('./FeedbackList'));
 const FeedbackDetail = lazy(() => import('./FeedbackDetail'));
 
 // 2. Lazy load the heavy dashboard sections (charts/tables)
-const FeedbackByPromptTypeChart = lazy(() => import('./FeedbackByPromptTypeChart'));
-const FeedbackByPromptNameChart = lazy(() => import('./FeedbackByPromptNameChart'));
+const FeedbackByAreaChart = lazy(() => import('./FeedbackByAreaChart'));
+const FeedbackByItemChart = lazy(() => import('./FeedbackByItemChart'));
+const FeedbackByItemTable = lazy(() => import('./FeedbackByItemTable'));
 const FeedbackReasonsChart = lazy(() => import('./FeedbackReasonsChart'));
 const FeedbackTrendChart = lazy(() => import('./FeedbackTrendChart'));
 const FeedbackByUserTable = lazy(() => import('./FeedbackByUserTable'));
@@ -24,9 +26,11 @@ interface Props {
   allData: FeedbackRecord[];
   filters: DashboardFilters;
   onFiltersChange: (f: DashboardFilters) => void;
+  /** Called when a record changes (e.g. its review status), so the parent can update its copy */
+  onRecordUpdated: (record: FeedbackRecord) => void;
 }
 
-const SchoolieFeedbackDashboard: React.FC<Props> = ({ allData, filters, onFiltersChange }) => {
+const ProductFeedbackDashboard: React.FC<Props> = ({ allData, filters, onFiltersChange, onRecordUpdated }) => {
   const [view, setView] = useState<View>('dashboard');
   const [drillPredicate, setDrillPredicate] = useState<((r: FeedbackRecord) => boolean) | null>(null);
   const [drillTitle, setDrillTitle] = useState('All Feedback');
@@ -66,6 +70,10 @@ const SchoolieFeedbackDashboard: React.FC<Props> = ({ allData, filters, onFilter
           <FeedbackDetail
             record={selectedRecord}
             isOpen={selectedRecord !== null}
+            onRecordUpdated={updated => {
+              setSelectedRecord(updated);
+              onRecordUpdated(updated);
+            }}
             onClose={() => setSelectedRecord(null)}
           />
         )}
@@ -88,18 +96,19 @@ const SchoolieFeedbackDashboard: React.FC<Props> = ({ allData, filters, onFilter
       <Suspense fallback={<div className="h-96 w-full animate-pulse bg-gray-50 rounded-2xl" />}>
         {/* Pie charts row */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <FeedbackByPromptTypeChart
+          <FeedbackByAreaChart
             data={filteredData}
-            onSegmentClick={ep => drillDown(
-              `${getPromptTypeDisplay(ep)} Feedback`,
-              r => r.sourceEntryPoint === ep
+            onSegmentClick={area => drillDown(
+              `${getAreaLabel(area)} Feedback`,
+              r => classifyFeedback(r).area === area
             )}
           />
-          <FeedbackByPromptNameChart
+          <FeedbackByItemChart
             data={filteredData}
-            onSegmentClick={name => drillDown(
-              `${name} Feedback`,
-              r => getPromptName(r) === name
+            showAreaInLabel={!filters.area}
+            onSegmentClick={itemKey => drillDown(
+              `${getItemLabelForKey(itemKey, filteredData)} Feedback`,
+              r => classifyFeedback(r).item.key === itemKey
             )}
           />
           <FeedbackReasonsChart
@@ -110,6 +119,16 @@ const SchoolieFeedbackDashboard: React.FC<Props> = ({ allData, filters, onFilter
             )}
           />
         </div>
+
+        {/* Every catalog item (each KPI drawer, each Schoolie prompt, each dashboard), incl. unrated ones */}
+        <FeedbackByItemTable
+          data={filteredData}
+          areaFilter={filters.area}
+          onItemClick={(itemKey, label) => drillDown(
+            `${label} Feedback`,
+            r => classifyFeedback(r).item.key === itemKey
+          )}
+        />
 
         {/* Trend chart */}
         <FeedbackTrendChart data={filteredData} />
@@ -136,16 +155,16 @@ const SchoolieFeedbackDashboard: React.FC<Props> = ({ allData, filters, onFilter
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <PromptVersionTable
             data={filteredData}
-            onRowClick={(promptName, version) => drillDown(
-              `${promptName} v${version} Feedback`,
-              r => getPromptName(r) === promptName && r.promptVersion === version
+            onRowClick={(itemKey, version) => drillDown(
+              `${getItemLabelForKey(itemKey)} v${version} Feedback`,
+              r => classifyFeedback(r).item.key === itemKey && r.promptVersion === version
             )}
           />
           <LowPerformingPrompts
             data={filteredData}
-            onPromptClick={name => drillDown(
-              `${name} Feedback`,
-              r => getPromptName(r) === name
+            onPromptClick={itemKey => drillDown(
+              `${getItemLabelForKey(itemKey, filteredData)} Feedback`,
+              r => classifyFeedback(r).item.key === itemKey
             )}
           />
         </div>
@@ -154,4 +173,4 @@ const SchoolieFeedbackDashboard: React.FC<Props> = ({ allData, filters, onFilter
   );
 };
 
-export default SchoolieFeedbackDashboard;
+export default ProductFeedbackDashboard;

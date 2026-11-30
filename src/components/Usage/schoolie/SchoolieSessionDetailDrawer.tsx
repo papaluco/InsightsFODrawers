@@ -5,6 +5,7 @@ import { SchoolieUsageEvent } from '../../../data/mockSchoolieUsageData';
 import { getSchoolieSessionEvents } from '../../../services/schoolieUsageService';
 import { fmtDateTime, TAB_COLORS, USAGE_ICONS } from '../common/usageHelpers';
 import { SCHOOLIE_USER_NAMES, SCHOOLIE_DISTRICT_NAMES } from '../../../data/mockSchoolieUsageData';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   session: SchoolieSessionStatRow | null;
@@ -100,7 +101,7 @@ const SchoolieSessionDetailDrawer: React.FC<Props> = ({
             </div>
             <div>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Platform</p>
-              <p className="text-slate-600">{session.platform}</p>
+              <p className="text-slate-600">{formatPlatform(session.platform)}</p>
             </div>
             <div>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Analysis</p>

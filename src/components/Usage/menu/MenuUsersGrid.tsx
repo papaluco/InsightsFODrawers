@@ -7,6 +7,7 @@ import { FilterIcon, SettingsIcon, AlertIcon } from '../../Common/Icons';
 import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';
 import { CSVExpButton } from '../../Downloading/CSVGen/CSVExpButton';
 import type { ICSVReportData } from '../../Downloading/CSVGen/CSVContract';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   data: MenuUserStatRow[];
@@ -48,7 +49,7 @@ function getCsvValue(row: MenuUserStatRow, key: ColKey): string {
   switch (key) {
     case 'userName':                     return row.userName;
     case 'districtName':                 return row.districtName;
-    case 'platform':                     return row.platform;
+    case 'platform':                     return formatPlatform(row.platform);
     case 'sessions':                     return String(row.sessions);
     case 'pageViews':                    return String(row.pageViews);
     case 'interactions':                 return String(row.interactions);
@@ -301,7 +302,7 @@ const MenuUsersGrid: React.FC<Props> = ({
                               </span>
                             )}
                             {col.key === 'districtName' && row.districtName}
-                            {col.key === 'platform' && row.platform}
+                            {col.key === 'platform' && formatPlatform(row.platform)}
                             {col.key === 'sessions' && (
                               <span className={`tabular-nums font-semibold ${onSessionsClick ? 'text-emerald-600 hover:underline' : 'text-orange-600'}`}>
                                 {row.sessions}

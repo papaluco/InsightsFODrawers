@@ -3,7 +3,7 @@ import { ChevronUp, ChevronDown, MessageSquare, GripVertical, ThumbsUp, ThumbsDo
 import { FeedbackRecord } from '../../../types/feedbackTypes';
 import { SCHOOLIE_USER_NAMES, SCHOOLIE_DISTRICT_NAMES } from '../../../data/mockSchoolieUsageData';
 import { fmtDateTime, TOPIC_COLORS, USAGE_ICONS } from '../common/usageHelpers';
-import { SOURCE_DISPLAY } from '../feedback/feedbackHelpers';
+import { SOURCE_DISPLAY } from '../../Settings/Feedback/feedbackHelpers';
 import { ReportPaging } from '../../InsightsReports/ReportPaging';
 import { FilterIcon, SettingsIcon, AlertIcon } from '../../Common/Icons';
 import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';

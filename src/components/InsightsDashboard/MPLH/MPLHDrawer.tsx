@@ -212,6 +212,8 @@ useEffect(() => {
             variant='drawer'
             sourceEntryPoint='KpiDrawer'
             analysisIdentifier='MPLH'
+            kpiIdentifier='MPLH'
+            drawerType='District'
           />
         </div>
       </div>

@@ -7,6 +7,7 @@ import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';
 import { CSVExpButton } from '../../Downloading/CSVGen/CSVExpButton';
 import type { ICSVReportData } from '../../Downloading/CSVGen/CSVContract';
 import { fmtDate, fmtDuration } from '../common/usageHelpers';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   data: AppDistrictStatRow[];
@@ -40,7 +41,7 @@ const BUTTON_COLS = new Set<ColKey>(['activeUsers', 'sessions', 'avgSessionsPerU
 function getCsvValue(row: AppDistrictStatRow, key: ColKey): string {
   switch (key) {
     case 'districtName':       return row.districtName;
-    case 'platform':           return row.platform || '';
+    case 'platform':           return formatPlatform(row.platform) || '';
     case 'activeUsers':        return String(row.activeUsers);
     case 'sessions':           return String(row.sessions);
     case 'avgSessionsPerUser': return String(row.avgSessionsPerUser);
@@ -265,7 +266,7 @@ const AppDistrictGrid: React.FC<Props> = ({ data, onRowClick, onUsersClick, onSe
                             className={`px-4 py-2.5 text-sm text-slate-500 whitespace-nowrap ${isClickable ? 'cursor-pointer hover:text-teal-600 hover:bg-slate-100' : ''}`}
                           >
                             {col.key === 'districtName' && <span className="font-medium text-slate-700">{row.districtName}</span>}
-                            {col.key === 'platform' && (row.platform || '—')}
+                            {col.key === 'platform' && (formatPlatform(row.platform) || '—')}
                             {col.key === 'activeUsers' && (
                               <button
                                 onClick={e => { e.stopPropagation(); onUsersClick?.(row); }}

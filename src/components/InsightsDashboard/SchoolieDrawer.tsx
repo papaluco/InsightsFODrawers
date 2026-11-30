@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X, Loader2, AlertTriangle, Inbox, RotateCcw, ChevronDown, ChevronRight } from 'lucide-react';
 import { SchoolieIcon } from '../Common/Icons';
 import { ProductFeedback } from '../Feedback/ProductFeedback';
-import { getPromptAnalysis } from '../../services/schoolieService';
+import { getPromptAnalysis, getCurrentPromptVersion } from '../../services/schoolieService';
 import { SchoolieSourceEntryPoint } from '../../types/feedbackTypes';
 import { telemetry } from '../../telemetry';
 import type { PerformanceTimer } from '../../telemetry/types';
@@ -54,8 +54,9 @@ export interface SchoolieDrawerProps {
   /** Key of the current context, even while its facts are still loading. */
   contextKey?: string;
   /**
-   * 'actual' records the real promptId and sourceEntryPoint with feedback. 'legacy' (default) keeps
-   * the original hardcoded attribution for the existing entry points.
+   * 'actual' (default) records the real promptId and sourceEntryPoint with feedback, so the
+   * Product Feedback dashboard can report per Schoolie prompt. 'legacy' keeps the original hardcoded
+   * attribution (KpiDrawer / 'Schoolie') and is kept only for backward compatibility.
    */
   feedbackAttribution?: 'legacy' | 'actual';
 }
@@ -73,8 +74,10 @@ export const SchoolieDrawer: React.FC<SchoolieDrawerProps> = ({
   loadingText,
   analysisContext,
   contextKey,
-  feedbackAttribution = 'legacy',
+  feedbackAttribution = 'actual',
 }) => {
+  // Library version of the prompt that produces this analysis (recorded with feedback + telemetry)
+  const promptVersion = getCurrentPromptVersion(promptId);
   const [drawerState, setDrawerState] = useState<DrawerState>('loading');
   const [html, setHtml] = useState<string>('');
   const [generatedAt, setGeneratedAt] = useState<string>('');
@@ -126,7 +129,7 @@ export const SchoolieDrawer: React.FC<SchoolieDrawerProps> = ({
       properties: {
         analysisIdentifier: promptId,
         sourceEntryPoint,
-        promptVersion: 1,
+        promptVersion,
         modelVersion: 'gpt-4o',
       },
     });
@@ -172,7 +175,7 @@ export const SchoolieDrawer: React.FC<SchoolieDrawerProps> = ({
         });
         setDrawerState('error');
       });
-  }, [cancelRun, promptId, sourceEntryPoint]);
+  }, [cancelRun, promptId, promptVersion, sourceEntryPoint]);
 
   // Opening the drawer (or switching prompts) requests an analysis; closing resets it.
   useEffect(() => {
@@ -360,6 +363,7 @@ export const SchoolieDrawer: React.FC<SchoolieDrawerProps> = ({
                   variant='drawer'
                   sourceEntryPoint={feedbackAttribution === 'actual' ? sourceEntryPoint : 'KpiDrawer'}
                   analysisIdentifier={feedbackAttribution === 'actual' ? promptId : 'Schoolie'}
+                  promptVersion={promptVersion}
                 />
               </div>
             </div>

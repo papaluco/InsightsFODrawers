@@ -6,6 +6,7 @@ import { ReportPaging } from '../../InsightsReports/ReportPaging';
 import { FilterIcon } from '../../Common/Icons';
 import EngagementTierBadge from '../../Common/EngagementTierBadge';
 import { getEngagementTier, calcReportUserScore } from '../../../utils/engagementTiers';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   data: UserStatRow[];
@@ -112,7 +113,7 @@ const ReportsUserGrid: React.FC<Props> = ({ data, onRowClick }) => {
                   >
                     <td className="px-4 py-2.5 text-sm font-medium text-slate-700">{row.userName}</td>
                     <td className="px-4 py-2.5 text-sm text-slate-500">{row.districtName}</td>
-                    <td className="px-4 py-2.5 text-sm text-slate-500">{row.platform}</td>
+                    <td className="px-4 py-2.5 text-sm text-slate-500">{formatPlatform(row.platform)}</td>
                     <td className="px-4 py-2.5 text-sm font-semibold text-indigo-600 tabular-nums">{row.views}</td>
                     <td className="px-4 py-2.5 text-sm font-semibold text-emerald-600 tabular-nums">{row.runs}</td>
                     <td className="px-4 py-2.5 text-sm font-semibold text-amber-600 tabular-nums">{row.downloads}</td>

@@ -10,6 +10,7 @@ import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';
 import { CSVExpButton } from '../../Downloading/CSVGen/CSVExpButton';
 import type { ICSVReportData } from '../../Downloading/CSVGen/CSVContract';
 import ReportEventDetailDrawer from './ReportEventDetailDrawer';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 type ColKey = 'eventType' | 'reportName' | 'module' | 'userName' | 'districtName' | 'platform' | 'timestamp';
 
@@ -49,7 +50,7 @@ function getCellValue(e: ReportUsageEvent, key: ColKey): string {
     case 'module': return e.context.module ?? '';
     case 'userName': return REPORT_USER_NAMES[e.userId] ?? e.userId;
     case 'districtName': return REPORT_DISTRICT_NAMES[e.districtId] ?? e.districtId;
-    case 'platform': return e.platform ?? '';
+    case 'platform': return formatPlatform(e.platform) ?? '';
     case 'timestamp': return e.timestamp;
     default: return '';
   }

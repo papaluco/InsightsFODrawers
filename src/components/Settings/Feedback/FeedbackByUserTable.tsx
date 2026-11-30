@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import { FeedbackRecord } from '../../../types/feedbackTypes';
 import { USER_DISPLAY_NAMES, DISTRICT_DISPLAY_NAMES } from '../../../data/mockFeedbackData';
-import { pct } from './feedbackHelpers';
+import { pct, helpfulColorClass } from './feedbackHelpers';
 import { ReportPaging } from '../../InsightsReports/ReportPaging';
 
 type SortKey = 'userName' | 'districtName' | 'helpful' | 'notHelpful' | 'total' | 'pctHelpful';
@@ -148,7 +148,7 @@ const FeedbackByUserTable: React.FC<Props> = ({ data, onUserClick }) => {
                         <td className="py-2.5 px-3 text-center text-green-600 font-semibold">{row.helpful}</td>
                         <td className="py-2.5 px-3 text-center text-red-500 font-semibold">{row.notHelpful}</td>
                         <td className="py-2.5 px-3 text-center">
-                          <span className={`font-semibold ${row.pctHelpfulNum >= 0.7 ? 'text-green-600' : row.pctHelpfulNum >= 0.5 ? 'text-amber-600' : 'text-red-500'}`}>
+                          <span className={`font-semibold ${helpfulColorClass(row.pctHelpfulNum)}`}>
                             {pct(row.helpful, row.total)}
                           </span>
                         </td>

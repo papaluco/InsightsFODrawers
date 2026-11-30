@@ -7,6 +7,7 @@ import { FilterIcon, SettingsIcon, AlertIcon } from '../../Common/Icons';
 import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';
 import { CSVExpButton } from '../../Downloading/CSVGen/CSVExpButton';
 import type { ICSVReportData } from '../../Downloading/CSVGen/CSVContract';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   data: MenuDistrictStatRow[];
@@ -47,7 +48,7 @@ const DEFAULT_VISIBLE = COLUMNS.filter(c => c.defaultVisible).map(c => c.key);
 function getCsvValue(row: MenuDistrictStatRow, key: ColKey): string {
   switch (key) {
     case 'districtName':                 return row.districtName;
-    case 'platform':                     return row.platform || '';
+    case 'platform':                     return formatPlatform(row.platform) || '';
     case 'activeUsers':                  return String(row.activeUsers);
     case 'sessions':                     return String(row.sessions);
     case 'pageViews':                    return String(row.pageViews);
@@ -295,7 +296,7 @@ const MenuDistrictsGrid: React.FC<Props> = ({
                                 {row.districtName}
                               </span>
                             )}
-                            {col.key === 'platform' && (row.platform || '—')}
+                            {col.key === 'platform' && (formatPlatform(row.platform) || '—')}
                             {col.key === 'activeUsers' && (
                               <button
                                 onClick={e => { e.stopPropagation(); onUsersClick?.(row); }}

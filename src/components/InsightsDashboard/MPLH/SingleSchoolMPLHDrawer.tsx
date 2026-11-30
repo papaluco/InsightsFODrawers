@@ -100,6 +100,8 @@ export const SingleSchoolMPLHDrawer: React.FC<SingleSchoolMPLHDrawerProps> = ({
             variant='drawer'
             sourceEntryPoint='KpiDrawer'
             analysisIdentifier='MPLH_SingleSchool'
+            kpiIdentifier='MPLH'
+            drawerType='Site'
           />
         </div>
       </div>

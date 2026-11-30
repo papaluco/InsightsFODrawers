@@ -2,12 +2,17 @@ import React, { useEffect } from 'react';
 import { X, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { FeedbackRecord } from '../../../types/feedbackTypes';
 import { USER_DISPLAY_NAMES, DISTRICT_DISPLAY_NAMES } from '../../../data/mockFeedbackData';
-import { getPromptName, getPromptTypeDisplay, getReasonDisplay } from './feedbackHelpers';
+import { getReasonDisplay } from './feedbackHelpers';
+import { classifyFeedback, getScopeLabel, KPI_CATALOG } from '../../../services/feedbackCatalog';
+import { formatPlatform } from '../../../utils/formatPlatform';
+import FeedbackReviewPanel from './FeedbackReviewPanel';
 
 interface Props {
   record: FeedbackRecord | null;
   isOpen: boolean;
   onClose: () => void;
+  /** Called after the review status/note is saved */
+  onRecordUpdated?: (record: FeedbackRecord) => void;
 }
 
 const Row: React.FC<{ label: string; value?: string | null }> = ({ label, value }) => {
@@ -20,7 +25,7 @@ const Row: React.FC<{ label: string; value?: string | null }> = ({ label, value 
   );
 };
 
-const FeedbackDetail: React.FC<Props> = ({ record, isOpen, onClose }) => {
+const FeedbackDetail: React.FC<Props> = ({ record, isOpen, onClose, onRecordUpdated }) => {
   // Capture-phase listener so Escape closes this panel without
   // propagating up to the outer drawer's window listener.
   useEffect(() => {
@@ -41,6 +46,10 @@ const FeedbackDetail: React.FC<Props> = ({ record, isOpen, onClose }) => {
     ? ((record.contextJson?.districtName as string) ?? DISTRICT_DISPLAY_NAMES[record.districtId] ?? record.districtId)
     : '';
   const ctx = record?.contextJson ?? {};
+  const classification = record ? classifyFeedback(record) : null;
+  const kpiLabel = record?.kpiIdentifier
+    ? (KPI_CATALOG.find(k => k.key === record.kpiIdentifier)?.label ?? record.kpiIdentifier)
+    : undefined;
 
   return (
     <>
@@ -88,11 +97,12 @@ const FeedbackDetail: React.FC<Props> = ({ record, isOpen, onClose }) => {
                 <dl>
                   <Row label="User" value={userName} />
                   <Row label="District" value={districtName} />
-                  <Row label="Platform" value={record.platform} />
-                  <Row label="Prompt Type" value={getPromptTypeDisplay(record.sourceEntryPoint)} />
-                  <Row label="Prompt Name" value={getPromptName(record)} />
-                  <Row label="Version" value={`v${record.promptVersion}`} />
-                  <Row label="KPI" value={record.kpiIdentifier} />
+                  <Row label="Platform" value={formatPlatform(record.platform)} />
+                  <Row label="Area" value={classification?.areaLabel} />
+                  <Row label="Item" value={classification?.item.label} />
+                  <Row label="Scope" value={getScopeLabel(record)} />
+                  {record.promptVersion != null && <Row label="Prompt Version" value={`v${record.promptVersion}`} />}
+                  <Row label="KPI" value={kpiLabel} />
                   <Row label="Date Range" value={ctx.dateRange as string} />
                   <Row label="Site" value={ctx.siteName as string} />
                   <Row label="Cache" value={record.cacheStatus} />
@@ -117,6 +127,9 @@ const FeedbackDetail: React.FC<Props> = ({ record, isOpen, onClose }) => {
                   <p className="text-sm text-gray-400 italic">No reason or comment provided.</p>
                 ) : null}
               </div>
+
+              {/* Internal review */}
+              <FeedbackReviewPanel record={record} onSaved={r => onRecordUpdated?.(r)} />
 
               {/* Prompt text */}
               {record.promptText && (

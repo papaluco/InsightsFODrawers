@@ -109,6 +109,8 @@ export function ENPDrawer({
               variant='drawer'
               sourceEntryPoint='KpiDrawer'
               analysisIdentifier='ENP'
+              kpiIdentifier='ENP'
+              drawerType='District'
             />
           </div>
         </div>

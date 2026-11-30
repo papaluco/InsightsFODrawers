@@ -9,6 +9,7 @@ import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';
 import { CSVExpButton } from '../../Downloading/CSVGen/CSVExpButton';
 import type { ICSVReportData } from '../../Downloading/CSVGen/CSVContract';
 import InsightsEventDetailDrawer from './InsightsEventDetailDrawer';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 type ColKey = 'eventType' | 'kpi' | 'userName' | 'districtName' | 'platform' | 'sessionId' | 'timestamp';
 
@@ -34,7 +35,7 @@ function getCellValue(e: InsightsUsageEvent, key: ColKey): string {
     case 'kpi':          return e.context.kpi ?? '—';
     case 'userName':     return INSIGHTS_USER_NAMES[e.userId] ?? e.userId;
     case 'districtName': return INSIGHTS_DISTRICT_NAMES[e.districtId] ?? e.districtId;
-    case 'platform':     return e.platform;
+    case 'platform':     return formatPlatform(e.platform);
     case 'sessionId':    return e.sessionId;
     case 'timestamp':    return e.timestamp;
     default:             return '';

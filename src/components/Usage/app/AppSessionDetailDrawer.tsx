@@ -5,6 +5,7 @@ import { getAppSessionEvents } from '../../../services/appUsageService';
 import { getEventFriendlyLabel } from './appUsageHelpers';
 import { fmtDateTime, fmtDuration, ENTRY_POINT_LABELS, TAB_COLORS, USAGE_ICONS } from '../common/usageHelpers';
 import { APP_USER_NAMES, APP_DISTRICT_NAMES } from '../../../data/mockAppUsageData';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   session: AppSessionStatRow | null;
@@ -125,7 +126,7 @@ const AppSessionDetailDrawer: React.FC<Props> = ({
             </div>
             <div>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Platform</p>
-              <p className="text-slate-600">{session.platform}</p>
+              <p className="text-slate-600">{formatPlatform(session.platform)}</p>
             </div>
             <div>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Entry Point</p>

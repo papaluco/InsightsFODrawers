@@ -5,7 +5,8 @@ import { INSIGHTS_DISTRICT_KPIS, INSIGHTS_DISTRICT_NAMES } from '../../../data/m
 import { fmtDate, KPI_COLORS } from '../common/usageHelpers';
 import { calcInsightsUserScore, getEngagementTier } from '../../../utils/engagementTiers';
 import EngagementTierBadge from '../../Common/EngagementTierBadge';
-import FeedbackKPICard from '../feedback/FeedbackKPICard';
+import FeedbackKPICard from '../../Settings/Feedback/FeedbackKPICard';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   user: InsightsUserStatRow | null;
@@ -190,7 +191,7 @@ const InsightsUserDetailDrawer: React.FC<Props> = ({ user, allEvents, onClose })
                   )}
                 </div>
                 <p className="text-xs text-gray-500 truncate">
-                  {INSIGHTS_DISTRICT_NAMES[user.districtId] ?? user.districtId} · {user.platform}
+                  {INSIGHTS_DISTRICT_NAMES[user.districtId] ?? user.districtId} · {formatPlatform(user.platform)}
                 </p>
               </div>
             </div>
@@ -234,7 +235,7 @@ const InsightsUserDetailDrawer: React.FC<Props> = ({ user, allEvents, onClose })
           <CollapsibleSection title="Identity">
             <Row label="User ID" value={user.userId} />
             <Row label="District" value={user.districtName} />
-            <Row label="Platform" value={user.platform} />
+            <Row label="Platform" value={formatPlatform(user.platform)} />
             <Row label="Last Active" value={fmtDate(user.lastActive)} />
             <Row label="Avg Sessions/Week" value={user.avgSessionsPerWeek.toFixed(2)} />
           </CollapsibleSection>

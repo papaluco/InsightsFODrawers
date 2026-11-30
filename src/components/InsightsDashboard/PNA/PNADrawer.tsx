@@ -124,6 +124,8 @@ export function PNADrawer({
             variant='drawer'
             sourceEntryPoint='KpiDrawer'
             analysisIdentifier='PNA'
+            kpiIdentifier='PAID_NOT_APPLIED'
+            drawerType='District'
           />
         </div>
       </div>

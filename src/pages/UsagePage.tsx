@@ -3,7 +3,6 @@ import {
   BarChart3, 
   ChefHat, 
   Bot, 
-  ThumbsUp, 
   FileBarChart, 
   Globe, 
   ArrowRight 
@@ -13,7 +12,6 @@ import {
 const InsightsUsageDrawer = lazy(() => import('../components/Usage/InsightsUsageDrawer'));
 const MenuAnalysisUsageDrawer = lazy(() => import('../components/Usage/MenuAnalysisUsageDrawer'));
 const SchoolieUsageDrawer = lazy(() => import('../components/Usage/SchoolieUsageDrawer'));
-const SchoolieFeedbackUsageDrawer = lazy(() => import('../components/Usage/SchoolieFeedbackUsageDrawer'));
 const ReportsUsageDrawer = lazy(() => import('../components/Usage/ReportsUsageDrawer'));
 const AppUsageDrawer = lazy(() => import('../components/Usage/AppUsageDrawer'));
 
@@ -21,7 +19,6 @@ const UsagePage = () => {
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [menuAnalysisOpen, setMenuAnalysisOpen] = useState(false);
   const [schoolieOpen, setSchoolieOpen] = useState(false);
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
   const [appOpen, setAppOpen] = useState(false);
 
@@ -81,22 +78,6 @@ const UsagePage = () => {
           </div>
         </div>
 
-        {/* Schoolie Feedback Card */}
-        <div
-          onClick={() => setFeedbackOpen(true)}
-          onMouseEnter={() => import('../components/Usage/SchoolieFeedbackUsageDrawer')}
-          className="group bg-white p-6 rounded-2xl border border-gray-200 shadow-sm hover:shadow-xl transition-all cursor-pointer"
-        >
-          <div className="w-12 h-12 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center mb-4">
-            <ThumbsUp size={24} />
-          </div>
-          <h3 className="text-xl font-bold mb-2">Schoolie Feedback</h3>
-          <p className="text-gray-500 text-sm mb-6">Feedback ratings, comment trends, and response quality scores.</p>
-          <div className="text-rose-600 font-semibold flex items-center gap-2">
-            View Usage <ArrowRight size={16} />
-          </div>
-        </div>
-
         {/* Reports Card */}
         <div
           onClick={() => setReportsOpen(true)}
@@ -150,13 +131,6 @@ const UsagePage = () => {
           <SchoolieUsageDrawer 
             isOpen={schoolieOpen} 
             onClose={() => setSchoolieOpen(false)} 
-          />
-        )}
-
-        {feedbackOpen && (
-          <SchoolieFeedbackUsageDrawer 
-            isOpen={feedbackOpen} 
-            onClose={() => setFeedbackOpen(false)} 
           />
         )}
 

@@ -29,7 +29,7 @@ import { FeedbackRecord } from '../../../types/feedbackTypes';
 import {
   TOPIC_COLORS, TOPIC_TAILWIND, TAB_COLORS, USAGE_ICONS,
 } from '../common/usageHelpers';
-import FeedbackKPICard from '../feedback/FeedbackKPICard';
+import FeedbackKPICard from '../../Settings/Feedback/FeedbackKPICard';
 import SchoolieUserDetailDrawer from './SchoolieUserDetailDrawer';
 import SchoolieDistrictDetailDrawer from './SchoolieDistrictDetailDrawer';
 import SchoolieFeedbackGrid from './SchoolieFeedbackGrid';

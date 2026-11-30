@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, ThumbsUp, Database } from 'lucide-react';
-import SchoolieFeedbackDashboard from './feedback/SchoolieFeedbackDashboard';
-import SchoolieFeedbackChatDrawer from './feedback/SchoolieFeedbackChatDrawer';
-import { FeedbackRecord } from '../../types/feedbackTypes';
-import { getAllFeedback } from '../../services/feedbackService';
-import { DashboardFilters, DEFAULT_FILTERS, applyFilters } from './feedback/feedbackHelpers';
-import { SchoolieIcon } from '../Common/Icons';
-import { ExportMenu } from '../Downloading/ExportMenu/ExportMenu';
-import { PDFDashExpButton } from '../Downloading/PDFGen/PDFDashExpButton';
-import { prepareFeedbackDashPDFData } from '../Downloading/PDFGen/adapters/PDFFeedbackDashAdapter';
-import { CSVFeedbackDashAdapter } from '../Downloading/CSVGen/adapters/csvFeedbackDashAdapter';
-import { CSVRenderer } from '../Downloading/CSVGen/CSVRenderer';
+import ProductFeedbackDashboard from './ProductFeedbackDashboard';
+import SchoolieFeedbackChatDrawer from './SchoolieFeedbackChatDrawer';
+import { FeedbackRecord } from '../../../types/feedbackTypes';
+import { getAllFeedback } from '../../../services/feedbackService';
+import { DashboardFilters, DEFAULT_FILTERS, applyFilters, getFilterChips } from './feedbackHelpers';
+import { SchoolieIcon } from '../../Common/Icons';
+import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';
+import { PDFDashExpButton } from '../../Downloading/PDFGen/PDFDashExpButton';
+import { prepareFeedbackDashPDFData } from '../../Downloading/PDFGen/adapters/PDFFeedbackDashAdapter';
+import { CSVFeedbackDashAdapter } from '../../Downloading/CSVGen/adapters/csvFeedbackDashAdapter';
+import { CSVRenderer } from '../../Downloading/CSVGen/CSVRenderer';
 
 interface Props {
   isOpen: boolean;
@@ -18,7 +18,7 @@ interface Props {
   showAIAssistant?: boolean;
 }
 
-const SchoolieFeedbackUsageDrawer: React.FC<Props> = ({ isOpen, onClose, showAIAssistant = true }) => {
+const ProductFeedbackDrawer: React.FC<Props> = ({ isOpen, onClose, showAIAssistant = true }) => {
   const [allData, setAllData] = useState<FeedbackRecord[]>([]);
   const [filters, setFilters] = useState<DashboardFilters>({ ...DEFAULT_FILTERS });
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -46,10 +46,16 @@ const SchoolieFeedbackUsageDrawer: React.FC<Props> = ({ isOpen, onClose, showAIA
 
   const filteredData = useMemo(() => applyFilters(allData, filters), [allData, filters]);
 
-  const pdfData = useMemo(() => prepareFeedbackDashPDFData(allData), [allData]);
+  // Exports match what's on screen: the filtered records, labelled with the active filters
+  const filterChips = useMemo(() => getFilterChips(filters, allData), [filters, allData]);
+  const pdfData = useMemo(() => prepareFeedbackDashPDFData(filteredData, filterChips), [filteredData, filterChips]);
 
   const handleCsvDownload = () => {
-    CSVRenderer(CSVFeedbackDashAdapter(allData));
+    CSVRenderer(CSVFeedbackDashAdapter(filteredData, filterChips.length > 0));
+  };
+
+  const handleRecordUpdated = (updated: FeedbackRecord) => {
+    setAllData(prev => prev.map(r => (r.feedbackId === updated.feedbackId ? updated : r)));
   };
 
   return (
@@ -62,8 +68,8 @@ const SchoolieFeedbackUsageDrawer: React.FC<Props> = ({ isOpen, onClose, showAIA
               <ThumbsUp size={20} className="text-amber-600" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-gray-900">Schoolie Feedback Dashboard</h2>
-              <p className="text-xs text-gray-500">AI feedback ratings, response quality, and prompt performance</p>
+              <h2 className="text-xl font-bold text-gray-900">Product Feedback Dashboard</h2>
+              <p className="text-xs text-gray-500">Helpful / not helpful ratings across the Insights dashboard, KPI details, Schoolie AI, and Reports</p>
             </div>
           </div>
 
@@ -82,8 +88,10 @@ const SchoolieFeedbackUsageDrawer: React.FC<Props> = ({ isOpen, onClose, showAIA
               >
                 <Database size={18} className="mr-3 text-slate-400 group-hover:text-blue-500 flex-shrink-0" />
                 <div className="flex flex-col text-left">
-                  <span className="font-bold text-slate-700">Full Raw Data (.csv)</span>
-                  <span className="text-[10px] text-slate-400 italic">Download all underlying data</span>
+                  <span className="font-bold text-slate-700">Raw Data (.csv)</span>
+                  <span className="text-[10px] text-slate-400 italic">
+                    {filterChips.length > 0 ? `${filteredData.length} records matching your filters` : 'Download all underlying data'}
+                  </span>
                 </div>
               </div>
             </ExportMenu>
@@ -107,10 +115,11 @@ const SchoolieFeedbackUsageDrawer: React.FC<Props> = ({ isOpen, onClose, showAIA
         {/* Scrollable content */}
         <div className="flex-1 overflow-y-auto bg-gray-50 px-8 py-6">
           {isOpen && (
-            <SchoolieFeedbackDashboard
+            <ProductFeedbackDashboard
               allData={allData}
               filters={filters}
               onFiltersChange={setFilters}
+              onRecordUpdated={handleRecordUpdated}
             />
           )}
         </div>
@@ -127,4 +136,4 @@ const SchoolieFeedbackUsageDrawer: React.FC<Props> = ({ isOpen, onClose, showAIA
   );
 };
 
-export default SchoolieFeedbackUsageDrawer;
+export default ProductFeedbackDrawer;

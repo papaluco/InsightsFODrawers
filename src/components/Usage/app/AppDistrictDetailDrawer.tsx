@@ -3,6 +3,7 @@ import { X, AlertTriangle } from 'lucide-react';
 import { AppDistrictStatRow, AppSessionStatRow } from '../../../types/appUsageTypes';
 import { fmtDate, TAB_COLORS, USAGE_ICONS } from '../common/usageHelpers';
 import AppSessionGrid from './AppSessionGrid';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   district: AppDistrictStatRow | null;
@@ -77,7 +78,7 @@ const AppDistrictDetailDrawer: React.FC<Props> = ({
               </h3>
               {district && (
                 <p className="text-xs text-gray-400">
-                  {district.platform || 'All platforms'}
+                  {formatPlatform(district.platform) || 'All platforms'}
                 </p>
               )}
             </div>

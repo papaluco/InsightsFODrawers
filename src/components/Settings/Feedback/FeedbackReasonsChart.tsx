@@ -3,7 +3,7 @@ import { FeedbackRecord } from '../../../types/feedbackTypes';
 import FeedbackPieChart, { PieDataItem } from './FeedbackPieChart';
 import { getReasonDisplay } from './feedbackHelpers';
 
-const REASON_COLORS = ['#ef4444', '#f59e0b', '#6366f1', '#8b5cf6', '#3b82f6', '#6b7280'];
+const REASON_COLORS = ['#ef4444', '#f59e0b', '#6366f1', '#8b5cf6', '#3b82f6', '#ec4899', '#14b8a6', '#f97316', '#84cc16', '#6b7280'];
 
 interface Props {
   data: FeedbackRecord[];

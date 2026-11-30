@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bot, ArrowRight, Settings2, Radio, Braces, BarChart3 } from 'lucide-react';
+import { Bot, ArrowRight, Settings2, Radio, Braces, BarChart3, ThumbsUp } from 'lucide-react';
 import { AIConfigDrawer } from '../components/Settings/AI/AIConfigDrawer';
 import { SystemSettingsDrawer } from '../components/Settings/System/SystemSettingsDrawer';
 import { TelemetrySettingsDrawer } from '../components/Settings/Telemetry/TelemetrySettingsDrawer';
+
+const ProductFeedbackDrawer = lazy(() => import('../components/Settings/Feedback/ProductFeedbackDrawer'));
 
 const MOCK_USER_ROLE = 'customer_support';
 const SYSTEM_SETTINGS_ROLES = ['customer_support', 'technical_support'];
@@ -13,6 +15,7 @@ const SettingPage = () => {
   const [isAIDrawerOpen,          setIsAIDrawerOpen]          = useState(false);
   const [isSystemDrawerOpen,      setIsSystemDrawerOpen]      = useState(false);
   const [isTelemetryDrawerOpen,   setIsTelemetryDrawerOpen]   = useState(false);
+  const [isFeedbackDrawerOpen,    setIsFeedbackDrawerOpen]    = useState(false);
 
   const canAccessSystemSettings = SYSTEM_SETTINGS_ROLES.includes(MOCK_USER_ROLE);
 
@@ -52,6 +55,24 @@ const SettingPage = () => {
             <p className="text-gray-500 text-sm mb-6">Manage global and district-level configuration.</p>
             <div className="text-teal-600 font-semibold flex items-center gap-2">
               Configure <ArrowRight size={16} />
+            </div>
+          </div>
+        )}
+
+        {/* Product Feedback Card — same support-role gate as System Settings */}
+        {canAccessSystemSettings && (
+          <div
+            onClick={() => setIsFeedbackDrawerOpen(true)}
+            onMouseEnter={() => import('../components/Settings/Feedback/ProductFeedbackDrawer')}
+            className="group bg-white p-6 rounded-2xl border border-gray-200 shadow-sm hover:shadow-xl transition-all cursor-pointer"
+          >
+            <div className="w-12 h-12 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center mb-4">
+              <ThumbsUp size={24} />
+            </div>
+            <h3 className="text-xl font-bold mb-2">Product Feedback</h3>
+            <p className="text-gray-500 text-sm mb-6">Helpful ratings, reasons, and comments across Insights, KPI details, Schoolie AI, and Reports.</p>
+            <div className="text-rose-600 font-semibold flex items-center gap-2">
+              View Feedback <ArrowRight size={16} />
             </div>
           </div>
         )}
@@ -121,6 +142,15 @@ const SettingPage = () => {
           isOpen={isTelemetryDrawerOpen}
           onClose={() => setIsTelemetryDrawerOpen(false)}
         />
+      )}
+
+      {isFeedbackDrawerOpen && (
+        <Suspense fallback={null}>
+          <ProductFeedbackDrawer
+            isOpen={isFeedbackDrawerOpen}
+            onClose={() => setIsFeedbackDrawerOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

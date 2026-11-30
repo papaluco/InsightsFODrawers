@@ -13,6 +13,7 @@ import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';
 import { CSVExpButton } from '../../Downloading/CSVGen/CSVExpButton';
 import { CSVFeedbackUsageAdapter, FEEDBACK_COLUMNS } from '../../Downloading/CSVGen/adapters/csvFeedbackUsageAdapter';
 import { ReportPaging } from '../../InsightsReports/ReportPaging';
+import { REVIEW_STATUS_LABELS, REVIEW_STATUS_STYLES, getReviewStatus } from './feedbackHelpers';
 
 interface Props {
   data: FeedbackRecord[];
@@ -136,6 +137,14 @@ const FeedbackList: React.FC<Props> = ({ data, title, onRecordClick, onBack }) =
         return record.feedbackValue === 'thumbs_up'
           ? <ThumbsUp size={14} className="inline text-green-500" />
           : <ThumbsDown size={14} className="inline text-red-400" />;
+      case 'status': {
+        const s = getReviewStatus(record);
+        return (
+          <span className={`inline-block px-2 py-0.5 rounded-full border text-[11px] font-medium ${REVIEW_STATUS_STYLES[s]}`}>
+            {REVIEW_STATUS_LABELS[s]}
+          </span>
+        );
+      }
       case 'comment':
         return record.comment
           ? <MessageSquare size={13} className="inline text-indigo-400" />

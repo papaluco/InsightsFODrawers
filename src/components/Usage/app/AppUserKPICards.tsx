@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AppUserStatRow } from '../../../types/appUsageTypes';
-import FeedbackKPICard from '../feedback/FeedbackKPICard';
+import FeedbackKPICard from '../../Settings/Feedback/FeedbackKPICard';
 import { TAB_TAILWIND , USAGE_ICONS } from '../../Usage/common/usageHelpers';
 
 function CollapseChevron({ expanded }: { expanded: boolean }) {

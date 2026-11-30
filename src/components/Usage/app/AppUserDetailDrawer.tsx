@@ -4,7 +4,8 @@ import { AppUserStatRow, AppSessionStatRow } from '../../../types/appUsageTypes'
 import { USAGE_ICONS } from '../common/usageHelpers';
 import { fmtDate, fmtDuration, TAB_COLORS, TAB_TAILWIND } from '../common/usageHelpers';
 import AppSessionGrid from './AppSessionGrid';
-import FeedbackKPICard from '../feedback/FeedbackKPICard';
+import FeedbackKPICard from '../../Settings/Feedback/FeedbackKPICard';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   user: AppUserStatRow | null;
@@ -65,7 +66,7 @@ const AppUserDetailDrawer: React.FC<Props> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-gray-900">{user?.userName ?? 'User Detail'}</h3>
-              {user && <p className="text-xs text-gray-400">{user.districtName} · {user.platform}</p>}
+              {user && <p className="text-xs text-gray-400">{user.districtName} · {formatPlatform(user.platform)}</p>}
             </div>
           </div>
 

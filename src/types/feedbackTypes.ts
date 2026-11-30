@@ -2,12 +2,16 @@ export type FeedbackType = "Schoolie" | "Insights" | "Reports" | "MenuAnalysis";
 
 export type SchoolieFeedbackValue = "thumbs_up" | "thumbs_down";
 
+/** Internal review state of a feedback record (set by reviewers in Settings → Product Feedback). */
+export type FeedbackReviewStatus = "new" | "reviewed" | "actioned";
+
 export type SchoolieSourceEntryPoint =
   | "Workspace"
   | "Dashboard"
   | "KpiDrawer"
   | "CompareSites"
-  | "TrendAnalysis";
+  | "TrendAnalysis"
+  | "UsageScreen";
 
 export interface SchoolieFeedbackPayload {
   userId: string;
@@ -18,7 +22,8 @@ export interface SchoolieFeedbackPayload {
   feedbackType: FeedbackType;
 
   promptType: string;
-  promptVersion: number;
+  /** Version of the Schoolie prompt that produced the response; null for non-AI screens. */
+  promptVersion: number | null;
   promptText: string;
 
   responseText?: string;
@@ -71,13 +76,19 @@ export interface FeedbackRecord {
   sessionId?: string;
   drawerType?: "District" | "Site";
   promptType: string;
-  promptVersion: number;
+  /** Schoolie prompt version; null for non-AI screens (dashboards, KPI drawers). */
+  promptVersion: number | null;
   feedbackValue: SchoolieFeedbackValue;
   reasonCodes?: string[];
   comment?: string;
   cacheStatus?: "Cached" | "NewlyGenerated";
   createdAt: string;
   updatedAt?: string;
+  // Internal review (absent = 'new')
+  reviewStatus?: FeedbackReviewStatus;
+  reviewNote?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
   // JSON / text columns
   contextJson?: Record<string, unknown>;
   promptText?: string;
@@ -94,5 +105,6 @@ export interface FeedbackContextKey {
   kpiIdentifier?: string;
   analysisIdentifier?: string;
   dateRange?: string;
-  promptVersion?: number;
+  /** null/undefined = not an AI response */
+  promptVersion?: number | null;
 }

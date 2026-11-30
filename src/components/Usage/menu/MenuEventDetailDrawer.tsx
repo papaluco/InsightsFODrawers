@@ -4,6 +4,7 @@ import { MenuUsageEvent, MENU_EVENT_FRIENDLY } from '../../../types/menuUsageTyp
 import { fmtDateTime, EVENT_COLORS } from '../common/usageHelpers';
 
 import { MENU_USER_NAMES, MENU_DISTRICT_NAMES } from '../../../data/mockMenuUsageData';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   event: MenuUsageEvent | null;
@@ -64,7 +65,7 @@ const MenuEventDetailDrawer: React.FC<Props> = ({ event, isOpen, onClose, zIndex
               { label: 'Event Type', value: event.eventType },
               { label: 'User', value: `${userName} (${event.userId})` },
               { label: 'District', value: `${districtName} (${event.districtId})` },
-              { label: 'Platform', value: event.platform },
+              { label: 'Platform', value: formatPlatform(event.platform) },
               { label: 'Page', value: event.page },
               { label: 'Session ID', value: event.sessionId },
               { label: 'Timestamp', value: event.timestamp },

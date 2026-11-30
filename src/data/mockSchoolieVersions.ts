@@ -62,5 +62,23 @@ export const mockSchoolieVersions: SchoolieVersion[] = [
     promptText: `Analyze MPLH vs benchmark and explain labor efficiency clearly.`,
     updatedBy: 'John Smith',
     updatedAt: '2026-03-20'
+  },
+  {
+    id: 'trend_analysis-v1',
+    name: 'Trend Analysis',
+    version: 1,
+    promptText: `Analyze trends in performance metrics over time...`,
+    updatedBy: 'Jude Law',
+    updatedAt: '2026-01-01'
+  },
+  {
+    id: 'enp-v1',
+    name: 'ENP',
+    version: 1,
+    promptText: `You are an AI Assistant to the K-12 School Nutrition Director. Analyze the following:
+Estimated National Participation (ENP) is 62% and its benchmark is 65%.
+Provide a concise HTML summary of national participation trends.`,
+    updatedBy: 'Bere Smith',
+    updatedAt: '2026-03-20'
   }
 ];

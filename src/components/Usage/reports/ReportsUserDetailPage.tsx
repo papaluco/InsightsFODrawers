@@ -13,9 +13,10 @@ import { EVENT_LABELS } from './reportUsageHelpers';
 import { fmtDate, EVENT_COLORS, CHART_COLORS } from '../common/usageHelpers';
 import { calcReportUserScore, getEngagementTier } from '../../../utils/engagementTiers';
 import EngagementTierBadge from '../../Common/EngagementTierBadge';
-import FeedbackKPICard from '../feedback/FeedbackKPICard';
+import FeedbackKPICard from '../../Settings/Feedback/FeedbackKPICard';
 import { getTimeOfDay, TIME_OF_DAY_COLORS, TIME_OF_DAY_LABELS, TIME_OF_DAY_ORDER } from '../../../utils/timeOfDay';
 import { formatBucketLabel, getBucket, UsageGranularity } from '../../../utils/timeBuckets';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 // ─── Layout helpers ──────────────────────────────────────────────────────────
 
@@ -250,7 +251,7 @@ const ReportsUserDetailPage: React.FC<Props> = ({ user, allEvents, onClose }) =>
                   )}
                 </div>
                 <p className="text-xs text-gray-500 truncate">
-                  {REPORT_DISTRICT_NAMES[user.districtId] ?? user.districtId} · {user.platform}
+                  {REPORT_DISTRICT_NAMES[user.districtId] ?? user.districtId} · {formatPlatform(user.platform)}
                 </p>
               </div>
             </div>

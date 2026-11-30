@@ -8,6 +8,7 @@ import {
   AppUsageEvent,
 } from '../../../types/appUsageTypes';
 import { PAGE_COLORS, ENTRY_POINT_COLORS, ENTRY_POINT_LABELS, CHART_COLORS } from '../common/usageHelpers';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 const AppUsageOverviewKPICards = lazy(() => import('./AppUsageOverviewKPICards'));
 const AppUsageOverviewChart = lazy(() => import('./AppUsageOverviewChart'));
@@ -51,7 +52,7 @@ const AppOverviewTab: React.FC<Props> = ({
   const platformData = useMemo(() => {
     const counts = new Map<string, number>();
     for (const e of filteredEvents) {
-      const platform = e.platform || 'Unknown';
+      const platform = formatPlatform(e.platform) || 'Unknown';
       counts.set(platform, (counts.get(platform) ?? 0) + 1);
     }
     return [...counts.entries()]

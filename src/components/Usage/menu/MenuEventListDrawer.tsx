@@ -10,6 +10,7 @@ import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';
 import { CSVExpButton } from '../../Downloading/CSVGen/CSVExpButton';
 import type { ICSVReportData } from '../../Downloading/CSVGen/CSVContract';
 import MenuEventDetailDrawer from './MenuEventDetailDrawer';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 type ColKey = 'eventType' | 'userName' | 'districtName' | 'platform' | 'timestamp' | 'sessionId' | 'context';
 
@@ -34,7 +35,7 @@ function getCsvValue(e: MenuUsageEvent, key: ColKey): string {
     case 'eventType':    return MENU_EVENT_FRIENDLY[e.eventType] ?? e.eventType;
     case 'userName':     return MENU_USER_NAMES[e.userId] ?? e.userId;
     case 'districtName': return MENU_DISTRICT_NAMES[e.districtId] ?? e.districtId;
-    case 'platform':     return e.platform;
+    case 'platform':     return formatPlatform(e.platform);
     case 'timestamp':    return e.timestamp;
     case 'sessionId':    return e.sessionId;
     case 'context':      return JSON.stringify(e.context);
@@ -203,7 +204,7 @@ const MenuEventListDrawer: React.FC<Props> = ({
         {e.sessionId.slice(0, 8)}…
       </span>
     );
-    if (key === 'platform') return <span className="whitespace-nowrap">{e.platform}</span>;
+    if (key === 'platform') return <span className="whitespace-nowrap">{formatPlatform(e.platform)}</span>;
     if (key === 'timestamp') return <span className="text-slate-400 whitespace-nowrap">{fmtDateTime(e.timestamp)}</span>;
     if (key === 'context') return (
       <span className="text-[11px] text-gray-400 font-mono">

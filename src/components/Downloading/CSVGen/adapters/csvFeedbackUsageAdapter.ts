@@ -1,7 +1,9 @@
 import { ICSVReportData } from '../CSVContract';
 import { FeedbackRecord } from '../../../../types/feedbackTypes';
 import { USER_DISPLAY_NAMES, DISTRICT_DISPLAY_NAMES } from '../../../../data/mockFeedbackData';
-import { getPromptName, getPromptTypeDisplay } from '../../../Usage/feedback/feedbackHelpers';
+import { classifyFeedback, getScopeLabel } from '../../../../services/feedbackCatalog';
+import { REVIEW_STATUS_LABELS, getReviewStatus } from '../../../Settings/Feedback/feedbackHelpers';
+import { formatPlatform } from '../../../../utils/formatPlatform';
 
 export interface FeedbackColDef {
   key: string;
@@ -24,27 +26,33 @@ export const FEEDBACK_COLUMNS: FeedbackColDef[] = [
     defaultVisible: true,
   },
   {
-    key: 'promptType',
-    label: 'Prompt Type',
-    getValue: r => getPromptTypeDisplay(r.sourceEntryPoint),
+    key: 'area',
+    label: 'Area',
+    getValue: r => classifyFeedback(r).areaLabel,
     defaultVisible: true,
   },
   {
-    key: 'promptName',
-    label: 'Prompt Name',
-    getValue: r => getPromptName(r),
+    key: 'item',
+    label: 'Item',
+    getValue: r => classifyFeedback(r).item.label,
     defaultVisible: true,
+  },
+  {
+    key: 'scope',
+    label: 'Scope',
+    getValue: r => getScopeLabel(r) ?? '—',
+    defaultVisible: false,
   },
   {
     key: 'version',
-    label: 'Version',
-    getValue: r => `v${r.promptVersion}`,
+    label: 'Prompt Version',
+    getValue: r => (r.promptVersion != null ? `v${r.promptVersion}` : '—'),
     defaultVisible: false,
   },
   {
     key: 'platform',
     label: 'Platform',
-    getValue: r => r.platform ?? '—',
+    getValue: r => formatPlatform(r.platform) || '—',
     defaultVisible: false,
   },
   {
@@ -64,6 +72,24 @@ export const FEEDBACK_COLUMNS: FeedbackColDef[] = [
     label: 'Comment',
     getValue: r => r.comment || '—',
     defaultVisible: true,
+  },
+  {
+    key: 'status',
+    label: 'Status',
+    getValue: r => REVIEW_STATUS_LABELS[getReviewStatus(r)],
+    defaultVisible: true,
+  },
+  {
+    key: 'reviewNote',
+    label: 'Review Note',
+    getValue: r => r.reviewNote || '—',
+    defaultVisible: false,
+  },
+  {
+    key: 'reviewedBy',
+    label: 'Reviewed By',
+    getValue: r => (r.reviewedBy ? (USER_DISPLAY_NAMES[r.reviewedBy] ?? r.reviewedBy) : '—'),
+    defaultVisible: false,
   },
   {
     key: 'date',

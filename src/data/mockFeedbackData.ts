@@ -384,6 +384,15 @@ export const USER_DISPLAY_NAMES: Record<string, string> = {
   'user-004': 'Marcus Johnson',
   'user-005': 'Lisa Thompson',
   'user-006': 'David Park',
+  // Users added by scripts/seed-product-feedback.ts
+  'user-007': 'Priya Patel',
+  'user-008': "Kevin O'Brien",
+  'user-009': 'Angela Martinez',
+  'user-010': 'Tom Nguyen',
+  'user-011': 'Rachel Kim',
+  'user-012': 'Brian Foster',
+  // Internal reviewer (Settings → Product Feedback review notes)
+  'reviewer-002': 'Product Lead',
 };
 
 export const DISTRICT_DISPLAY_NAMES: Record<string, string> = {

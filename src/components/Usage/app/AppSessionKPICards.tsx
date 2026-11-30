@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { XCircle, CheckCircle, BarChart2 } from 'lucide-react';
 import { AppSessionStatRow } from '../../../types/appUsageTypes';
-import FeedbackKPICard from '../feedback/FeedbackKPICard';
+import FeedbackKPICard from '../../Settings/Feedback/FeedbackKPICard';
 import { TAB_TAILWIND , USAGE_ICONS } from '../../Usage/common/usageHelpers';
 
 function CollapseChevron({ expanded }: { expanded: boolean }) {

@@ -21,7 +21,7 @@ function uniq<T>(arr: T[]): T[] {
 
 export async function getPlatformOptions(): Promise<FilterOption[]> {
   return [
-    { value: 'SchoolCafe', label: 'SchoolCafe' },
+    { value: 'SchoolCafe', label: 'SchoolCafé' },
     { value: 'PrimeroEdge', label: 'PrimeroEdge' },
   ];
 }

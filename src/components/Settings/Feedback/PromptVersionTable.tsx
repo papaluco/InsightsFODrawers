@@ -1,14 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import { FeedbackRecord } from '../../../types/feedbackTypes';
-import { getPromptName, pct } from './feedbackHelpers';
+import { pct, helpfulColorClass } from './feedbackHelpers';
+import { classifyFeedback } from '../../../services/feedbackCatalog';
 import { ReportPaging } from '../../InsightsReports/ReportPaging';
 
 type SortKey = 'promptName' | 'version' | 'helpful' | 'notHelpful' | 'total' | 'pctHelpful';
 
 interface Props {
   data: FeedbackRecord[];
-  onRowClick: (promptName: string, version: number) => void;
+  /** Called with the prompt's item key and version */
+  onRowClick: (itemKey: string, version: number) => void;
 }
 
 function CollapseChevron({ expanded }: { expanded: boolean }) {
@@ -38,30 +40,43 @@ const PromptVersionTable: React.FC<Props> = ({ data, onRowClick }) => {
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [selectedPrompt, setSelectedPrompt] = useState('');
 
+  // Versions only exist for Schoolie prompts, so this table reports Schoolie rows that recorded one.
+  const schoolieRows = useMemo(
+    () => data
+      .filter((r): r is FeedbackRecord & { promptVersion: number } => r.promptVersion != null)
+      .map(r => ({ r, item: classifyFeedback(r).item }))
+      .filter(({ item }) => item.area === 'Schoolie'),
+    [data]
+  );
+  const keyByName = useMemo(
+    () => new Map(schoolieRows.map(({ item }) => [item.label, item.key])),
+    [schoolieRows]
+  );
+
   const promptVersionCounts = useMemo(() => {
     const counts = new Map<string, Set<number>>();
-    data.forEach(r => {
-      const name = getPromptName(r);
+    schoolieRows.forEach(({ r, item }) => {
+      const name = item.label;
       if (!counts.has(name)) counts.set(name, new Set());
       counts.get(name)!.add(r.promptVersion);
     });
     return counts;
-  }, [data]);
+  }, [schoolieRows]);
 
   const promptNames = useMemo(
-    () => [...new Set(data.map(r => getPromptName(r)))].sort(),
-    [data]
+    () => [...new Set(schoolieRows.map(({ item }) => item.label))].sort(),
+    [schoolieRows]
   );
 
   const rows = useMemo(() => {
     const filtered = selectedPrompt
-      ? data.filter(r => getPromptName(r) === selectedPrompt)
-      : data;
+      ? schoolieRows.filter(({ item }) => item.label === selectedPrompt)
+      : schoolieRows;
 
     const map = new Map<string, { helpful: number; notHelpful: number; promptName: string }>();
-    filtered.forEach(r => {
-      const key = `${getPromptName(r)}__v${r.promptVersion}`;
-      const cur = map.get(key) ?? { helpful: 0, notHelpful: 0, promptName: getPromptName(r) };
+    filtered.forEach(({ r, item }) => {
+      const key = `${item.label}__v${r.promptVersion}`;
+      const cur = map.get(key) ?? { helpful: 0, notHelpful: 0, promptName: item.label };
       if (r.feedbackValue === 'thumbs_up') cur.helpful++;
       else cur.notHelpful++;
       map.set(key, cur);
@@ -76,7 +91,7 @@ const PromptVersionTable: React.FC<Props> = ({ data, onRowClick }) => {
       total: d.helpful + d.notHelpful,
       pctHelpfulNum: (d.helpful + d.notHelpful) > 0 ? d.helpful / (d.helpful + d.notHelpful) : 0,
     }));
-  }, [data, selectedPrompt]);
+  }, [schoolieRows, selectedPrompt]);
 
   const sorted = useMemo(() => [...rows].sort((a, b) => {
     const val = (r: typeof rows[0]): string | number =>
@@ -127,7 +142,7 @@ const PromptVersionTable: React.FC<Props> = ({ data, onRowClick }) => {
           className="min-w-0 flex-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           aria-expanded={expanded}
         >
-          <h4 className="text-sm font-semibold text-gray-900">Prompt Version Analysis</h4>
+          <h4 className="text-sm font-semibold text-gray-900">Schoolie Prompt Version Analysis</h4>
         </button>
         <div className="ml-4 flex shrink-0 items-center gap-3">
           {expanded && (
@@ -175,7 +190,7 @@ const PromptVersionTable: React.FC<Props> = ({ data, onRowClick }) => {
                     {paged.map(row => (
                       <tr
                         key={row.key}
-                        onClick={() => onRowClick(row.promptName, row.version)}
+                        onClick={() => onRowClick(keyByName.get(row.promptName) ?? row.promptName, row.version)}
                         className="border-b border-gray-50 hover:bg-indigo-50 cursor-pointer transition-colors"
                       >
                         <td className="py-2.5 px-3 font-medium text-gray-800">{row.promptName}</td>
@@ -184,7 +199,7 @@ const PromptVersionTable: React.FC<Props> = ({ data, onRowClick }) => {
                         <td className="py-2.5 px-3 text-center text-red-500 font-semibold">{row.notHelpful}</td>
                         <td className="py-2.5 px-3 text-center text-gray-700 font-semibold">{row.total}</td>
                         <td className="py-2.5 px-3 text-center">
-                          <span className={`font-semibold ${row.pctHelpfulNum >= 0.7 ? 'text-green-600' : row.pctHelpfulNum >= 0.5 ? 'text-amber-600' : 'text-red-500'}`}>
+                          <span className={`font-semibold ${helpfulColorClass(row.pctHelpfulNum)}`}>
                             {pct(row.helpful, row.total)}
                           </span>
                         </td>

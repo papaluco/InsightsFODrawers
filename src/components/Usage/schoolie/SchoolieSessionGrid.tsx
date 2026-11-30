@@ -7,6 +7,7 @@ import { FilterIcon, SettingsIcon, AlertIcon } from '../../Common/Icons';
 import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';
 import { CSVExpButton } from '../../Downloading/CSVGen/CSVExpButton';
 import type { ICSVReportData } from '../../Downloading/CSVGen/CSVContract';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   data: SchoolieSessionStatRow[];
@@ -42,7 +43,7 @@ function getCsvValue(row: SchoolieSessionStatRow, key: ColKey): string {
   switch (key) {
     case 'userName':           return row.userName;
     case 'districtName':       return row.districtName;
-    case 'platform':           return row.platform;
+    case 'platform':           return formatPlatform(row.platform);
     case 'analysisIdentifier': return row.analysisIdentifier;
     case 'sourceEntryPoint':   return row.sourceEntryPoint;
     case 'promptVersion':      return `v${row.promptVersion}`;
@@ -276,7 +277,7 @@ const SchoolieSessionGrid: React.FC<Props> = ({ data, onRowClick, onUserClick, o
                         >
                           {col.key === 'userName'           && <span className="font-medium text-slate-700">{row.userName}</span>}
                           {col.key === 'districtName'       && row.districtName}
-                          {col.key === 'platform'           && row.platform}
+                          {col.key === 'platform'           && formatPlatform(row.platform)}
                           {col.key === 'analysisIdentifier' && row.analysisIdentifier}
                           {col.key === 'sourceEntryPoint'   && row.sourceEntryPoint}
                           {col.key === 'promptVersion'      && `v${row.promptVersion}`}

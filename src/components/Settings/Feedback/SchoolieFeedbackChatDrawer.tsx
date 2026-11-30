@@ -16,8 +16,9 @@ interface ChatMessage {
 
 const SUGGESTED_PROMPTS = [
   'Why are users giving thumbs down?',
-  'Which prompts are performing the worst?',
-  'Which KPIs need improvement?',
+  'Which KPI detail drawers need improvement?',
+  'Which Schoolie prompts are performing the worst?',
+  'How do the dashboards compare to Schoolie?',
   'What should we prioritize fixing?',
 ];
 

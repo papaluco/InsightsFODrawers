@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { AppUsageEvent, APP_EVENT_FRIENDLY } from '../../../types/appUsageTypes';
 import { fmtDateTime, TAB_COLORS, USAGE_ICONS } from '../common/usageHelpers';
 import { APP_USER_NAMES, APP_DISTRICT_NAMES } from '../../../data/mockAppUsageData';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   event: AppUsageEvent | null;
@@ -67,7 +68,7 @@ const AppEventDetailDrawer: React.FC<Props> = ({
               </h3>
               {event && (
                 <p className="text-xs text-gray-400">
-                  {APP_USER_NAMES[event.userId] ?? event.userId} · {event.platform}
+                  {APP_USER_NAMES[event.userId] ?? event.userId} · {formatPlatform(event.platform)}
                 </p>
               )}
             </div>
@@ -91,7 +92,7 @@ const AppEventDetailDrawer: React.FC<Props> = ({
                 <Row label="User ID" value={event.userId} />
                 <Row label="District" value={APP_DISTRICT_NAMES[event.districtId] ?? event.districtId} />
                 <Row label="District ID" value={event.districtId} />
-                <Row label="Platform" value={event.platform} />
+                <Row label="Platform" value={formatPlatform(event.platform)} />
                 <Row label="Page" value={event.page} />
                 <Row label="Session ID" value={event.sessionId} />
               </div>

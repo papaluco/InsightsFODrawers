@@ -1,6 +1,15 @@
 import React, { useId, useState } from 'react';
 import { FeedbackRecord } from '../../../types/feedbackTypes';
-import { DashboardFilters, DEFAULT_FILTERS, SOURCE_DISPLAY, getPromptName } from './feedbackHelpers';
+import {
+  DashboardFilters,
+  DEFAULT_FILTERS,
+  REVIEW_STATUSES,
+  REVIEW_STATUS_LABELS,
+  getAreaLabel,
+  getFilterChips,
+} from './feedbackHelpers';
+import { formatPlatform } from '../../../utils/formatPlatform';
+import { REPORTED_AREAS, classifyFeedback, getCatalogItems, FeedbackArea, FeedbackItem } from '../../../services/feedbackCatalog';
 
 interface Props {
   filters: DashboardFilters;
@@ -34,7 +43,7 @@ function FilterChip({ label, value }: { label: string; value: string }) {
 }
 
 function hasActiveFilters(f: DashboardFilters): boolean {
-  return !!(f.promptType || f.promptName || f.startDate || f.endDate || f.platform || f.district);
+  return !!(f.area || f.item || f.status || f.startDate || f.endDate || f.platform || f.district);
 }
 
 const FeedbackFilters: React.FC<Props> = ({ filters, onChange, allData }) => {
@@ -42,14 +51,23 @@ const FeedbackFilters: React.FC<Props> = ({ filters, onChange, allData }) => {
   const panelId = useId();
 
   const set = (key: keyof DashboardFilters, value: string) =>
-    onChange({ ...filters, [key]: value, ...(key === 'promptType' ? { promptName: '' } : {}) });
+    onChange({ ...filters, [key]: value, ...(key === 'area' ? { item: '' } : {}) });
 
-  const promptTypes = [...new Set(allData.map(r => r.sourceEntryPoint))].sort();
-  const promptNames = [...new Set(
-    allData
-      .filter(r => !filters.promptType || r.sourceEntryPoint === filters.promptType)
-      .map(r => getPromptName(r))
-  )].sort();
+  // Areas: every reported area, plus any other area present in the data (e.g. legacy/unknown)
+  const dataAreas = [...new Set(allData.map(r => classifyFeedback(r).area))];
+  const areas: string[] = [...REPORTED_AREAS, ...dataAreas.filter(a => !REPORTED_AREAS.includes(a))];
+
+  // Items: every catalog item in the selected area (so un-rated items are still selectable),
+  // plus non-catalog items found in the data (e.g. "Schoolie (unattributed)")
+  const itemMap = new Map<string, FeedbackItem>(
+    getCatalogItems(filters.area as FeedbackArea | '').map(i => [i.key, i])
+  );
+  allData.forEach(r => {
+    const { area, item } = classifyFeedback(r);
+    if ((!filters.area || area === filters.area) && !itemMap.has(item.key)) itemMap.set(item.key, item);
+  });
+  const items = [...itemMap.values()];
+  const itemOptionLabel = (i: FeedbackItem) => (filters.area ? i.label : `${getAreaLabel(i.area)} · ${i.label}`);
   const platforms = [...new Set(allData.map(r => r.platform))].sort();
 
   const districtMap = new Map<string, string>();
@@ -60,13 +78,7 @@ const FeedbackFilters: React.FC<Props> = ({ filters, onChange, allData }) => {
   });
   const districts = [...districtMap.entries()].sort((a, b) => a[1].localeCompare(b[1]));
 
-  const chips: { label: string; value: string }[] = [];
-  if (filters.promptType) chips.push({ label: 'Type', value: SOURCE_DISPLAY[filters.promptType] ?? filters.promptType });
-  if (filters.promptName) chips.push({ label: 'Prompt', value: filters.promptName });
-  if (filters.platform) chips.push({ label: 'Platform', value: filters.platform });
-  if (filters.district) chips.push({ label: 'District', value: districtMap.get(filters.district) ?? filters.district });
-  if (filters.startDate) chips.push({ label: 'From', value: filters.startDate });
-  if (filters.endDate) chips.push({ label: 'To', value: filters.endDate });
+  const chips = getFilterChips(filters, allData);
 
   const active = hasActiveFilters(filters);
   const sel = 'w-full p-2 bg-white border border-gray-200 rounded-lg text-sm text-gray-800 focus:ring-2 focus:ring-indigo-500 outline-none';
@@ -114,26 +126,33 @@ const FeedbackFilters: React.FC<Props> = ({ filters, onChange, allData }) => {
 
       {expanded && (
         <div id={panelId} className="border-t border-gray-100 px-5 py-5">
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
             <div>
-              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Prompt Type</label>
-              <select value={filters.promptType} onChange={e => set('promptType', e.target.value)} className={sel}>
+              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Area</label>
+              <select value={filters.area} onChange={e => set('area', e.target.value)} className={sel}>
                 <option value="">All</option>
-                {promptTypes.map(t => <option key={t} value={t}>{SOURCE_DISPLAY[t] ?? t}</option>)}
+                {areas.map(a => <option key={a} value={a}>{getAreaLabel(a)}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Prompt Name</label>
-              <select value={filters.promptName} onChange={e => set('promptName', e.target.value)} className={sel}>
+              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Item</label>
+              <select value={filters.item} onChange={e => set('item', e.target.value)} className={sel}>
                 <option value="">All</option>
-                {promptNames.map(n => <option key={n} value={n}>{n}</option>)}
+                {items.map(i => <option key={i.key} value={i.key}>{itemOptionLabel(i)}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Status</label>
+              <select value={filters.status} onChange={e => set('status', e.target.value)} className={sel}>
+                <option value="">All</option>
+                {REVIEW_STATUSES.map(s => <option key={s} value={s}>{REVIEW_STATUS_LABELS[s]}</option>)}
               </select>
             </div>
             <div>
               <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Platform</label>
               <select value={filters.platform} onChange={e => set('platform', e.target.value)} className={sel}>
                 <option value="">All</option>
-                {platforms.map(p => <option key={p} value={p}>{p}</option>)}
+                {platforms.map(p => <option key={p} value={p}>{formatPlatform(p)}</option>)}
               </select>
             </div>
             <div>

@@ -4,6 +4,7 @@ import {
   FeedbackRecord,
   FeedbackContextKey,
   FeedbackType,
+  FeedbackReviewStatus,
   SchoolieFeedbackValue,
   SchoolieSourceEntryPoint,
 } from '../types/feedbackTypes';
@@ -37,9 +38,13 @@ type DbRow = {
   response_text:      string | null;
   created_at:         string;
   updated_at:         string | null;
+  review_status:      string;
+  review_note:        string | null;
+  reviewed_by:        string | null;
+  reviewed_at:        string | null;
 };
 
-type InsertRow = Omit<DbRow, 'feedback_id' | 'created_at' | 'updated_at'>;
+type InsertRow = Omit<DbRow, 'feedback_id' | 'created_at' | 'updated_at' | 'review_status' | 'review_note' | 'reviewed_by' | 'reviewed_at'>;
 
 // ─── Camel ↔ snake mappers ────────────────────────────────────────────────────
 
@@ -56,7 +61,7 @@ function fromDb(row: DbRow): FeedbackRecord {
     sessionId:            row.session_id ?? undefined,
     drawerType:           (row.drawer_type ?? undefined) as 'District' | 'Site' | undefined,
     promptType:       row.prompt_type ?? '',
-    promptVersion:    row.prompt_version ?? 1,
+    promptVersion:    row.prompt_version,
     feedbackValue:    row.feedback_value as SchoolieFeedbackValue,
     reasonCodes:      row.reason_codes ?? undefined,
     comment:          row.comment ?? undefined,
@@ -67,6 +72,10 @@ function fromDb(row: DbRow): FeedbackRecord {
     responseText:     row.response_text ?? undefined,
     createdAt:        row.created_at,
     updatedAt:        row.updated_at ?? undefined,
+    reviewStatus:     (row.review_status ?? 'new') as FeedbackReviewStatus,
+    reviewNote:       row.review_note ?? undefined,
+    reviewedBy:       row.reviewed_by ?? undefined,
+    reviewedAt:       row.reviewed_at ?? undefined,
   };
 }
 
@@ -105,7 +114,7 @@ export function buildContextKey(key: FeedbackContextKey): string {
     key.kpiIdentifier ?? '',
     key.analysisIdentifier ?? '',
     key.dateRange ?? '',
-    String(key.promptVersion ?? 1),
+    key.promptVersion == null ? '' : String(key.promptVersion),
   ].join('|');
 }
 
@@ -133,8 +142,12 @@ export async function getExistingFeedback(key: FeedbackContextKey): Promise<Feed
       .eq('user_id',          key.userId)
       .eq('district_id',      key.districtId)
       .eq('source_entry_point', key.sourceEntryPoint)
-      .eq('feedback_type',    key.feedbackType ?? 'Schoolie')
-      .eq('prompt_version',   key.promptVersion ?? 1);
+      .eq('feedback_type',    key.feedbackType ?? 'Schoolie');
+
+    // A new prompt version is a new response, so it gets its own feedback. Non-AI screens have none.
+    query = key.promptVersion == null
+      ? query.is('prompt_version', null)
+      : query.eq('prompt_version', key.promptVersion);
 
     // kpiIdentifier/analysisIdentifier: match null when absent to avoid conflating contexts
     if (key.kpiIdentifier) {
@@ -217,10 +230,15 @@ export async function submitFeedback(payload: SchoolieFeedbackPayload): Promise<
   }
 }
 
-/** Updates an existing feedback record (used when user changes their selection). */
+/**
+ * Updates an existing feedback record (the user changed their vote or added details).
+ * `resetReview` puts the record back to 'new' so reviewers see it again — used when the vote
+ * itself changes after it may already have been reviewed.
+ */
 export async function updateFeedback(
   feedbackId: string,
-  patch: Partial<SchoolieFeedbackPayload>
+  patch: Partial<SchoolieFeedbackPayload>,
+  options: { resetReview?: boolean } = {}
 ): Promise<FeedbackRecord> {
   try {
     const { data, error } = await supabase
@@ -230,6 +248,7 @@ export async function updateFeedback(
         reason_codes: patch.reasonCodes ?? null,
         comment:      patch.comment ?? null,
         updated_at:   new Date().toISOString(),
+        ...(options.resetReview && { review_status: 'new' }),
       })
       .eq('feedback_id', feedbackId)
       .select()
@@ -250,6 +269,31 @@ export async function updateFeedback(
     console.error('[feedbackService] updateFeedback error', { feedbackId, err });
     throw err;
   }
+}
+
+/** Sets a record's internal review status and note (Settings → Product Feedback). */
+export async function updateFeedbackReview(
+  feedbackId: string,
+  review: { status: FeedbackReviewStatus; note: string; reviewedBy: string }
+): Promise<FeedbackRecord> {
+  const { data, error } = await supabase
+    .from('feedback')
+    .update({
+      review_status: review.status,
+      review_note:   review.note.trim() || null,
+      reviewed_by:   review.reviewedBy,
+      reviewed_at:   new Date().toISOString(),
+    })
+    .eq('feedback_id', feedbackId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error('[feedbackService] updateFeedbackReview failed', { feedbackId, error: error.message });
+    throw new Error(`updateFeedbackReview(${feedbackId}): ${error.message}`);
+  }
+  if (!data) throw new Error(`updateFeedbackReview: record ${feedbackId} not found`);
+  return fromDb(data as DbRow);
 }
 
 /** Returns all feedback records ordered by created_at desc, with optional filters. */

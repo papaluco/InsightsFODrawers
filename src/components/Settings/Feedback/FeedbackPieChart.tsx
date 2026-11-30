@@ -8,7 +8,12 @@ export interface PieDataItem {
   helpful: number;
   notHelpful: number;
   pctLabel?: string;
+  /** Items rolled into this slice (e.g. "Other"); the expanded legend lists them individually */
+  children?: PieDataItem[];
 }
+
+/** Legend rows shown before "Show more" */
+const LEGEND_LIMIT = 5;
 
 interface Props {
   data: PieDataItem[];
@@ -57,7 +62,17 @@ const FeedbackPieChart: React.FC<Props> = ({
   emptyMessage = 'No data available',
 }) => {
   const [expanded, setExpanded] = useState(true);
+  const [showAllLegend, setShowAllLegend] = useState(false);
   const total = data.reduce((sum, d) => sum + d.value, 0);
+
+  // Legend rows: rolled-up slices are expanded into their children, which keep the slice's color
+  const legendRows = data.flatMap((item, i) =>
+    item.children?.length
+      ? item.children.map(child => ({ item: child, colorIndex: i }))
+      : [{ item, colorIndex: i }]
+  );
+  const visibleLegendRows = showAllLegend ? legendRows : legendRows.slice(0, LEGEND_LIMIT);
+  const hiddenCount = legendRows.length - LEGEND_LIMIT;
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
@@ -133,7 +148,7 @@ const FeedbackPieChart: React.FC<Props> = ({
 
               {/* Side legend */}
               <div className="flex-1 min-w-0 space-y-1">
-                {data.map((item, i) => (
+                {visibleLegendRows.map(({ item, colorIndex }) => (
                   <button
                     key={item.name}
                     onClick={() => onSegmentClick?.(item.name)}
@@ -141,13 +156,22 @@ const FeedbackPieChart: React.FC<Props> = ({
                   >
                     <div
                       className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
-                      style={{ backgroundColor: colors[i % colors.length] }}
+                      style={{ backgroundColor: colors[colorIndex % colors.length] }}
                     />
                     <span className="text-xs text-gray-600 truncate flex-1 min-w-0">{item.name}</span>
                     <span className="text-sm font-semibold text-gray-800 tabular-nums text-right w-8 flex-shrink-0">{item.value}</span>
                     <span className="text-xs text-gray-400 text-right w-12 flex-shrink-0">{item.pctLabel ?? pct(item.helpful, item.value)}</span>
                   </button>
                 ))}
+                {hiddenCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllLegend(prev => !prev)}
+                    className="w-full text-left px-2 py-1 text-xs font-medium text-indigo-600 hover:text-indigo-800"
+                  >
+                    {showAllLegend ? 'Show less' : `Show ${hiddenCount} more`}
+                  </button>
+                )}
               </div>
             </div>
           )}

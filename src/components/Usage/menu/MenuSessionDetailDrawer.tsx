@@ -4,6 +4,7 @@ import { MenuUsageEvent } from '../../../types/menuUsageTypes';
 import { getMenuEventFriendlyLabel } from './menuUsageHelpers';
 import { fmtDateTime, TAB_COLORS, USAGE_ICONS } from '../common/usageHelpers';
 import { MENU_USER_NAMES, MENU_DISTRICT_NAMES } from '../../../data/mockMenuUsageData';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   sessionId: string | null;
@@ -123,7 +124,7 @@ const MenuSessionDetailDrawer: React.FC<Props> = ({
             </div>
             <div>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Platform</p>
-              <p className="text-slate-600">{meta.platform}</p>
+              <p className="text-slate-600">{formatPlatform(meta.platform)}</p>
             </div>
             <div>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Events</p>

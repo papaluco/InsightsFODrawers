@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Eye, Play, Download, Mail, Share2, Settings, Users, Building2 } from 'lucide-react';
 import { ReportUsageSummary } from '../../../types/reportUsageTypes';
-import FeedbackKPICard from '../feedback/FeedbackKPICard';
+import FeedbackKPICard from '../../Settings/Feedback/FeedbackKPICard';
 
 function CollapseChevron({ expanded }: { expanded: boolean }) {
   return (

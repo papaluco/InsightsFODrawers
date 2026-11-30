@@ -7,6 +7,7 @@ import { FilterIcon, SettingsIcon, AlertIcon } from '../../Common/Icons';
 import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';
 import { CSVExpButton } from '../../Downloading/CSVGen/CSVExpButton';
 import type { ICSVReportData } from '../../Downloading/CSVGen/CSVContract';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   data: AppSessionStatRow[];
@@ -42,7 +43,7 @@ function getCsvValue(row: AppSessionStatRow, key: ColKey): string {
   switch (key) {
     case 'userName':        return row.userName;
     case 'districtName':    return row.districtName;
-    case 'platform':        return row.platform;
+    case 'platform':        return formatPlatform(row.platform);
     case 'entryPoint':      return ENTRY_POINT_LABELS[row.entryPoint] ?? row.entryPoint;
     case 'startTime':       return fmtDateTime(row.startTime);
     case 'lastEventTime':   return fmtDateTime(row.lastEventTime);
@@ -291,7 +292,7 @@ const AppSessionGrid: React.FC<Props> = ({ data, onRowClick, onEventsClick, onUs
                           {col.key === 'userName' && <span className="font-medium text-slate-700">{row.userName}</span>}
                           {col.key === 'sessionId' && <span className="font-medium text-slate-400">{row.sessionId}</span>}
                           {col.key === 'districtName' && row.districtName}
-                          {col.key === 'platform' && row.platform}
+                          {col.key === 'platform' && formatPlatform(row.platform)}
                           {col.key === 'entryPoint' && (ENTRY_POINT_LABELS[row.entryPoint] ?? row.entryPoint)}
                           {col.key === 'startTime' && <span className="text-slate-400">{fmtDateTime(row.startTime)}</span>}
                           {col.key === 'lastEventTime' && <span className="text-slate-400">{fmtDateTime(row.lastEventTime)}</span>}

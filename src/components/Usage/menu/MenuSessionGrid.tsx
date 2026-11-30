@@ -8,6 +8,7 @@ import { FilterIcon, SettingsIcon, AlertIcon } from '../../Common/Icons';
 import { ExportMenu } from '../../Downloading/ExportMenu/ExportMenu';
 import { CSVExpButton } from '../../Downloading/CSVGen/CSVExpButton';
 import type { ICSVReportData } from '../../Downloading/CSVGen/CSVContract';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   data: MenuSessionRow[];
@@ -47,7 +48,7 @@ function getSortValue(row: MenuSessionRow, key: ColKey): string | number {
   switch (key) {
     case 'userName':                     return MENU_USER_NAMES[row.userId] ?? row.userId;
     case 'districtName':                 return MENU_DISTRICT_NAMES[row.districtId] ?? row.districtId;
-    case 'platform':                     return row.platform;
+    case 'platform':                     return formatPlatform(row.platform);
     case 'sessionId':                    return row.sessionId;
     case 'eventCount':                   return row.eventCount;
     case 'pageViews':                    return row.pageViews;
@@ -64,7 +65,7 @@ function getCsvValue(row: MenuSessionRow, key: ColKey): string {
   switch (key) {
     case 'userName':                     return MENU_USER_NAMES[row.userId] ?? row.userId;
     case 'districtName':                 return MENU_DISTRICT_NAMES[row.districtId] ?? row.districtId;
-    case 'platform':                     return row.platform;
+    case 'platform':                     return formatPlatform(row.platform);
     case 'sessionId':                    return row.sessionId;
     case 'eventCount':                   return String(row.eventCount);
     case 'pageViews':                    return String(row.pageViews);
@@ -306,7 +307,7 @@ const MenuSessionGrid: React.FC<Props> = ({ data, onRowClick, onEventsClick, onU
                           {col.key === 'userName'    && <span className="font-medium text-slate-700">{MENU_USER_NAMES[row.userId] ?? row.userId}</span>}
                           {col.key === 'districtName' && (MENU_DISTRICT_NAMES[row.districtId] ?? row.districtId)}
                           {col.key === 'sessionId'   && <span className="font-mono text-[11px] text-slate-400">{row.sessionId.slice(0, 8)}…</span>}
-                          {col.key === 'platform'    && row.platform}
+                          {col.key === 'platform'    && formatPlatform(row.platform)}
                           {col.key === 'eventCount'  && <span className="tabular-nums font-semibold">{row.eventCount}</span>}
                           {col.key === 'pageViews'   && <span className="tabular-nums">{row.pageViews}</span>}
                           {col.key === 'interactions' && <span className="tabular-nums">{row.interactions}</span>}

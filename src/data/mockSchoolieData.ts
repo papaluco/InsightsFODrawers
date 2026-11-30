@@ -104,15 +104,15 @@ Use <h2>, <p>, <ul>, <li>, and <strong> for formatting.`,
     version: 1, 
     updatedBy: 'Leonardo DiCaprio', 
     updatedAt: '2026-02-01', 
-    promptText: `You are an expert product analyst evaluating the performance of an AI system called Schoolie.
+    promptText: `You are an expert product analyst evaluating user feedback across the Insights product: the Insights dashboard, the KPI detail drawers, the Schoolie AI prompts, and Reports.
 
-You are analyzing user feedback data about AI-generated responses. Your goal is to identify patterns, issues, and opportunities to improve the AI’s performance.
+You are analyzing "Was this helpful?" feedback. Your goal is to identify patterns, issues, and opportunities to improve both the product screens and the AI's performance.
 
 You will receive:
 1. A summary of feedback metrics (aggregated counts and percentages)
 2. A list of individual feedback records, which may include:
-   - prompt type and prompt name
-   - prompt version
+   - area (Insights Dashboard, KPI Detail, Schoolie AI, Reports) and item (e.g. the MPLH drawer, the Trend Analysis prompt)
+   - prompt version (Schoolie prompts only)
    - user feedback (helpful or not helpful)
    - feedback reasons (e.g., incorrect data, too vague, not useful)
    - optional user comments
@@ -126,7 +126,8 @@ Your responsibilities:
    - Are there any clear problem areas?
 
 2. Identify underperforming areas
-   - Which prompt types, prompt names, or KPIs are performing poorly?
+   - Which areas, items, or KPIs are performing poorly?
+   - Is a KPI's problem in the drawer itself (KPI Detail) or in Schoolie's analysis of it?
    - Which prompt versions appear to perform worse than others?
 
 3. Analyze feedback reasons
@@ -156,182 +157,63 @@ Output structure:
 - Key patterns or insights
 - Recommended actions
 
-Focus on helping the product team improve the AI system.`, 
+Focus on helping the product team improve the product and the AI.`, 
     previewOutput: `
 
 ## **Summary of Overall Performance**
 
-Schoolie is receiving mixed feedback overall, with approximately **68% of responses marked as helpful and 32% as not helpful**. While the majority of responses are positive, there are clear areas where performance is inconsistent and impacting user trust.
+Across **747 feedback responses** since June, **74% were marked helpful**. All four areas land in a narrow band: **Insights Dashboard 78%**, **KPI Detail 75%**, **Schoolie AI 72%** and **Reports 71%**. The real problems are **specific items**, not whole areas.
 
-The feedback indicates that Schoolie is generally effective for high-level summaries but struggles in more complex or comparative scenarios.
+Ratings are trending up, from **69% helpful in June and August to 79% in November**. That follows the launch of Performance Comparison and the v2 prompts.
 
 ---
 
 ## **What is Working Well**
 
-* **Dashboard Analysis and KPI Drawers (e.g., MPLH)** are performing strongly, with helpful rates above 75%.
-
-* Users respond positively to:
-
-  * Clear summaries
-  * Straightforward KPI explanations
-  * Structured outputs with identifiable “what’s working” vs “what needs improvement”
-
-* Feedback suggests that Schoolie is most effective when:
-
-  * The dataset is simple and focused
-  * The prompt is well-scoped (single KPI, single context)
+* **Core KPI drawers**: Meals (88%), MPLH (85%), Breakfast (85%) and Lunch (82%) are the best-rated screens in the product.
+* **Performance Comparison** (Schoolie, launched October) is **81% helpful**. The Compare Sites prompt it replaced was **50%**.
+* **Prompt updates are paying off**:
+  * **Trend Analysis went from 50% (v1) to 75% helpful (v2)**
+  * **MPLH Analysis went from 73% (v2) to 85% (v3)**
 
 ---
 
 ## **What Needs Improvement**
 
-### 1. Compare Selected Sites
+### 1. Inventory Discrepancy
+* The **lowest-rated KPI drawer, at 43% helpful**. Schoolie's analysis of it is also weak, at 60%.
+* Comments say transfers between sites are counted as discrepancies, and users can't see which items cause the gap.
 
-* This is the **lowest performing area**, with helpful rates near or below 50%.
-* Feedback suggests:
+👉 This looks like a **data definition problem**. Fix the calculation before tuning the prompt.
 
-  * Responses are too generalized
-  * Lack of meaningful differentiation between sites
-  * Limited actionable insight
+### 2. Revenue
+* **58% helpful in both the drawer and Schoolie's Revenue Analysis.** Users report missing catering and à la carte income.
 
-👉 Likely issue: prompts are not guiding the model to make **explicit comparisons or highlight differences clearly**
+👉 A **missing data source** affects both, so fixing the data should lift both.
 
----
+### 3. Waste Analysis (Schoolie)
+* **65% helpful**, trailing the Waste drawer itself (71%). Suggestions are described as unrealistic for elementary kitchens.
 
-### 2. Trend Analysis
-
-* Trend analysis shows **low confidence and lower helpful scores**
-* Common issues:
-
-  * Weak or obvious observations
-  * Lack of meaningful trend interpretation
-  * Minimal explanation of “why” trends are happening
-
-👉 Likely issue: insufficient time range or lack of deeper contextual data
+### 4. Reports
+* **71% helpful**. Complaints are about export formatting and missing site filters, not report content.
 
 ---
 
-### 3. Specific KPIs (e.g., Waste, Revenue)
+## **Key Patterns**
 
-* Some KPIs show inconsistent performance
-* Feedback indicates:
-
-  * Responses are sometimes too vague
-  * Recommendations are missing or too generic
+* **"Too vague" is the #1 reason (54 mentions)**, mostly on Schoolie. Users want specific sites and specific next steps.
+* **"Incorrect data" is close behind (48)**, concentrated on Revenue and Inventory Discrepancy.
+* **"Misleading" (30)** appears only on Insights screens and usually goes with unexplained benchmarks.
 
 ---
 
-## **Key Feedback Patterns**
+## **Recommended Actions**
 
-### Most Common Negative Feedback Reasons:
-
-1. **Too vague**
-2. **Not useful**
-3. **Missing recommendations**
-
-This suggests that:
-
-* Schoolie is describing data, but not interpreting it deeply enough
-* Users want **clear guidance, not just summaries**
-
----
-
-### User Behavior Observations:
-
-* A small number of users are responsible for a higher proportion of negative feedback
-* However, even after accounting for this, certain prompts consistently underperform across multiple users
-
----
-
-### Comment Insights:
-
-Recurring themes in comments include:
-
-* “This doesn’t tell me anything new”
-* “I already know this from the data”
-* “Needs clearer recommendations”
-
-👉 This reinforces that **value = insight + action**, not just description
-
----
-
-## **Prompt Version Observations**
-
-* Newer prompt versions show **slight improvement in helpfulness**, particularly in KPI drawer contexts
-* However, **Compare Sites and Trend Analysis have not significantly improved across versions**
-
-👉 Suggests those prompts need **structural redesign**, not incremental tweaks
-
----
-
-## **Recommendations**
-
-### High Priority
-
-1. **Improve Compare Sites Prompt**
-
-   * Force explicit comparisons:
-
-     * “Site A vs Site B”
-     * highlight top/bottom performers
-   * Require:
-
-     * differences
-     * ranking
-     * actionable takeaways
-
----
-
-2. **Enhance Trend Analysis Prompt**
-
-   * Require:
-
-     * explanation of trends (not just description)
-     * identification of anomalies
-     * possible causes
-
-   * Consider:
-
-     * enforcing minimum date ranges (e.g., 14–30 days)
-
----
-
-3. **Increase Actionability Across All Prompts**
-
-   * Add explicit requirement:
-
-     * “Provide 2–3 actionable recommendations”
-   * Avoid generic language
-
----
-
-### Medium Priority
-
-4. **Refine Underperforming KPIs**
-
-   * Focus on KPIs with high “Too Vague” feedback
-   * Improve prompt specificity per KPI
-
----
-
-5. **Leverage Feedback Reasons in Prompt Design**
-
-   * Address top issues directly:
-
-     * “Avoid vague statements”
-     * “Provide specific examples”
-
----
-
-### Low Priority
-
-6. **User-Level Follow-Up**
-
-   * Reach out to users with repeated negative feedback
-   * Validate whether issues are prompt-related or expectation-related
-
-
+1. **Fix the Inventory Discrepancy calculation** (exclude inter-site transfers) and add an item-level breakdown.
+2. **Add catering and à la carte income to Revenue.**
+3. **Apply the Trend Analysis v2 pattern** (always name sites and give one next step) to the Waste, Revenue and PNA analysis prompts.
+4. **Fix Excel export formatting in Reports** and add a site filter.
+5. **Watch ENP Analysis v2**. It has only 4 responses so far, too few to judge.
 ` 
 },
   { id: 'breakfast', name: 'Breakfast', version: 1,updatedBy: 'System', updatedAt: '2026-03-20', promptText: 'Analyze Breakfast ADP against the 20% benchmark...', previewOutput: '<h2>Breakfast ADP</h2><p>Detailed breakfast participation analysis.</p>' },
@@ -388,7 +270,7 @@ RESPONSE FORMAT (concise HTML using <h2>, <p>, <ul>/<ol>, <li>, <strong>)
 Keep it scannable. Do not restate every KPI.`,
     previewOutput: `<h2>Overall direction</h2><p>Comparing All Sites · SY 2025–26 with All Sites · SY 2024–25 across 14 classified KPIs in scope: 5 improved, 6 comparable, and 3 declined. 3 inventory KPIs are informational and not classified.</p><h2>Target attainment</h2><ul><li>All Sites · SY 2025–26: 8 of 13 KPIs with a target meet it.</li><li>All Sites · SY 2024–25: 9 of 13 KPIs with a target meet it.</li></ul><h2>Areas needing attention</h2><ul><li><strong>Lunch</strong>: declined (−1.2%); All Sites · SY 2025–26 is below its 60% target at 58.4%.</li></ul><h2>Positive performance</h2><ul><li><strong>Breakfast</strong> improved (+1.8%); All Sites · SY 2025–26 meets its 25% target.</li></ul><h2>Suggested next steps</h2><ol><li>Review <strong>Lunch</strong> at Roosevelt High and Lincoln Middle, the sites furthest outside target for All Sites · SY 2025–26, in Site Drivers.</li></ol>`,
   },
-  { id: 'trend_analysis', name: 'Trend Analysis', version: 1, updatedBy: 'Jude Law', updatedAt: '2026-01-01', promptText: 'Analyze trends in performance metrics over time...', previewOutput: '<h2>Trend Analysis</h2><p>Performance trends report.</p>' },
+  { id: 'trend_analysis', name: 'Trend Analysis', version: 2, updatedBy: 'John Smith', updatedAt: '2026-09-01', promptText: 'Analyze trends in performance metrics over time. Name the sites driving each change and give one specific next step...', previewOutput: '<h2>Trend Analysis</h2><p>Performance trends report.</p>' },
   
   { 
     id: 'mplh', 
@@ -415,12 +297,13 @@ Provide a concise HTML summary of the adjustment ratio.`,
   { 
     id: 'enp', 
     name: 'ENP', 
-    version: 1,
-    updatedBy: 'Bere Smith',
-    updatedAt: '2026-03-20',
+    version: 2,
+    updatedBy: 'John Smith',
+    updatedAt: '2026-10-15',
     promptText: `You are an AI Assistant to the K-12 School Nutrition Director. Analyze the following:
 Estimated National Participation (ENP) is 62% and its benchmark is 65%.
-Provide a concise HTML summary of national participation trends.`, 
+Provide a concise HTML summary of national participation trends.
+Name the schools furthest below benchmark and recommend one specific next step.`, 
     previewOutput: '<h2>ENP Metrics</h2><p>National participation metrics are slightly below the district goal of 65%.</p>' 
   }
 ];

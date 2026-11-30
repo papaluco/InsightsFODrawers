@@ -4,7 +4,7 @@ import { SchoolieUserStatRow, SchoolieSessionStatRow } from '../../../types/scho
 import { TAB_COLORS, USAGE_ICONS, TOPIC_COLORS, TOPIC_TAILWIND, fmtDate } from '../common/usageHelpers';
 import SchoolieSessionGrid from './SchoolieSessionGrid';
 import SchoolieSessionDetailDrawer from './SchoolieSessionDetailDrawer';
-import FeedbackKPICard from '../feedback/FeedbackKPICard';
+import FeedbackKPICard from '../../Settings/Feedback/FeedbackKPICard';
 
 interface Props {
   user: SchoolieUserStatRow | null;

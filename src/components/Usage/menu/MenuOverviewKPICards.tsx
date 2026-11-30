@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { MenuUsageSummary } from '../../../types/menuUsageTypes';
-import FeedbackKPICard from '../feedback/FeedbackKPICard';
+import FeedbackKPICard from '../../Settings/Feedback/FeedbackKPICard';
 import { USAGE_ICONS, TAB_TAILWIND } from '../common/usageHelpers';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 

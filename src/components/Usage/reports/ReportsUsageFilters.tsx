@@ -150,7 +150,7 @@ const ReportsUsageFilters: React.FC<Props> = ({ filters, onChange, allEvents }) 
             label="Platform"
             value={filters.platform}
             onChange={v => onChange({ ...filters, platform: v, districts: [], reportType: '', dataSource: '', reportName: '' })}
-            options={[{ value: 'SchoolCafe', label: 'SchoolCafe' }, { value: 'PrimeroEdge', label: 'PrimeroEdge' }]}
+            options={[{ value: 'SchoolCafe', label: 'SchoolCafé' }, { value: 'PrimeroEdge', label: 'PrimeroEdge' }]}
           />
 
           {/* District — multi-select searchable */}

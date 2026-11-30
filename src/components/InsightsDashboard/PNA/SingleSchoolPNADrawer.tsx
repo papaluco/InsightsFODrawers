@@ -137,6 +137,8 @@ export function SingleSchoolPNADrawer({
             variant='drawer'
             sourceEntryPoint='KpiDrawer'
             analysisIdentifier='PNA_SingleSchool'
+            kpiIdentifier='PAID_NOT_APPLIED'
+            drawerType='Site'
           />
         </div>
       </div>

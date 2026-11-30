@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { InsightsUsageEvent, INSIGHTS_EVENT_FRIENDLY } from '../../../types/insightsUsageTypes';
 import { INSIGHTS_USER_NAMES, INSIGHTS_DISTRICT_NAMES } from '../../../data/mockInsightsUsageData';
+import { formatPlatform } from '../../../utils/formatPlatform';
 
 interface Props {
   event: InsightsUsageEvent | null;
@@ -79,7 +80,7 @@ const InsightsEventDetailDrawer: React.FC<Props> = ({ event, isOpen, onClose }) 
                 <dl>
                   <Row label="User" value={userName} />
                   <Row label="District" value={districtName} />
-                  <Row label="Platform" value={event.platform} />
+                  <Row label="Platform" value={formatPlatform(event.platform)} />
                   <Row label="Session" value={event.sessionId} />
                   <Row label="Timestamp" value={new Date(event.timestamp).toLocaleString()} />
                 </dl>

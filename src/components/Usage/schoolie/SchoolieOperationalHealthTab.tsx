@@ -28,7 +28,7 @@ import {
 } from '../common/usageHelpers';
 import { FilterIcon } from '../../Common/Icons';
 import { AIConfigDrawer } from '../../Settings/AI/AIConfigDrawer';
-import FeedbackKPICard from '../feedback/FeedbackKPICard';
+import FeedbackKPICard from '../../Settings/Feedback/FeedbackKPICard';
 import SchoolieUserDetailDrawer from './SchoolieUserDetailDrawer';
 import SchoolieDistrictDetailDrawer from './SchoolieDistrictDetailDrawer';
 import SchoolieEventListDrawer from './SchoolieEventListDrawer';
