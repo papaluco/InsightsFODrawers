@@ -14,7 +14,15 @@ import { btnPrimary, btnSecondary, inputCls } from '../ui/styles';
 import { SearchSelect } from '../ui/SearchSelect';
 import { useOnboardingToast } from '../ui/toastContext';
 
-const addDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+/** Same day next month (Jan 31 becomes the last day of February), as a local YYYY-MM-DD. */
+const oneMonthFromToday = () => {
+  const d = new Date();
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + 1);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 export function RecordFormDrawer({ mode, record, onClose }: { mode: 'add' | 'edit'; record?: OnboardingRecord; onClose: () => void }) {
   const navigate = useNavigate();
@@ -27,7 +35,7 @@ export function RecordFormDrawer({ mode, record, onClose }: { mode: 'add' | 'edi
       districtId: record?.districtId ?? '',
       implementerId: record?.leadImplementerId ?? '',
       moduleIds: record?.moduleIds ?? ([] as ModuleId[]),
-      dueDate: record?.dueDate ?? addDays(14),
+      dueDate: record?.dueDate ?? oneMonthFromToday(),
     }),
     [record],
   );
