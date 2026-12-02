@@ -1,0 +1,275 @@
+{
+  "_about": "Prototype mapping decisions for the 45 questions in questions.json. Written unattended on 2026-12-01 from the BRD, the SME notes and the SME screenshots. NOT SME-approved. Every entry has a plain-language 'whatWeDid' and a confidence level so the SME can agree or disagree row by row. Regenerate docs/onboarding/mapping-review.md with: node scripts/generateOnboardingMappingDoc.mjs",
+  "decisions": {
+    "GO-01": {
+      "modules": ["eligibility"], "mode": "automated", "group": "SystemSettings",
+      "system": "System Settings", "target": "ONLINEFRE | ONFRELAST", "scope": "district",
+      "whatWeDid": "Write the date to a System Setting. The notes say the code depends on the date but not how. Prototype rule (a guess): a date inside the current school year goes to ONLINEFRE, any later date goes to ONFRELAST. The rule lives in one small function so the SME can correct it.",
+      "confidence": "low"
+    },
+    "GO-02": {
+      "modules": ["familyhub"], "mode": "automated", "group": "FamilyHub",
+      "system": "FamilyHub", "target": "Online payments start date (field name assumed)", "scope": "district",
+      "whatWeDid": "Treated as an automated FamilyHub write, using a stub adapter that returns a mock success. The notes say this cannot be done manually and that it is not yet known whether FamilyHub can accept the update (the product owner is getting conflicting answers). The stub is clearly flagged in the Fulfillment screen so it is easy to swap or turn into a manual task.",
+      "confidence": "low"
+    },
+    "GO-03": {
+      "modules": ["pos"], "mode": "informational", "group": null,
+      "system": "Project timeline", "target": "", "scope": null,
+      "whatWeDid": "No system update, per the notes. The answer is kept as the district's target date for POS go-live and shown as information on the onboarding list and details. It does not drive any completion rule.",
+      "confidence": "high"
+    },
+    "EL-01": {
+      "modules": ["eligibility"], "mode": "informational", "group": null,
+      "system": "Licensing / project management", "target": "", "scope": null,
+      "whatWeDid": "Informational. The notes say this is enabled by the Eligibility license, so nothing is written. Shown to Customer Support in the review.",
+      "confidence": "high"
+    },
+    "EL-02": {
+      "modules": ["eligibility"], "mode": "informational", "group": null,
+      "system": "Licensing / project management", "target": "", "scope": null,
+      "whatWeDid": "Same as EL-01. Applications and income surveys can both be on, or either one.",
+      "confidence": "high"
+    },
+    "EL-03": {
+      "modules": ["eligibility"], "mode": "automated", "group": "ProgramOther",
+      "system": "Program Configuration > Carryover Eligibility", "target": "Start Date - End Date for the selected academic year, applied with Set For All Sites", "scope": "allSites",
+      "whatWeDid": "The SME screenshot shows the Carryover Eligibility tab with an academic year, a date range and a Set For All Sites button, so we write the grace period to all sites. The district only gives the end date. Prototype rule (a guess): the start date is July 1 of the academic year's first year, which matches the 07/01/2026 start in the screenshot.",
+      "confidence": "medium"
+    },
+    "EL-04": {
+      "modules": ["eligibility"], "mode": "automated", "group": "SystemSettings",
+      "system": "System Settings", "target": "BCKDATELG", "scope": "district",
+      "whatWeDid": "Write the selected option to BCKDATELG. The two options (Received Date, Processed Date) come from the notes. We pass the label through as the value because the real stored values are not known.",
+      "confidence": "medium"
+    },
+    "EL-05": {
+      "modules": ["eligibility"], "mode": "automated", "group": "SystemSettings",
+      "system": "System Settings", "target": "DCEFCTDT", "scope": "district",
+      "whatWeDid": "Write the selected option to DCEFCTDT. Options (File Date (Back Dated), Processed Date) are from the notes; labels are passed through as values because the real stored values are not known.",
+      "confidence": "medium"
+    },
+    "EL-06": {
+      "modules": ["eligibility"], "mode": "control", "group": null,
+      "system": "", "target": "", "scope": null,
+      "whatWeDid": "Control question only. If the answer is No, EL-07 and EL-08 are hidden and nothing is written for them (existing values stay as they are). The notes do not say the parent answer maps to a setting of its own, so it does not.",
+      "confidence": "medium"
+    },
+    "EL-07": {
+      "modules": ["eligibility"], "mode": "automated", "group": "SystemSettings",
+      "system": "System Settings", "target": "ADACDUGRCP", "scope": "district",
+      "whatWeDid": "Write Yes/No to ADACDUGRCP, only when EL-06 is Yes. When EL-06 is No we leave the setting untouched rather than forcing it to No.",
+      "confidence": "medium"
+    },
+    "EL-08": {
+      "modules": ["eligibility"], "mode": "automated", "group": "SystemSettings",
+      "system": "System Settings", "target": "ADACBDAPP", "scope": "district",
+      "whatWeDid": "Write Yes/No to ADACBDAPP, only when EL-06 is Yes. Untouched when EL-06 is No.",
+      "confidence": "medium"
+    },
+    "EL-09": {
+      "modules": ["eligibility"], "mode": "automated", "group": "SystemSettings",
+      "system": "System Settings", "target": "USECHLDINC", "scope": "district",
+      "whatWeDid": "Write Yes/No to USECHLDINC. Straight from the notes.",
+      "confidence": "high"
+    },
+    "EL-10": {
+      "modules": ["eligibility"], "mode": "manual", "group": "ProgramOther",
+      "system": "System Settings", "target": "SNAPREGEX, TANFREGEX (the SME screenshot also shows FDPIRREGEX, MULTCSTYPE, ONETANF)", "scope": "district",
+      "whatWeDid": "Manual task for Customer Support. The district can type any case number formats it knows (optional). Support then sets SNAPREGEX and TANFREGEX, ideally by copying from another district in the same state (the notes suggest a Copy from state button; not built in this prototype). The two codes are confirmed by the screenshot; whether the district should be asked at all is still open.",
+      "confidence": "medium"
+    },
+    "FH-01": {
+      "modules": ["familyhub"], "mode": "automated", "group": "FamilyHub",
+      "system": "FamilyHub", "target": "Allow parents to transfer funds between students", "scope": "district",
+      "whatWeDid": "Write Yes/No to this FamilyHub true/false field. Field name is from the notes; no API is known, so the adapter is a stub that builds the payload and returns a mock response.",
+      "confidence": "medium"
+    },
+    "FH-02": {
+      "modules": ["familyhub"], "mode": "automated", "group": "FamilyHub",
+      "system": "FamilyHub", "target": "Allow parents to request refunds", "scope": "district",
+      "whatWeDid": "Same approach as FH-01.",
+      "confidence": "medium"
+    },
+    "FH-03": {
+      "modules": ["familyhub"], "mode": "automated", "group": "FamilyHub",
+      "system": "FamilyHub", "target": "Allow parents to setup purchase restrictions for students on their account", "scope": "district",
+      "whatWeDid": "Same approach as FH-01. The notes say two payment buttons exist (payment functionality and automatic payments); we leave them at their defaults and never write them.",
+      "confidence": "medium"
+    },
+    "FH-04": {
+      "modules": ["familyhub", "pos"], "mode": "automated", "group": "SystemSettings",
+      "system": "System Settings", "target": "ALACASREST", "scope": "district",
+      "whatWeDid": "Although it sits in the FamilyHub section, the notes say this is a System Setting (ALACASREST), so it is grouped under System Settings. We also listed it under both the FamilyHub and POS modules on purpose: it gives the prototype one question that is shared between two modules, to exercise the no-duplicates rule. That sharing is our assumption, not from the notes.",
+      "confidence": "medium"
+    },
+    "FH-05": {
+      "modules": ["familyhub"], "mode": "automated", "group": "FamilyHub",
+      "system": "FamilyHub", "target": "Allow Staff to Register", "scope": "district",
+      "whatWeDid": "Split out from the original staff question as the notes ask. Write Yes/No to the FamilyHub field.",
+      "confidence": "medium"
+    },
+    "FH-06": {
+      "modules": ["familyhub"], "mode": "automated", "group": "FamilyHub",
+      "system": "FamilyHub", "target": "Allow Staff to Connect to their Cafeteria Account", "scope": "district",
+      "whatWeDid": "The second half of the staff question. Write Yes/No to the FamilyHub field.",
+      "confidence": "medium"
+    },
+    "FH-07": {
+      "modules": ["familyhub"], "mode": "automated", "group": "FamilyHub",
+      "system": "FamilyHub", "target": "Financials contact email address(es)", "scope": "district",
+      "whatWeDid": "Accepts one or more email addresses, separated by commas or semicolons, validated individually. The notes say to follow the same rules as the FamilyHub field, whose multiple-address format we do not know; we send a comma-separated list.",
+      "confidence": "low"
+    },
+    "POS-01": {
+      "modules": ["pos"], "mode": "automated", "group": "SystemSettings",
+      "system": "System Settings", "target": "ALLSCHMEAL", "scope": "district",
+      "whatWeDid": "Write to ALLSCHMEAL. The notes call it yes/no but do not say which answer is Yes. Prototype guess: Serving site = Yes, Enrollment site = No. This polarity is one constant in the code and the first thing the SME should check.",
+      "confidence": "low"
+    },
+    "POS-02": {
+      "modules": ["pos"], "mode": "control", "group": null,
+      "system": "", "target": "", "scope": null,
+      "whatWeDid": "Control question. AF reveals POS-03 (percentage). ADA reveals POS-04 (a manual task for Customer Support).",
+      "confidence": "high"
+    },
+    "POS-03": {
+      "modules": ["pos"], "mode": "automated", "group": "ProgramOther",
+      "system": "Accountability > Attendance (Bulk Update, AF)", "target": "Attendance factor for all sites", "scope": "allSites",
+      "whatWeDid": "The notes say to set the attendance factor in the configuration for all sites. The screenshot shows Attendance with a Bulk Update ADA/AF box, so we model it as a bulk AF update for all sites. The academic year and period it applies to are not stated; the prototype uses the current academic year. Percentage is stored as a number from 0 to 100.",
+      "confidence": "low"
+    },
+    "POS-04": {
+      "modules": ["pos"], "mode": "manual", "group": null,
+      "system": "Accountability > Attendance", "target": "Monthly ADA entry per site", "scope": "allSites",
+      "whatWeDid": "Manual task: Customer Support (or the district) enters ADA on the Attendance screen. Completion is whatever the person marks complete, because we cannot detect it. Internal only; never shown to the district as a question.",
+      "confidence": "medium"
+    },
+    "POS-05": {
+      "modules": ["pos"], "mode": "automated", "group": "Site",
+      "system": "Site Configuration > POS Configuration", "target": "Principal Account Available on POS", "scope": "allSites",
+      "whatWeDid": "Write Yes/No to this POS Configuration setting for all sites. The setting name is visible in the screenshot.",
+      "confidence": "high"
+    },
+    "POS-06": {
+      "modules": ["pos"], "mode": "automated", "group": "Site",
+      "system": "Site Configuration > POS Configuration", "target": "Allow Ala-Carte sales to Principal Account", "scope": "allSites",
+      "whatWeDid": "Write Yes/No for all sites, only when POS-05 is Yes. Setting name is from the notes (not visible in the cropped screenshot).",
+      "confidence": "medium"
+    },
+    "POS-07": {
+      "modules": ["pos"], "mode": "automated", "group": "Site",
+      "system": "Site Configuration", "target": "Allow charging of visitors to patron accounts", "scope": "allSites",
+      "whatWeDid": "Write Yes/No for all sites. Which Site Configuration tab holds it is not known; applied to all sites.",
+      "confidence": "medium"
+    },
+    "POS-08": {
+      "modules": ["pos"], "mode": "control", "group": null,
+      "system": "", "target": "", "scope": null,
+      "whatWeDid": "Control question. Yes reveals POS-09 (group the sites that share a cafeteria).",
+      "confidence": "high"
+    },
+    "POS-09": {
+      "modules": ["pos"], "mode": "manual", "group": null,
+      "system": "Site Configuration > Serving Groups (assumed)", "target": "Groups of sites that share a cafeteria but are claimed separately", "scope": "siteGroups",
+      "whatWeDid": "The district picks any number of groups of sites. Customer Support then sets the groups by hand; nothing is automated, per the notes. The JSON review note says the notes and the question disagree on 'claimed together' versus 'separately'; we followed the question wording. We assumed the Serving Groups tab as the place.",
+      "confidence": "low"
+    },
+    "POS-10": {
+      "modules": ["pos"], "mode": "control", "group": null,
+      "system": "", "target": "", "scope": null,
+      "whatWeDid": "Control question. Yes reveals POS-11.",
+      "confidence": "high"
+    },
+    "POS-11": {
+      "modules": ["pos"], "mode": "manual", "group": null,
+      "system": "Program Configuration > Sites (assumed)", "target": "Groups of sites served separately but claimed together, each with a parent site", "scope": "siteGroups",
+      "whatWeDid": "The district picks groups and, for each, the parent site the claim rolls up into. Manual task for Customer Support. The destination screen is a guess.",
+      "confidence": "low"
+    },
+    "POS-12": {
+      "modules": ["pos"], "mode": "manual", "group": null, "applyWhen": "yes",
+      "system": "System > Special Assistance Program", "target": "https://login.schoolcafe.com/system/Special-Assistance-Program", "scope": "district",
+      "whatWeDid": "If Yes (CEP or Provision II), Customer Support gets a manual task with a link to the Special Assistance Program page. The notes also want a badge when nothing has been done and a message on what the district needs to get started; the badge is shown as the task's Pending status.",
+      "confidence": "high"
+    },
+    "POS-13": {
+      "modules": ["pos"], "mode": "automated", "group": "ProgramOther", "applyWhen": "yes",
+      "system": "System > Reimbursement Rates > Performance-Based Incentives", "target": "New row: Starting Month = today, Additional Rate = 0.09, no Ending Month", "scope": "district",
+      "whatWeDid": "If Yes, add one incentive row starting today at 0.09 with no end month, as the notes describe and the screenshot's columns confirm. If the district already has an active 0.09 row we skip the write and report it as already applied. Nothing is written for No.",
+      "confidence": "medium"
+    },
+    "POS-14": {
+      "modules": ["pos"], "mode": "manual", "group": null,
+      "system": "System > Program Configuration > Programs", "target": "Configured column", "scope": "district",
+      "whatWeDid": "Manual task for Customer Support: configure the selected programs. The notes suggest checking the Configured column for a Yes; we treat the task as complete when Support marks it complete. The option list (SBP, NSLP, CACFP) is only the examples from the notes.",
+      "confidence": "medium"
+    },
+    "POS-15": {
+      "modules": ["pos"], "mode": "manual", "group": null,
+      "system": "Unknown", "target": "", "scope": "district",
+      "whatWeDid": "The notes give no destination. We collect the answer (shown only when NSLP is selected, which is the JSON's proposed condition) and create a manual task showing the answer for Customer Support to apply by hand.",
+      "confidence": "low"
+    },
+    "POS-16": {
+      "modules": ["pos"], "mode": "automated", "group": "SystemSettings", "writeKey": "MAXAMTRC",
+      "system": "System Settings", "target": "MAXAMTRC", "scope": "district",
+      "whatWeDid": "Shares one setting with POS-17. If Yes, the value comes from POS-17. If No, the value is 0, as the notes say. The planner combines both questions into a single write so they cannot conflict.",
+      "confidence": "high"
+    },
+    "POS-17": {
+      "modules": ["pos"], "mode": "automated", "group": "SystemSettings", "writeKey": "MAXAMTRC",
+      "system": "System Settings", "target": "MAXAMTRC", "scope": "district",
+      "whatWeDid": "The amount for MAXAMTRC; shown only when POS-16 is Yes. Combined with POS-16 into one write.",
+      "confidence": "high"
+    },
+    "POS-18": {
+      "modules": ["pos"], "mode": "automated", "group": "SystemSettings",
+      "system": "System Settings", "target": "ADDBANKBAG", "scope": "district",
+      "whatWeDid": "Write Yes/No to ADDBANKBAG. Straight from the notes.",
+      "confidence": "high"
+    },
+    "POS-19": {
+      "modules": ["pos"], "mode": "automated", "group": "ProgramOther", "writeKey": "CHARGE_LIMIT:student:meal",
+      "system": "Accountability > Configuration > Charge Limits (District Default)", "target": "Meal limit for Free, Reduced and Paid patron types", "scope": "district",
+      "whatWeDid": "The screenshot shows district default charge limits per patron type, Meal and A La Carte, each Unlimited or a dollar amount. Per the notes, one student answer applies to Free, Reduced and Paid. Sites with custom overrides are not changed (the page says so). ChatGPT's mapping had no destination here; this is our best reading of the screenshot.",
+      "confidence": "medium"
+    },
+    "POS-20": {
+      "modules": ["pos"], "mode": "automated", "group": "ProgramOther", "writeKey": "CHARGE_LIMIT:student:alacarte",
+      "system": "Accountability > Configuration > Charge Limits (District Default)", "target": "A La Carte limit for Free, Reduced and Paid patron types", "scope": "district",
+      "whatWeDid": "Same as POS-19 for A La Carte.",
+      "confidence": "medium"
+    },
+    "POS-21": {
+      "modules": ["pos"], "mode": "automated", "group": "ProgramOther", "writeKey": "CHARGE_LIMIT:adult:meal",
+      "system": "Accountability > Configuration > Charge Limits (District Default)", "target": "Meal limit for Staff and Prog Adult patron types", "scope": "district",
+      "whatWeDid": "One adult answer applies to Staff and Prog Adult. Visitor is ignored, as the notes say.",
+      "confidence": "medium"
+    },
+    "POS-22": {
+      "modules": ["pos"], "mode": "automated", "group": "ProgramOther", "writeKey": "CHARGE_LIMIT:adult:alacarte",
+      "system": "Accountability > Configuration > Charge Limits (District Default)", "target": "A La Carte limit for Staff and Prog Adult patron types", "scope": "district",
+      "whatWeDid": "Same as POS-21 for A La Carte.",
+      "confidence": "medium"
+    },
+    "POS-23": {
+      "modules": ["pos"], "mode": "automated", "group": "SystemSettings", "writeKey": "BABECL",
+      "system": "System Settings", "target": "BABECL", "scope": "district",
+      "whatWeDid": "Shares BABECL with POS-24. If Yes, the value is the option picked in POS-24. If No, we write nothing, because the notes do not say what value means no override and we do not want to invent one. The planner combines both questions into one write.",
+      "confidence": "low"
+    },
+    "POS-24": {
+      "modules": ["pos"], "mode": "automated", "group": "SystemSettings", "writeKey": "BABECL",
+      "system": "System Settings", "target": "BABECL", "scope": "district",
+      "whatWeDid": "Option labels come from the notes; the real stored values are not known, so the label is passed through. Shown only when POS-23 is Yes.",
+      "confidence": "medium"
+    },
+    "POS-25": {
+      "modules": ["pos"], "mode": "manual", "group": null, "applyWhen": "yes",
+      "system": "Accountability > Labor Hours", "target": "https://qa.perseusedge.com/accountability/Labor-Hours/", "scope": "district",
+      "whatWeDid": "If Yes, Customer Support gets a manual task with a link to Labor Hours (Meals per Labor Hour setup). Completion is marked by hand; the notes ask for a completion indicator but do not say how it is detected.",
+      "confidence": "medium"
+    }
+  }
+}

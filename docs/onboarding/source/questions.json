@@ -1,0 +1,1117 @@
+{
+  "schemaVersion": "0.1",
+  "purpose": "Prototype question definitions; not a production API contract",
+  "sourceWorkbook": "SchoolCafe_Question_Mapping_v01(1).xlsx",
+  "rules": {
+    "configurationInstructionsAudience": "Customer Support / internal only",
+    "applyAfterApprovalAndExplicitInitiation": true,
+    "simulateAllWrites": true,
+    "skipHiddenQuestions": true,
+    "unresolvedMappings": "Flag for review; never invent production identifiers or values.",
+    "requiredAndDefaultValues": "Unspecified; prototype may use reasonable UI defaults without treating them as approved business rules.",
+    "sharedWrites": {
+      "MAXAMTRC": [
+        "POS-16",
+        "POS-17"
+      ],
+      "BABECL": [
+        "POS-23",
+        "POS-24"
+      ]
+    },
+    "optionsNote": "POS-14 options are examples, not an exhaustive approved list. Dropdown labels are not verified API values."
+  },
+  "questions": [
+    {
+      "id": "GO-01",
+      "section": "Go-Live Dates",
+      "question": "What is the first day you would like to accept online applications/income surveys?",
+      "inputType": "Date",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "System Settings",
+        "codeOrFieldLabel": "ONLINEFRE / ONFRELAST",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to System Settings (ONLINEFRE / ONFRELAST). Select code depending on date. Review: Confirm date-to-code rule.",
+        "reviewNeeded": "Confirm date-to-code rule."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Go Live Dates"
+    },
+    {
+      "id": "GO-02",
+      "section": "Go-Live Dates",
+      "question": "What is the first day you would like to accept online payments?",
+      "inputType": "Date",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "TBD",
+        "destination": "FamilyHub",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Retain the answer and flag for implementation review; do not perform a production write. Cannot be done manually per annotation. Review: Confirm FamilyHub update capability.",
+        "reviewNeeded": "Confirm FamilyHub update capability."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Go Live Dates"
+    },
+    {
+      "id": "GO-03",
+      "section": "Go-Live Dates",
+      "question": "What is the first day you would like to begin serving using the POS?",
+      "inputType": "Date",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Informational",
+        "destination": "Project timeline",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Retain the answer for Project timeline; no configuration write is required. No system update.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Go Live Dates"
+    },
+    {
+      "id": "EL-01",
+      "section": "Eligibility",
+      "question": "Does your district accept applications?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Informational",
+        "destination": "Licensing / project management",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Retain the answer for Licensing / project management; no configuration write is required. Eligibility license enables capability; applications and surveys may coexist.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Eligibility"
+    },
+    {
+      "id": "EL-02",
+      "section": "Eligibility",
+      "question": "Does your district accept income surveys?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Informational",
+        "destination": "Licensing / project management",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Retain the answer for Licensing / project management; no configuration write is required. Same behavior as applications.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Eligibility"
+    },
+    {
+      "id": "EL-03",
+      "section": "Eligibility",
+      "question": "What day does your grace period end?",
+      "inputType": "Date + academic year",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "TBD",
+        "destination": "System > Program Management > Carryover Eligibility",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Retain the answer and flag for implementation review; do not perform a production write. Select academic year; set start and end; apply to all sites. Sites prerequisite. Review: Confirm start date derivation and automation.",
+        "reviewNeeded": "Confirm start date derivation and automation."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Eligibility"
+    },
+    {
+      "id": "EL-04",
+      "section": "Eligibility",
+      "question": "When processing applications will you need the option to back-date?",
+      "inputType": "Existing setting options",
+      "options": [
+        "Received Date",
+        "Processed Date"
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "System Settings",
+        "codeOrFieldLabel": "BCKDATELG",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to System Settings (BCKDATELG). Get values from existing setting. Values: Received Date, Processed Date Review: Confirm allowed values.",
+        "reviewNeeded": "Confirm allowed values."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Eligibility"
+    },
+    {
+      "id": "EL-05",
+      "section": "Eligibility",
+      "question": "When processing a DC File will you need the option to back-date or use eligibility start date in the file?",
+      "inputType": "Existing setting options",
+      "options": [
+        "File Date (Back Dated)",
+        "Processed Date"
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "System Settings",
+        "codeOrFieldLabel": "DCEFCTDT",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to System Settings (DCEFCTDT). Get values from existing setting. File Date (Back Dated), Processed Date Review: Confirm allowed values.",
+        "reviewNeeded": "Confirm allowed values."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Eligibility"
+    },
+    {
+      "id": "EL-06",
+      "section": "Eligibility",
+      "question": "Do you want to give parents additional days to apply after benefits have expired?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Control",
+        "destination": null,
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Use the answer to control applicable follow-up questions; do not write a setting directly. No skips both follow-ups. Review: Confirm whether parent answer has its own mapping.",
+        "reviewNeeded": "Confirm whether parent answer has its own mapping."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Eligibility"
+    },
+    {
+      "id": "EL-07",
+      "section": "Eligibility",
+      "question": "Does this apply only when the grace period has expired?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": {
+        "questionId": "EL-06",
+        "operator": "equals",
+        "value": true,
+        "proposed": false
+      },
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "System Settings",
+        "codeOrFieldLabel": "ADACDUGRCP",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to System Settings (ADACDUGRCP). Ignore when parent is No. Review: Confirm whether hidden setting should remain unchanged. Only process when EL-06 = Yes; otherwise skip.",
+        "reviewNeeded": "Confirm whether hidden setting should remain unchanged."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Eligibility"
+    },
+    {
+      "id": "EL-08",
+      "section": "Eligibility",
+      "question": "Does this apply when back dating applications and a student loses benefits?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": {
+        "questionId": "EL-06",
+        "operator": "equals",
+        "value": true,
+        "proposed": false
+      },
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "System Settings",
+        "codeOrFieldLabel": "ADACBDAPP",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to System Settings (ADACBDAPP). Ignore when parent is No. Review: Confirm whether hidden setting should remain unchanged. Only process when EL-06 = Yes; otherwise skip.",
+        "reviewNeeded": "Confirm whether hidden setting should remain unchanged."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Eligibility"
+    },
+    {
+      "id": "EL-09",
+      "section": "Eligibility",
+      "question": "Do you need child income to appear on applications?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "System Settings",
+        "codeOrFieldLabel": "USECHLDINC",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to System Settings (USECHLDINC).",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Eligibility"
+    },
+    {
+      "id": "EL-10",
+      "section": "Eligibility",
+      "question": "Are you able to confirm the case number format for SNAP and TANF for the state?",
+      "inputType": "Assisted/manual",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Manual / assisted",
+        "destination": "System Settings",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Customer Support or Expert Care must review and complete the configuration in System Settings. Expert Care may handle; possible copy from another district in same state. Review: Confirm exact codes and whether to expose question to district.",
+        "reviewNeeded": "Confirm exact codes and whether to expose question to district."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Eligibility"
+    },
+    {
+      "id": "FH-01",
+      "section": "FamilyHub",
+      "question": "Do you want to allow a parent to transfer funds between student accounts online?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "FamilyHub",
+        "codeOrFieldLabel": "Allow parents to transfer funds between students",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to FamilyHub (Allow parents to transfer funds between students). Boolean field.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | FamilyHub"
+    },
+    {
+      "id": "FH-02",
+      "section": "FamilyHub",
+      "question": "Do you want to allow a parent to request a refund?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "FamilyHub",
+        "codeOrFieldLabel": "Allow parents to request refunds",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to FamilyHub (Allow parents to request refunds). Boolean field.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | FamilyHub"
+    },
+    {
+      "id": "FH-03",
+      "section": "FamilyHub",
+      "question": "Do you want to allow a parent to place a la carte restrictions on a student’s account?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "FamilyHub",
+        "codeOrFieldLabel": "Allow parents to setup purchase restrictions for students on their account",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to FamilyHub (Allow parents to setup purchase restrictions for students on their account). Leave payment functionality and automatic payments at defaults.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | FamilyHub"
+    },
+    {
+      "id": "FH-04",
+      "section": "FamilyHub",
+      "question": "Do you want to allow a parent to place limits on the dollar amount a student can spend in a day, week, or month?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "System Settings",
+        "codeOrFieldLabel": "ALACASREST",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to System Settings (ALACASREST). Not a FamilyHub setting.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | FamilyHub"
+    },
+    {
+      "id": "FH-05",
+      "section": "FamilyHub",
+      "question": "Can a staff member register an account?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "FamilyHub",
+        "codeOrFieldLabel": "Allow Staff to Register",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to FamilyHub (Allow Staff to Register). Split original staff question as directed.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | FamilyHub"
+    },
+    {
+      "id": "FH-06",
+      "section": "FamilyHub",
+      "question": "Can a staff member connect to their cafeteria account?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "FamilyHub",
+        "codeOrFieldLabel": "Allow Staff to Connect to their Cafeteria Account",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to FamilyHub (Allow Staff to Connect to their Cafeteria Account). Split original staff question as directed.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | FamilyHub"
+    },
+    {
+      "id": "FH-07",
+      "section": "FamilyHub",
+      "question": "What is the email of the financial contact to receive weekly payment reports?",
+      "inputType": "Email(s)",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "FamilyHub",
+        "codeOrFieldLabel": "Financials contact email address(es)",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to FamilyHub (Financials contact email address(es)). Follow existing field rules. Review: Confirm multiple-address syntax.",
+        "reviewNeeded": "Confirm multiple-address syntax."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | FamilyHub"
+    },
+    {
+      "id": "POS-01",
+      "section": "Accountability / POS",
+      "question": "Are meals claimed at the enrollment site or serving site?",
+      "inputType": "Choice: Enrollment / Serving",
+      "options": [
+        "Enrollment",
+        "Serving"
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "System Settings",
+        "codeOrFieldLabel": "ALLSCHMEAL",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to System Settings (ALLSCHMEAL). Source describes Yes/No setting. Review: Confirm boolean polarity.",
+        "reviewNeeded": "Confirm boolean polarity."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-02",
+      "section": "Accountability / POS",
+      "question": "Do you use attendance factor or average daily attendance?",
+      "inputType": "Choice: AF / ADA",
+      "options": [
+        "AF",
+        "ADA"
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Control",
+        "destination": "Site configuration",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Use the answer to control applicable follow-up questions; do not write a setting directly. AF opens percentage; ADA requires manual screen. Review: Confirm exact ADA destination.",
+        "reviewNeeded": "Confirm exact ADA destination."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-03",
+      "section": "Accountability / POS",
+      "question": "What is your attendance factor percentage?",
+      "inputType": "Percentage",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": {
+        "questionId": "POS-02",
+        "operator": "equals",
+        "value": "AF",
+        "proposed": false
+      },
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "Site configuration",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to Site configuration. Apply to all sites. Review: Confirm field and numeric representation. Only process when POS-02 = AF; otherwise skip.",
+        "reviewNeeded": "Confirm field and numeric representation."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-04",
+      "section": "Accountability / POS",
+      "question": "Configure average daily attendance.",
+      "inputType": "Manual task",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": {
+        "questionId": "POS-02",
+        "operator": "equals",
+        "value": "ADA",
+        "proposed": false
+      },
+      "fulfillment": {
+        "mode": "Manual",
+        "destination": "Existing ADA screen",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Customer Support must complete the configuration in Existing ADA screen and record completion. Navigate to existing screen. Review: Confirm screen and completion evidence. Only process when POS-02 = ADA; otherwise skip.",
+        "reviewNeeded": "Confirm screen and completion evidence."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-05",
+      "section": "Accountability / POS",
+      "question": "Would you like to enable a principal account option on the POS?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "Site Configuration > POS Configuration",
+        "codeOrFieldLabel": "Principal Account Available on POS",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to Site Configuration > POS Configuration (Principal Account Available on POS). All sites.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-06",
+      "section": "Accountability / POS",
+      "question": "Are a la carte purchases allowed to be charged to the principal account?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": {
+        "questionId": "POS-05",
+        "operator": "equals",
+        "value": true,
+        "proposed": false
+      },
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "Site Configuration > POS Configuration",
+        "codeOrFieldLabel": "Allow Ala-Carte sales to Principal Account",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to Site Configuration > POS Configuration (Allow Ala-Carte sales to Principal Account). Conditional follow-up. Only process when POS-05 = Yes; otherwise skip.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-07",
+      "section": "Accountability / POS",
+      "question": "Are visitors allowed to charge meals to student accounts?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "Site Configuration",
+        "codeOrFieldLabel": "Allow charging of visitors to patron accounts",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to Site Configuration (Allow charging of visitors to patron accounts). Review: Confirm site scope.",
+        "reviewNeeded": "Confirm site scope."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-08",
+      "section": "Accountability / POS",
+      "question": "Do you have any sites that share a cafeteria, but are claimed separately?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Control",
+        "destination": "Site configuration",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Use the answer to control applicable follow-up questions; do not write a setting directly. Yes opens repeatable groups.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-09",
+      "section": "Accountability / POS",
+      "question": "Identify sites that share a cafeteria.",
+      "inputType": "Repeatable site multi-select groups",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": {
+        "questionId": "POS-08",
+        "operator": "equals",
+        "value": true,
+        "proposed": false
+      },
+      "fulfillment": {
+        "mode": "Manual",
+        "destination": "Site configuration",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Customer Support must complete the configuration in Site configuration and record completion. Support configures manually. Review: Confirm group semantics: annotation says claimed together, question says separately. Only process when POS-08 = Yes; otherwise skip.",
+        "reviewNeeded": "Confirm group semantics: annotation says claimed together, question says separately."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-10",
+      "section": "Accountability / POS",
+      "question": "Do you have any sites that are served separately, but are claimed together?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Control",
+        "destination": "Site configuration",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Use the answer to control applicable follow-up questions; do not write a setting directly. Yes opens groups and parent site.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-11",
+      "section": "Accountability / POS",
+      "question": "Identify sites claimed together and their parent site.",
+      "inputType": "Repeatable groups + parent site",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": {
+        "questionId": "POS-10",
+        "operator": "equals",
+        "value": true,
+        "proposed": false
+      },
+      "fulfillment": {
+        "mode": "Manual",
+        "destination": "Site configuration",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Customer Support must complete the configuration in Site configuration and record completion. Identify parent receiving rollup. Only process when POS-10 = Yes; otherwise skip.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-12",
+      "section": "Accountability / POS",
+      "question": "Is your district CEP or Provision II?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Manual if Yes",
+        "destination": "https://login.schoolcafe.com/system/Special-Assistance-Program",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "If Yes, Customer Support must complete configuration at https://login.schoolcafe.com/system/Special-Assistance-Program and record completion; if No, no action is required. No does nothing; Yes requires manual setup, guidance and badge if not configured.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-13",
+      "section": "Accountability / POS",
+      "question": "Does the district receive the additional .09 performance-based incentive?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated if Yes",
+        "destination": "System > Reimbursement Rates",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "If Yes, apply the approved configuration in System > Reimbursement Rates after Customer Support initiation; if No, no action is required. Create $0.09 record with start date (can be today); no ending month. Review: Confirm effective date and duplicate handling.",
+        "reviewNeeded": "Confirm effective date and duplicate handling."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-14",
+      "section": "Accountability / POS",
+      "question": "What reimbursable programs does the district participate in?",
+      "inputType": "Multi-select (SBP, NSLP, CACFP examples)",
+      "options": [
+        "SBP",
+        "NSLP",
+        "CACFP"
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Manual",
+        "destination": "https://qa.perseusedge.com/system/Program-Configuration",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Customer Support must complete the configuration in https://qa.perseusedge.com/system/Program-Configuration and record completion. Badge/check configured column; no automation. Review: Confirm full option list and completion rule.",
+        "reviewNeeded": "Confirm full option list and completion rule."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-15",
+      "section": "Accountability / POS",
+      "question": "For NSLP, which applies: under 60%, over 60%, or Max rate?",
+      "inputType": "Choice: Under 60% / Over 60% / Max rate",
+      "options": [
+        "Under 60%",
+        "Over 60%",
+        "Max rate"
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": {
+        "questionId": "POS-14",
+        "operator": "contains",
+        "value": "NSLP",
+        "proposed": true
+      },
+      "fulfillment": {
+        "mode": "TBD",
+        "destination": null,
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Retain the answer and flag for implementation review; do not perform a production write. Source lists options only. Review: Confirm destination and fulfillment. Only process when POS-14 includes NSLP (proposed); otherwise skip.",
+        "reviewNeeded": "Confirm destination and fulfillment."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-16",
+      "section": "Accountability / POS",
+      "question": "Do you allow POS sessions to have a variance when closing out?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "System Settings",
+        "codeOrFieldLabel": "MAXAMTRC",
+        "configurationInstructions": "Apply MAXAMTRC once after approval and Customer Support initiation: if POS-16 is No, write 0; otherwise use the numeric answer to POS-17. No writes 0; Yes uses amount from follow-up.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-17",
+      "section": "Accountability / POS",
+      "question": "What is the amount?",
+      "inputType": "Number",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": {
+        "questionId": "POS-16",
+        "operator": "equals",
+        "value": true,
+        "proposed": false
+      },
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "System Settings",
+        "codeOrFieldLabel": "MAXAMTRC",
+        "configurationInstructions": "Apply MAXAMTRC once after approval and Customer Support initiation: if POS-16 is No, write 0; otherwise use the numeric answer to POS-17. Write amount once using combined answers. Only process when POS-16 = Yes; otherwise skip.",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-18",
+      "section": "Accountability / POS",
+      "question": "Would you like deposit splits to display required fields for external bank bag number or external deposit slip number?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "System Settings",
+        "codeOrFieldLabel": "ADDBANKBAG",
+        "configurationInstructions": "After approval and Customer Support initiation, apply the approved answer to System Settings (ADDBANKBAG).",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-19",
+      "section": "Accountability / POS",
+      "question": "What is the maximum amount a student’s balance can go negative when purchasing a meal?",
+      "inputType": "Unlimited or number",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "TBD",
+        "destination": null,
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Retain the answer and flag for implementation review; do not perform a production write. Free, Paid, Reduced; ignore visitor. Review: Confirm destination, fields and whether one value applies to all categories.",
+        "reviewNeeded": "Confirm destination, fields and whether one value applies to all categories."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-20",
+      "section": "Accountability / POS",
+      "question": "What is the maximum amount a student’s balance can go negative when purchasing a la carte items?",
+      "inputType": "Unlimited or number",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "TBD",
+        "destination": null,
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Retain the answer and flag for implementation review; do not perform a production write. Free, Paid, Reduced; ignore visitor. Review: Confirm destination, fields and whether one value applies to all categories.",
+        "reviewNeeded": "Confirm destination, fields and whether one value applies to all categories."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-21",
+      "section": "Accountability / POS",
+      "question": "What is the maximum amount a adult’s balance can go negative when purchasing a meal?",
+      "inputType": "Unlimited or number",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "TBD",
+        "destination": null,
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Retain the answer and flag for implementation review; do not perform a production write. Staff, Program Adult; ignore visitor. Review: Confirm destination, fields and whether one value applies to all categories.",
+        "reviewNeeded": "Confirm destination, fields and whether one value applies to all categories."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-22",
+      "section": "Accountability / POS",
+      "question": "What is the maximum amount a adult’s balance can go negative when purchasing a la carte items?",
+      "inputType": "Unlimited or number",
+      "options": null,
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "TBD",
+        "destination": null,
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "Retain the answer and flag for implementation review; do not perform a production write. Staff, Program Adult; ignore visitor. Review: Confirm destination, fields and whether one value applies to all categories.",
+        "reviewNeeded": "Confirm destination, fields and whether one value applies to all categories."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-23",
+      "section": "Accountability / POS",
+      "question": "Are there circumstances when a cashier will need to override these amounts?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "System Settings",
+        "codeOrFieldLabel": "BABECL",
+        "configurationInstructions": "Use POS-23 to reveal POS-24 when Yes. Apply the selected POS-24 option to BABECL once after approval and Customer Support initiation. The mapping for No is not confirmed; do not invent a value. If Yes show dropdown from system/config. Values: Decision to allow sale with user, Sale only with some cash, No sale with out sufficient funds",
+        "reviewNeeded": null
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-24",
+      "section": "Accountability / POS",
+      "question": "Select the applicable cashier override option.",
+      "inputType": "Existing setting options",
+      "options": [
+        "Decision to allow sale with user",
+        "Sale only with some cash",
+        "No sale with out sufficient funds"
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": {
+        "questionId": "POS-23",
+        "operator": "equals",
+        "value": true,
+        "proposed": false
+      },
+      "fulfillment": {
+        "mode": "Automated",
+        "destination": "System Settings",
+        "codeOrFieldLabel": "BABECL",
+        "configurationInstructions": "Use POS-23 to reveal POS-24 when Yes. Apply the selected POS-24 option to BABECL once after approval and Customer Support initiation. The mapping for No is not confirmed; do not invent a value. Proposed separate follow-up based on annotation. Values same as above Review: Confirm allowed values and mapping for No. Only process when POS-23 = Yes; otherwise skip.",
+        "reviewNeeded": "Confirm allowed values and mapping for No."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    },
+    {
+      "id": "POS-25",
+      "section": "Accountability / POS",
+      "question": "Will you be using SchoolCafé to track Meals per Labor Hour?",
+      "inputType": "Yes/No",
+      "options": [
+        {
+          "label": "Yes",
+          "value": true
+        },
+        {
+          "label": "No",
+          "value": false
+        }
+      ],
+      "required": null,
+      "defaultValue": null,
+      "showWhen": null,
+      "fulfillment": {
+        "mode": "Manual if Yes",
+        "destination": "https://qa.perseusedge.com/accountability/Labor-Hours/",
+        "codeOrFieldLabel": null,
+        "configurationInstructions": "If Yes, Customer Support must complete configuration at https://qa.perseusedge.com/accountability/Labor-Hours/ and record completion; if No, no action is required. No does nothing; Yes links to existing page. Review: Confirm completion indicator and responsible user.",
+        "reviewNeeded": "Confirm completion indicator and responsible user."
+      },
+      "source": "SchoolCafe Front Office Imp Checklist.docx | Accountability/POS"
+    }
+  ]
+}

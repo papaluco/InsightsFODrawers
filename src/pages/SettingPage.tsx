@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bot, ArrowRight, Settings2, Radio, Braces, BarChart3, ThumbsUp } from 'lucide-react';
+import { Bot, ArrowRight, Settings2, Radio, Braces, BarChart3, ThumbsUp, ClipboardList } from 'lucide-react';
 import { AIConfigDrawer } from '../components/Settings/AI/AIConfigDrawer';
 import { SystemSettingsDrawer } from '../components/Settings/System/SystemSettingsDrawer';
 import { TelemetrySettingsDrawer } from '../components/Settings/Telemetry/TelemetrySettingsDrawer';
@@ -118,6 +118,21 @@ const SettingPage = () => {
           <h3 className="text-xl font-bold mb-2">Demo – JSON Payload Template</h3>
           <p className="text-gray-500 text-sm mb-6">Preview how MV and PBI report configurations display to users.</p>
           <div className="text-amber-600 font-semibold flex items-center gap-2">
+            View Demo <ArrowRight size={16} />
+          </div>
+        </div>
+
+        {/* Demo – Onboarding Card (demo-only entry point; in production Onboarding is a main-menu item) */}
+        <div
+          onClick={() => navigate('/settings/onboarding-demo')}
+          className="group bg-white p-6 rounded-2xl border border-gray-200 shadow-sm hover:shadow-xl transition-all cursor-pointer"
+        >
+          <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center mb-4">
+            <ClipboardList size={24} />
+          </div>
+          <h3 className="text-xl font-bold mb-2">Demo – Onboarding</h3>
+          <p className="text-gray-500 text-sm mb-6">District onboarding: configuration, checklist, fulfillment, Data Exchange tracking, and reporting.</p>
+          <div className="text-emerald-600 font-semibold flex items-center gap-2">
             View Demo <ArrowRight size={16} />
           </div>
         </div>
