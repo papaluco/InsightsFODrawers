@@ -1,3 +1,5 @@
+> **Superseded in part (2026-12-02).** Where this BRD assumes whole-checklist review, two separate management screens, a Configuration status, or associating Data Exchange configurations by hand, the prototype and Jira changed. See `../jira-changes/CHANGE-LOG.md` and `../spec.md` section 11.
+
 # SchoolCafé District Onboarding Modernization
 
 Comprehensive Business Requirements Document | Version 1.0 | November 14, 2026

@@ -2,7 +2,7 @@
 
 These notes apply only while working on the Onboarding prototype. They add to the project CLAUDE.md; they don't replace it. If anything here conflicts with the project CLAUDE.md, stop and ask.
 
-> STATUS (2026-12-01): first full build is done and verified (see `progress.md`). Source documents are in `docs/onboarding/source/`. Ground rules marked (CONFIRM) are still inferred from the Performance Comparison prototype.
+> STATUS (2026-12-02): the build is done, reviewed screen by screen by the product owner, committed and pushed to main. Jira stories and epics were updated to match on 2026-12-02 (see `jira-changes/CHANGE-LOG.md`). Jira is the source of truth; the copies under `source/` are the pre-change exports. Source documents are in `docs/onboarding/source/`. Ground rules marked (CONFIRM) are still inferred from the Performance Comparison prototype.
 
 Before working on anything related to Onboarding, read, in this order:
 1. `docs/onboarding/source/` — the original BRD, epic/stories, UI spec, and JSON/Excel templates. These are the source of truth for requirements.
@@ -50,12 +50,13 @@ Before working on anything related to Onboarding, read, in this order:
 - **Gap defaults (accepted):** mock notification emails logged to history; modules changed after approval flag the checklist "Needs re-review" and reapply nothing; verification goes stale via a configuration revision counter; attachments skipped unless a question needs one.
 - **Due date (new):** the configurator gets a "Customer due date" (date the district should finish the checklist; not in any source doc). **Needs Attention** preset = open records past their due date (and, as a secondary rule, no activity for 14 days; confirm). Go-live target dates (GO-01..03) are shown as information only.
 
-- **Due-date semantics (defaults used; not yet confirmed by the product owner):** required on Add; stops counting as overdue once the district submits the checklist; the 14-days-without-activity rule is kept as a secondary Needs Attention reason.
+- **Due date and Needs attention (confirmed 2026-12-02; two separate things):** the Customer due date is required on Add, pre-filled with the same day next month (the initial two weeks was too short, onboardings take months), editable on Edit, and stops counting as overdue once the district has submitted every answer. **Needs attention** is a separate rule: past due date while answers are outstanding, OR 14 days with no activity (kept), OR a failed setting or failed verification.
+- **Statuses (2026-12-02):** the Configuration status column was removed everywhere. Overall, Checklist (Not Started / In Progress / Completed) and Data Exchange only; configuration progress still gates completion.
+- **Data Exchange screen (2026-12-02):** no associate/link step; Configured = saved (cloned or manual); "Ran successfully" is derived from runs; types File / API / Export; mock imports Student, Adult, DC Direct Certification, DC SNAP, Payments Export; the import name stands in for opening the existing Data Exchange screen.
 
 ### Still open
 - The question mappings are best guesses, not SME-approved (9 low, 24 medium, 12 high confidence). The SME walkthrough uses `mapping-review.md`.
 - The one unresolved FamilyHub setting (GO-02) is a flagged stub; the product owner is getting conflicting answers.
-- Confirm the due-date defaults above.
 
 ## Working style for this feature
 - Work one phase at a time (`docs/onboarding/phase-prompts.md`). Don't start the next phase until asked. (Exception: on 2026-12-01 the product owner authorized building all phases in one unattended run; ordinary one-phase-at-a-time applies again from now on.)

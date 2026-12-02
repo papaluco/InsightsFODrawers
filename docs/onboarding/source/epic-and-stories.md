@@ -1,3 +1,5 @@
+> **Superseded in part (2026-12-02).** This is the export from before the prototype review. Jira is the source of truth and was updated on 2026-12-02; see `../jira-changes/CHANGE-LOG.md` for what changed per epic and story (per-answer review, one Onboarding list, customer due date, no Configuration status, Data Exchange changes, and three new stories).
+
 # Onboarding - Epics and Stories (from Jira)
 
 Source: Jira site primeroedgenext, read 2026-12-01 via Atlassian connector. Verbatim export; not edited. Image attachments in descriptions/comments are not included.
