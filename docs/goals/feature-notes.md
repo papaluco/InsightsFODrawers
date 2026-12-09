@@ -28,6 +28,10 @@ A **UI-only** visual reference for the dev team: full fidelity, hardcoded mock d
 
 ## Decisions
 - **Shared primitives are imported as-is from their feature folders.** The Onboarding primitives (`ConfirmDialog`, `Drawer`, `StatusChip`, `Pill`, `Tabs`, `EmptyState`, `Notice` from `src/features/onboarding/components/ui/primitives.tsx`, and the button/input class strings in `.../ui/styles.ts`) and `InfoTip` (`src/features/performanceComparison/components/InfoTip.tsx`) are imported directly. Production should promote them to shared components.
+- **Exceptions (phase 3):** the lifecycle chip is a Goals component (`GoalStatusChip`), not the Onboarding `StatusChip`, because `StatusChip`'s tones are raw emerald/red and Goals outcomes must use the `insights*` tokens. `InfoTip` gained an optional `placement` prop (`'below'` default, unchanged for Performance Comparison; `'above'` for the bottom selection bar).
 - **The school-year selector is a simple approximation** for switching between the three mock years (SY 2025–26, 2026–27, 2027–28). Production uses its existing school-year picker.
 - **The baseline step and Bulk Update are designed for Goals.** They intentionally do not copy the Benchmark configuration UI (a large KPI-by-site grid). Only the data behind the baseline step comes from existing Benchmark historical-actual logic in production.
 - **Demo "today" is Wednesday, December 9, 2026** (`DEMO_TODAY` in `src/features/goals/data/goalsCalendar.ts`), separate from the Performance Comparison `DEMO_AS_OF_DATE`.
+
+## Known prototype gaps
+- `DemoSchoolSelector` (the Sites filter) says "All Schools" / "N Schools Selected" and its menu rows aren't keyboard-accessible. Production uses its real site picker, so this is intentionally not fixed in the prototype.

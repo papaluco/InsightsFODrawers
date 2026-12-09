@@ -1,0 +1,300 @@
+// NXT-78505 Goals page (BRD §4.2): a full-screen overlay opened from the Insights dashboard header,
+// mirroring PerformanceComparisonOverlay (slides in from the right, sticky header, scrolling gray body).
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, Goal as GoalIcon, Plus, RefreshCw } from 'lucide-react';
+import { ToastProvider } from '../../../components/Common/Toast';
+import { useToast } from '../../../components/Common/toastContext';
+import { EmptyState } from '../../onboarding/components/ui/primitives';
+import { btnPrimary, btnSecondary } from '../../onboarding/components/ui/styles';
+import { CURRENT_SCHOOL_YEAR, getGoalsSchoolYear } from '../data/goalsCalendar';
+import { useGoals, type DemoPageState } from '../hooks/useGoals';
+import type { Goal, GoalState, SchoolYear } from '../types';
+import {
+  countGoalsByState,
+  filterGoals,
+  getAchievementSummary,
+  getBulkUpdateEligibility,
+  getGoalShortName,
+  NO_GOAL_FILTERS,
+  sortGoals,
+  type GoalFilters,
+} from '../ui/goalList';
+import { GoalCardSkeleton, GoalPlaceholderCard } from './GoalPlaceholderCard';
+import { GoalsSelectionBar } from './GoalsSelectionBar';
+import { GoalsStatusSummary } from './GoalsStatusSummary';
+import { GoalsToolbar } from './GoalsToolbar';
+
+const LATER_PHASE = 'Coming in a later phase';
+const GRID = 'grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3';
+const SKELETON_COUNT = 6;
+
+/** Add Goal (header and empty state). The guided setup (NXT-78516) comes in a later phase. */
+const AddGoalButton: React.FC = () => {
+  const { showToast } = useToast();
+  return (
+    <button type="button" onClick={() => showToast(LATER_PHASE)} className={btnPrimary}>
+      <Plus className="w-4 h-4" aria-hidden="true" />
+      Add Goal
+    </button>
+  );
+};
+
+const DEMO_STATES: Array<{ value: DemoPageState; label: string }> = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'loading', label: 'Loading' },
+  { value: 'empty', label: 'Empty' },
+  { value: 'error', label: 'Error' },
+];
+
+/**
+ * PROTOTYPE ONLY: forces the page's loading, empty and error states (BRD §4.2) so they can be
+ * reviewed. Not part of the production design.
+ */
+const PrototypeStateControl: React.FC<{ value: DemoPageState; onChange: (value: DemoPageState) => void; raised: boolean }> = ({ value, onChange, raised }) => (
+  <div
+    role="group"
+    aria-label="Prototype: page state"
+    className={`fixed left-4 z-20 flex items-center gap-1 rounded-lg border border-dashed border-amber-300 bg-amber-50 p-1 text-xs shadow-sm ${raised ? 'bottom-20' : 'bottom-4'}`}
+  >
+    <span className="px-1.5 font-bold uppercase tracking-wider text-amber-800">Prototype</span>
+    {DEMO_STATES.map(s => (
+      <button
+        key={s.value}
+        type="button"
+        aria-pressed={value === s.value}
+        onClick={() => onChange(s.value)}
+        className={`rounded-md px-2 py-1 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+          value === s.value ? 'bg-amber-200 text-amber-900' : 'text-amber-800 hover:bg-amber-100'
+        }`}
+      >
+        {s.label}
+      </button>
+    ))}
+  </div>
+);
+
+/** Page body. Mounted only while the overlay is open, so it starts fresh each time. */
+const GoalsPageContent: React.FC = () => {
+  const { showToast } = useToast();
+  const [schoolYear, setSchoolYear] = useState<SchoolYear>(CURRENT_SCHOOL_YEAR);
+  const [demoState, setDemoState] = useState<DemoPageState>('normal');
+  const [filters, setFilters] = useState<GoalFilters>(NO_GOAL_FILTERS);
+  const [selectionMode, setSelectionMode] = useState(false);
+  /** Selected goal ids. Kept while filters change, including goals the filters hide. */
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const { state, retry } = useGoals(schoolYear, demoState);
+
+  const goals = useMemo<Goal[]>(() => (state.status === 'ready' ? state.goals : []), [state]);
+  const visibleGoals = useMemo(() => sortGoals(filterGoals(goals, filters)), [goals, filters]);
+  const summaryGoals = useMemo(() => filterGoals(goals, filters, { ignoreStatus: true }), [goals, filters]);
+  const selectedGoals = useMemo(() => goals.filter(g => selectedIds.includes(g.id)), [goals, selectedIds]);
+  const yearLabel = getGoalsSchoolYear(schoolYear)?.label ?? `SY ${schoolYear}`;
+
+  const bulk = useMemo(() => {
+    const reasons: string[] = [];
+    let eligible = 0;
+    for (const g of selectedGoals) {
+      const result = getBulkUpdateEligibility(g);
+      if (result.eligible) eligible += 1;
+      else reasons.push(`${getGoalShortName(g)} (${result.reason})`);
+    }
+    return { eligible, reasons };
+  }, [selectedGoals]);
+
+  const visibleIds = new Set(visibleGoals.map(g => g.id));
+  const hiddenSelectedCount = selectedGoals.filter(g => !visibleIds.has(g.id)).length;
+
+  // Selections belong to one school year's goals.
+  const changeSchoolYear = (year: SchoolYear) => {
+    setSchoolYear(year);
+    setSelectedIds([]);
+  };
+
+  const toggleStatus = (status: GoalState) =>
+    setFilters(f => ({ ...f, statuses: f.statuses.includes(status) ? f.statuses.filter(s => s !== status) : [...f.statuses, status] }));
+  const clearFilters = () => setFilters(NO_GOAL_FILTERS);
+  const toggleSelected = useCallback((id: string) => setSelectedIds(ids => (ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id])), []);
+  const exitSelectionMode = () => {
+    setSelectionMode(false);
+    setSelectedIds([]);
+  };
+  const openGoal = useCallback(() => showToast('Details drawer comes in a later phase'), [showToast]);
+
+  let body: React.ReactNode;
+  if (state.status === 'loading') {
+    body = (
+      <div className={GRID} aria-busy="true">
+        <span className="sr-only" role="status">
+          Loading goals…
+        </span>
+        {Array.from({ length: SKELETON_COUNT }, (_, i) => (
+          <GoalCardSkeleton key={i} />
+        ))}
+      </div>
+    );
+  } else if (state.status === 'error') {
+    body = (
+      <div className="rounded-xl border border-gray-200 bg-white shadow-sm" role="alert">
+        <EmptyState
+          title="Goals couldn't be loaded"
+          hint="Something went wrong while retrieving goals. Try again."
+          action={
+            <button type="button" onClick={retry} className={btnSecondary}>
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
+              Retry
+            </button>
+          }
+        />
+      </div>
+    );
+  } else if (goals.length === 0) {
+    body = (
+      <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+        <EmptyState title={`No goals for ${yearLabel} yet`} hint="Add a goal to start tracking progress for this school year." action={<AddGoalButton />} />
+      </div>
+    );
+  } else if (visibleGoals.length === 0) {
+    body = (
+      <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+        <EmptyState
+          title="No goals match these filters"
+          action={
+            <button type="button" onClick={clearFilters} className={btnSecondary}>
+              Clear filters
+            </button>
+          }
+        />
+      </div>
+    );
+  } else {
+    body = (
+      <div className={GRID}>
+        {visibleGoals.map(goal => (
+          <GoalPlaceholderCard
+            key={goal.id}
+            goal={goal}
+            selectionMode={selectionMode}
+            isSelected={selectedIds.includes(goal.id)}
+            onOpen={openGoal}
+            onToggleSelected={toggleSelected}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="flex-1 overflow-y-auto bg-gray-50">
+        {/* pb-20 keeps the last row clear of the bottom-left prototype control. */}
+        <div className="mx-auto flex max-w-[1400px] flex-col gap-5 px-4 pt-6 pb-20 sm:px-6 lg:px-8">
+          <GoalsToolbar
+            schoolYear={schoolYear}
+            onSchoolYearChange={changeSchoolYear}
+            goals={goals}
+            filters={filters}
+            onFiltersChange={setFilters}
+            selectionMode={selectionMode}
+            onToggleSelectionMode={() => (selectionMode ? exitSelectionMode() : setSelectionMode(true))}
+            onCloneAll={() => showToast(LATER_PHASE)}
+          />
+          {state.status === 'ready' && (
+            <GoalsStatusSummary
+              counts={countGoalsByState(summaryGoals)}
+              selectedStatuses={filters.statuses}
+              onToggleStatus={toggleStatus}
+              achievement={getAchievementSummary(summaryGoals)}
+            />
+          )}
+          {body}
+        </div>
+      </div>
+
+      {selectionMode && (
+        <GoalsSelectionBar
+          selectedCount={selectedGoals.length}
+          hiddenCount={hiddenSelectedCount}
+          bulkEligibleCount={bulk.eligible}
+          ineligibleReasons={bulk.reasons}
+          visibleCount={visibleGoals.length}
+          onClone={() => showToast(LATER_PHASE)}
+          onBulkUpdate={() => showToast(LATER_PHASE)}
+          onSelectAll={() => setSelectedIds(ids => Array.from(new Set([...ids, ...visibleGoals.map(g => g.id)])))}
+          onClear={() => setSelectedIds([])}
+          onDone={exitSelectionMode}
+        />
+      )}
+
+      <PrototypeStateControl value={demoState} onChange={setDemoState} raised={selectionMode} />
+    </>
+  );
+};
+
+interface GoalsOverlayProps {
+  isOpen: boolean;
+  /** Back navigation to the Insights Dashboard. */
+  onClose: () => void;
+}
+
+export const GoalsOverlay: React.FC<GoalsOverlayProps> = ({ isOpen, onClose }) => {
+  const backButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Open dropdowns handle Escape first (capture phase) and stop it, so this only runs when none is open.
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  // Move focus into the page when it opens.
+  useEffect(() => {
+    if (isOpen) backButtonRef.current?.focus();
+  }, [isOpen]);
+
+  return (
+    <ToastProvider>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="goals-title"
+        aria-hidden={!isOpen}
+        // invisible (after the slide-out) keeps the closed page out of the tab order.
+        className={`fixed inset-0 z-50 flex flex-col bg-white transform transition-[transform,visibility] duration-300 ease-in-out ${
+          isOpen ? 'visible translate-x-0' : 'invisible translate-x-full'
+        }`}
+      >
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              ref={backButtonRef}
+              type="button"
+              onClick={onClose}
+              title="Back to Insights"
+              aria-label="Back to Insights"
+              className="-ml-2 rounded-full p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            >
+              <ChevronLeft size={22} />
+            </button>
+            <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 sm:flex">
+              <GoalIcon size={20} className="text-indigo-600" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h2 id="goals-title" className="truncate text-xl font-bold text-gray-900">
+                Goals
+              </h2>
+              <p className="truncate text-xs text-gray-500">Set measurable, time-bound targets and track progress by school year</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <AddGoalButton />
+          </div>
+        </div>
+
+        {isOpen && <GoalsPageContent />}
+      </div>
+    </ToastProvider>
+  );
+};

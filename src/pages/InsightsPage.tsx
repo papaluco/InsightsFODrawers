@@ -16,6 +16,7 @@ import { SchoolPerformanceGrid } from '../components/InsightsDashboard/SchoolPer
 
 import { PerformanceTrends } from '../components/InsightsDashboard/PerformanceTrends';
 import { PerformanceComparisonOverlay } from '../features/performanceComparison/components/PerformanceComparisonOverlay';
+import { GoalsOverlay } from '../features/goals/components/GoalsOverlay';
 
 // PDF Logic
 import { PDFDashRenderer } from '../components/Downloading/PDFGen/PDFDashRenderer';
@@ -77,6 +78,10 @@ function InsightsPage() {
   // Performance Comparison overlay (NXT-77202)
   const [isComparisonOpen, setIsComparisonOpen] = useState(false);
   const handleCloseComparison = useCallback(() => setIsComparisonOpen(false), []);
+  // Goals overlay (NXT-78505)
+  const [isGoalsOpen, setIsGoalsOpen] = useState(false);
+  const handleOpenGoals = useCallback(() => setIsGoalsOpen(true), []);
+  const handleCloseGoals = useCallback(() => setIsGoalsOpen(false), []);
 
   // PDF Export State
   const [isExporting, setIsExporting] = useState(false);
@@ -216,6 +221,7 @@ function InsightsPage() {
           onExportTriggered={handleDashboardExport}
           isGenerating={isExporting}
           onCompareClick={handleOpenComparison}
+          onGoalsClick={handleOpenGoals}
         />
 
         {/* --- KPI SECTION --- */}
@@ -260,6 +266,7 @@ function InsightsPage() {
       </div>
 
       <PerformanceComparisonOverlay isOpen={isComparisonOpen} onClose={handleCloseComparison} />
+      <GoalsOverlay isOpen={isGoalsOpen} onClose={handleCloseGoals} />
 
       {schoolieDrawer && (
         <SchoolieDrawer

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart2, GitCompareArrows, Settings, Target } from 'lucide-react';
+import { BarChart2, GitCompareArrows, Goal, Settings, Target } from 'lucide-react';
 import { DemoSchoolFilters, DemoSchoolSelector } from '../Common/DemoSchoolSelector';
 import { TimeframeSelector } from '../Common/TimeframeSelector';
 import { SchoolieIcon } from '../Common/Icons';
@@ -10,12 +10,15 @@ interface SimpleHeaderProps {
   isGenerating?: boolean;
   /** Opens Performance Comparison (NXT-77202). */
   onCompareClick?: () => void;
+  /** Opens Goals (NXT-78505). */
+  onGoalsClick?: () => void;
 }
 
 export const SimpleHeader: React.FC<SimpleHeaderProps> = ({ 
   onExportTriggered, 
   isGenerating = false,
   onCompareClick,
+  onGoalsClick,
 }) => {
   const handleSchoolChange = (filters: DemoSchoolFilters) => {
     console.log("Header Filter Update:", filters);
@@ -55,6 +58,16 @@ export const SimpleHeader: React.FC<SimpleHeaderProps> = ({
             className="p-2 bg-white rounded-lg text-gray-500 hover:text-indigo-600 hover:shadow-sm transition-all border-none"
           >
             <GitCompareArrows size={20} />
+          </button>
+
+          {/* Goals (NXT-78505): same tile style as Compare. Lucide Goal icon; Target is taken by Configure Benchmarks. */}
+          <button
+            title="Goals"
+            aria-label="Goals"
+            onClick={onGoalsClick}
+            className="p-2 bg-white rounded-lg text-gray-500 hover:text-indigo-600 hover:shadow-sm transition-all border-none"
+          >
+            <Goal size={20} />
           </button>
           
           <DashExportMenu 
