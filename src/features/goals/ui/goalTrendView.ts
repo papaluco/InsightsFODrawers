@@ -31,6 +31,8 @@ export interface TrendChartModel {
   unit: MeasureUnit;
   rows: TrendChartRow[];
   yDomain: [number, number];
+  /** Labeled y ticks on a rounded step (Phase 7 review), so the target lands on or cleanly between them. */
+  yTicks: number[];
   /** Shaded x ranges: the measurement window, or gaps with no operating days. */
   shaded: Array<{ x1: string; x2: string; label: string; kind: 'window' | 'gap' }>;
   /** Range targets: the band, shaded across the chart. */
@@ -45,13 +47,34 @@ export interface TrendChartModel {
 
 const COMPLETED: readonly IntervalResultStatus[] = ['met', 'notMet'];
 
-function domain(values: number[], bars: boolean): [number, number] {
-  if (values.length === 0) return [0, 1];
+/** Allowed tick steps per unit: 0.5/1 pt for %, $250/$500 for dollars, whole numbers for days and counts. */
+const TICK_STEPS: Record<MeasureUnit, number[]> = {
+  percent: [0.5, 1, 2, 5, 10, 20],
+  dollars: [50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000],
+  count: [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000],
+  mplh: [0.25, 0.5, 1, 2],
+  days: [1, 2, 5, 10],
+};
+const MAX_TICK_INTERVALS = 6;
+
+/**
+ * A padded y domain on a rounded step that includes every value passed (actuals, the target, the band).
+ * Bars start at 0. The smallest allowed step that keeps the axis to 6 intervals or fewer wins.
+ */
+export function getNiceAxis(values: number[], unit: MeasureUnit, bars: boolean): { domain: [number, number]; ticks: number[] } {
+  if (values.length === 0) return { domain: [0, 1], ticks: [0, 1] };
   const lo = Math.min(...values);
   const hi = Math.max(...values);
-  if (bars) return [0, Math.ceil(hi * 1.1)];
-  const pad = (hi - lo) * 0.25 || Math.abs(hi) * 0.05 || 1;
-  return [Number((lo - pad).toFixed(2)), Number((hi + pad).toFixed(2))];
+  const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.02 || 1;
+  const from = bars ? 0 : lo - pad;
+  const to = hi + pad;
+  const steps = TICK_STEPS[unit];
+  const step = steps.find(st => Math.ceil(to / st) - Math.floor(from / st) <= MAX_TICK_INTERVALS) ?? steps[steps.length - 1];
+  const min = bars ? 0 : Math.floor(from / step) * step;
+  const max = Math.ceil(to / step) * step;
+  const ticks: number[] = [];
+  for (let t = min; t <= max + step / 1000; t += step) ticks.push(Number(t.toFixed(4)));
+  return { domain: [ticks[0], ticks[ticks.length - 1]], ticks };
 }
 
 function intervalRows(goal: Goal, intervals: readonly IntervalResult[]): TrendChartRow[] {
@@ -109,9 +132,9 @@ export function getTrendChartModel(goal: Goal, siteId: number | null = null): Tr
     const band = target?.kind === 'range' && target.min !== null && target.max !== null ? { y1: target.min, y2: target.max, label: formatTargetCondition(target, unit) } : null;
     const values = rows.flatMap(r => [r.actual, r.target]).filter((v): v is number => v !== null);
     if (band) values.push(band.y1, band.y2);
-    const yDomain = domain(values, bars);
-    for (const r of rows) if (r.status === 'awaitingData') r.awaitingY = yDomain[0];
-    return { mode: bars ? 'bars' : 'line', unit, rows, yDomain, shaded: gapAreas(intervals), band, referenceLine: null, markerX: null, showTargetStep: !band };
+    const axis = getNiceAxis(values, unit, bars);
+    for (const r of rows) if (r.status === 'awaitingData') r.awaitingY = axis.domain[0];
+    return { mode: bars ? 'bars' : 'line', unit, rows, yDomain: axis.domain, yTicks: axis.ticks, shaded: gapAreas(intervals), band, referenceLine: null, markerX: null, showTargetStep: !band };
   }
 
   const trend = goal.results.trend;
@@ -134,7 +157,9 @@ export function getTrendChartModel(goal: Goal, siteId: number | null = null): Tr
     },
   }));
   const windowRows = rows.filter(r => r.status === 'window');
-  const shaded: TrendChartModel['shaded'] = windowRows.length ? [{ x1: windowRows[0].label, x2: windowRows[windowRows.length - 1].label, label: 'Measurement window', kind: 'window' }] : [];
+  // Shade the window only when it covers part of the chart; a window spanning every point (G8) needs no shading.
+  const shaded: TrendChartModel['shaded'] =
+    windowRows.length && windowRows.length < rows.length ? [{ x1: windowRows[0].label, x2: windowRows[windowRows.length - 1].label, label: 'Measurement window', kind: 'window' }] : [];
   const values = rows.map(r => r.actual).filter((v): v is number => v !== null);
   if (targetValue !== null && !bars) values.push(targetValue);
   const measured = rows.find(r => r.status === 'measurementDate');
@@ -143,7 +168,10 @@ export function getTrendChartModel(goal: Goal, siteId: number | null = null): Tr
     mode: bars ? 'bars' : 'line',
     unit,
     rows,
-    yDomain: domain(values, bars),
+    ...(() => {
+      const axis = getNiceAxis(values, unit, bars);
+      return { yDomain: axis.domain, yTicks: axis.ticks };
+    })(),
     shaded,
     band: null,
     referenceLine:

@@ -54,7 +54,8 @@ export type TargetCondition =
   | { kind: 'atMost'; value: number | null }
   | { kind: 'range'; min: number | null; max: number | null };
 
-export type Cadence = 'weekly' | 'monthly';
+/** How often a recurring goal is checked (§7.1). The mock catalog uses weekly and monthly; setup offers all five. */
+export type Cadence = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'semester';
 
 /** Recurring goals only (§7.1): every interval must meet the target, or at least N% of eligible intervals. */
 export type SuccessRequirement =

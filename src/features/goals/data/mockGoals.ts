@@ -330,11 +330,12 @@ const G2_SITE_MONTHS: Record<number, Array<[number, IntervalResultStatus]>> = {
   5: [[59.4, 'notMet'], [60.9, 'met'], [57.0, 'notMet'], [59.3, 'notMet']],
 };
 const G2_SITE_TRENDS: Record<number, SiteTrendFacts> = {
-  1: ['stable', 'flat', 'Between 61.4% and 63.6% over 4 completed months.'],
-  2: ['stable', 'flat', 'Between 60.6% and 63.0% over 4 completed months.'],
-  3: ['stable', 'flat', 'Back to 60.0% in Nov after 53.5% in Oct.'],
-  4: ['stable', 'flat', 'Between 61.5% and 64.3% over 4 completed months.'],
-  5: ['worsening', 'down', 'Down 1.6 pts from Sep to Nov over 3 completed months.'],
+  // Labels compare across all completed months (BRD §10.4), never from one best or worst month.
+  1: ['stable', 'flat', 'Between 61.4% and 63.6% over 4 completed months, at or above target in all 4.'],
+  2: ['stable', 'flat', 'Between 60.6% and 63.0% over 4 completed months, at or above target in all 4.'],
+  3: ['stable', 'flat', 'Between 53.5% and 60.4% over 4 completed months, below target in 1.'],
+  4: ['stable', 'flat', 'Between 61.5% and 64.3% over 4 completed months, at or above target in all 4.'],
+  5: ['stable', 'flat', 'Between 57.0% and 60.9% over 4 completed months, below target in 3.'],
 };
 
 /** G3 site rows for a period: eligible students × operating days (Aug 11, Sep 21, Oct 22, Nov 18; 72 to date), and the sites' actuals in site order 1–5. */
@@ -680,7 +681,7 @@ const G6: Goal = {
       isContextOnly: false,
       label: 'improving',
       direction: 'down',
-      sentence: 'Down 0.8 pts from the week of Oct 1 to the week of Oct 26; lower is better for Waste.',
+      sentence: 'Down in each of the 5 weeks of the window, from 7.6% to 6.8%; lower is better for Waste.',
       points: [
         { label: 'Oct 1', actual: 7.6, target: { kind: 'value', value: 8 }, isPartial: true, inWindow: true },
         { label: 'Oct 5', actual: 7.3, target: { kind: 'value', value: 8 }, isPartial: false, inWindow: true },
@@ -901,7 +902,7 @@ const G10: Goal = {
       isContextOnly: false,
       label: 'improving',
       direction: 'down',
-      sentence: 'Down $2,250 from Aug 31 to Nov 30 over 4 snapshots; lower is better here.',
+      sentence: 'Down in every snapshot, $2,250 in all from Aug 31 to Nov 30; lower is better here.',
       points: [
         { label: 'Aug 31', actual: 29100, target: targetValue(25000), isPartial: false },
         { label: 'Sep 30', actual: 28250, target: targetValue(25000), isPartial: false },
@@ -912,7 +913,6 @@ const G10: Goal = {
     },
     observations: [
       { tone: 'unfavorable', text: 'Inventory needs to drop $1,850 by Dec 18.' },
-      { tone: 'favorable', text: 'It has dropped $2,250 since Aug 31.' },
     ],
     history: [
       entry('2026-08-12T11:10:00', PRIYA, 'Activated', [{ field: 'Status', from: 'Draft', to: 'Scheduled' }]),
@@ -1263,7 +1263,8 @@ const G15_SITE_ACTUALS: Record<number, number[]> = {
 const G15_SITE_TRENDS: Record<number, SiteTrendFacts> = {
   12: ['stable', 'flat', 'Between 54.6% and 58.1% over 10 months.'],
   13: ['stable', 'flat', 'Between 53.9% and 56.3% over 10 months.'],
-  14: ['improving', 'up', 'Up 1.5 pts from Aug to May over 10 months, though 4 months stayed below 55%.'],
+  // First half of the year (Aug–Dec) averaged 54.4%, the second (Jan–May) 55.2%: compared across periods, not Aug vs May.
+  14: ['improving', 'up', 'Up about 0.8 pts from the first half of the year (54.4% average) to the second (55.2%); below 55% in 4 of 10 months.'],
 };
 
 /** G15 (spec §3): Lunch ≥ 55% in ≥ 80% of months, 3 High Sites, Individual, SY 2025–26. Not Achieved (2 of 3 sites met). */

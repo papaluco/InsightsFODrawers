@@ -6,6 +6,7 @@ import { CollapsiblePanel } from '../../../../components/Common/CollapsiblePanel
 import { Pill } from '../../../onboarding/components/ui/primitives';
 import type { Goal, IntervalResultStatus } from '../../types';
 import { getIntervalTableRows, splitIntervalRows, type IntervalTableRow } from '../../ui/goalDetailsView';
+import { cadenceNoun } from '../../ui/goalFormat';
 import { IntervalStripWithLegend } from '../card/GoalCardParts';
 import { GoalsExportMenu } from './GoalsExportMenu';
 import { TD, TH } from './SitesBreakdownPanel';
@@ -108,7 +109,7 @@ export const IntervalResultsPanel: React.FC<IntervalResultsPanelProps> = ({ goal
   }, [scrollKey]);
 
   if (pattern?.kind !== 'recurring') return null;
-  const noun = pattern.cadence === 'weekly' ? 'week' : 'month';
+  const noun = cadenceNoun(pattern.cadence);
   const plural = (n: number) => (n === 1 ? noun : `${noun}s`);
 
   const jumpTo = (key: string) => {

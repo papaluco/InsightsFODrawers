@@ -8,7 +8,7 @@ import { inputCls } from '../../../onboarding/components/ui/styles';
 import { InfoTip } from '../../../performanceComparison/components/InfoTip';
 import { GoalsExportMenu } from './GoalsExportMenu';
 import type { CombinedBreakdownPeriod, Goal, SiteAchievement } from '../../types';
-import { formatGoalValue } from '../../ui/goalFormat';
+import { cadenceNoun, formatGoalValue } from '../../ui/goalFormat';
 import {
   DEFAULT_INDIVIDUAL_SORT,
   formatContribution,
@@ -66,7 +66,8 @@ const SortHeader: React.FC<{ label: string; sortKey: IndividualSortKey; sort: In
 const IndividualTable: React.FC<{ goal: Goal }> = ({ goal }) => {
   const [sort, setSort] = useState<IndividualSort>(DEFAULT_INDIVIDUAL_SORT);
   const unit = goal.definition.measure.unit;
-  const noun = goal.definition.pattern?.kind === 'recurring' && goal.definition.pattern.cadence === 'weekly' ? 'Weeks' : 'Months';
+  const intervalNoun = goal.definition.pattern?.kind === 'recurring' ? cadenceNoun(goal.definition.pattern.cadence) : 'month';
+  const noun = `${intervalNoun.charAt(0).toUpperCase()}${intervalNoun.slice(1)}s`;
   const rows = sortIndividualRows(getIndividualTableRows(goal), sort);
   const onSort = (key: IndividualSortKey) => setSort(s => nextIndividualSort(s, key));
   return (
@@ -105,7 +106,7 @@ const IndividualTable: React.FC<{ goal: Goal }> = ({ goal }) => {
                 <td className={`${TD} text-gray-700`}>
                   {(() => {
                     // "Can't reach" when the site can no longer meet it, with the numbers on hover (Phase 6 review).
-                    const cell = getStillNeededCell(row, noun === 'Weeks' ? 'week' : 'month');
+                    const cell = getStillNeededCell(row, intervalNoun);
                     return cell.title ? (
                       <span title={cell.title} aria-label={`Can't reach: ${cell.title}`} className="cursor-help font-medium text-insightsUnfavorable underline decoration-dotted underline-offset-2">
                         {cell.text}

@@ -19,7 +19,7 @@ import type {
   SiteAchievement,
   TargetCondition,
 } from '../types';
-import { formatGoalAmount, formatGoalDate, formatGoalDateRange, formatGoalRange, formatGoalTarget, formatGoalValue } from './goalFormat';
+import { formatGoalAmount, formatGoalDate, formatGoalDateRange, formatGoalRange, formatGoalTarget, formatGoalValue, cadenceNoun } from './goalFormat';
 
 // ─── Variant ──────────────────────────────────────────────────────────────────
 
@@ -257,7 +257,7 @@ export function shouldShowIntervalStrip(intervals: readonly IntervalResult[] | n
 export function perIntervalSuffix(goal: Goal): string {
   const { pattern, measure } = goal.definition;
   if (pattern?.kind !== 'recurring' || measure.aggregation !== 'total') return '';
-  return pattern.cadence === 'weekly' ? ' per week' : ' per month';
+  return ` per ${cadenceNoun(pattern.cadence)}`;
 }
 
 /** Baseline without the label: "29.4% (SY 2025–26)", "57.2%–63.1% by site (SY 2025–26)", "Unavailable", "Not set". */
@@ -297,7 +297,7 @@ export function describePattern(pattern: MeasurementPattern): string {
       ? `Final result · ${formatGoalDateRange(pattern.timing.start, pattern.timing.end)}`
       : `Final result on ${formatGoalDate(pattern.timing.date)}`;
   }
-  const noun = pattern.cadence === 'weekly' ? 'week' : 'month';
+  const noun = cadenceNoun(pattern.cadence);
   const how = pattern.successRequirement.kind === 'everyInterval' ? `every ${noun}` : `at least ${pattern.successRequirement.percent}% of ${noun}s`;
   return `Recurring ${pattern.cadence} · ${how}`;
 }

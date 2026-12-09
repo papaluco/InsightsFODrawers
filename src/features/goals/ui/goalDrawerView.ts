@@ -6,7 +6,7 @@
 
 import type { Goal, HistoryEntry } from '../types';
 import { formatTargetCondition, perIntervalSuffix } from './goalCardView';
-import { formatGoalDate, formatGoalDateRange, formatGoalTarget, formatGoalRange } from './goalFormat';
+import { cadenceNoun, formatGoalDate, formatGoalDateRange, formatGoalTarget, formatGoalRange } from './goalFormat';
 import { getDefinitionAnswers } from './goalDetailsView';
 import { getGoalKpiSubject } from './goalStatement';
 
@@ -62,7 +62,7 @@ export function getDefinitionSummary(goal: Goal): string {
     }
   }
   if (pattern?.kind === 'recurring') {
-    const noun = pattern.cadence === 'weekly' ? 'week' : 'month';
+    const noun = cadenceNoun(pattern.cadence);
     parts.push(pattern.successRequirement.kind === 'everyInterval' ? `every ${noun}` : `${pattern.successRequirement.percent}% of ${noun}s`);
   } else if (pattern?.kind === 'final') {
     parts.push(pattern.timing.kind === 'window' ? `during ${formatGoalDateRange(pattern.timing.start, pattern.timing.end)}` : `on ${formatGoalDate(pattern.timing.date)}`);

@@ -30,7 +30,7 @@ import {
   isBeforeMeasurement,
   perIntervalSuffix,
 } from './goalCardView';
-import { formatGoalAmount, formatGoalDate, formatGoalDateRange, formatGoalMonthDay, formatGoalValue } from './goalFormat';
+import { cadenceNoun, formatGoalAmount, formatGoalDate, formatGoalDateRange, formatGoalMonthDay, formatGoalValue } from './goalFormat';
 import { getGoalTimingLabel } from './goalTiming';
 
 const plural = (noun: string, count: number) => (count === 1 ? noun : `${noun}s`);
@@ -63,7 +63,8 @@ function outcomeTile(goal: Goal): SummaryTile | null {
 
 /** The last tile: the outcome once ended, otherwise the timing label. */
 function timingOrOutcomeTile(goal: Goal, today: IsoDate): SummaryTile {
-  return outcomeTile(goal) ?? { label: 'Timing', value: getGoalTimingLabel(goal, today) ?? '—' };
+  // "170 days left" (not "remaining") so the tile stays on one line (Phase 7 review).
+  return outcomeTile(goal) ?? { label: 'Timing', value: (getGoalTimingLabel(goal, today) ?? '—').replace(/ remaining$/, ' left') };
 }
 
 function targetTile(goal: Goal, label = 'Target'): SummaryTile {
@@ -100,9 +101,13 @@ export function getSummaryTiles(goal: Goal, today: IsoDate = DEMO_TODAY): Summar
 
   if (variant === 'draft' && p.variant === 'draft') {
     const dates = goal.definition.dates;
+    const n = p.missing.length;
     return [
       { label: 'Status', value: 'Draft' },
-      { label: 'Missing', value: p.missing.length ? p.missing.join(', ') : 'Nothing: ready to activate', tone: p.missing.length ? 'neutral' : undefined },
+      // "Ready to activate" with a check, or "2 items missing" listing them (Phase 7 review).
+      n === 0
+        ? { label: 'Setup', value: 'Ready to activate', tone: 'favorable' }
+        : { label: 'Setup', value: `${n} ${n === 1 ? 'item' : 'items'} missing`, detail: p.missing.join(', '), tone: 'neutral' },
       { label: 'Planned dates', value: dates ? formatGoalDateRange(dates.start, dates.end) : 'Not set' },
     ];
   }
@@ -254,7 +259,7 @@ export interface DefinitionAnswer {
 function describeHowMeasured(goal: Goal): string | null {
   const { pattern, measure } = goal.definition;
   if (!pattern) return null;
-  if (pattern.kind === 'recurring') return `Recurring interval, checked every ${pattern.cadence === 'weekly' ? 'week' : 'month'}`;
+  if (pattern.kind === 'recurring') return `Recurring interval, checked every ${cadenceNoun(pattern.cadence)}`;
   if (pattern.timing.kind === 'endpoint') return `Final result, measured on ${formatGoalDate(pattern.timing.date)}`;
   const range = formatGoalDateRange(pattern.timing.start, pattern.timing.end);
   return measure.aggregation === 'total' ? `Final result, cumulative total over ${range}` : `Final result over ${range}`;
@@ -305,7 +310,7 @@ export function getDefinitionAnswers(goal: Goal): DefinitionAnswer[] {
   answers.push(['How is success measured?', describeHowMeasured(goal)]);
   answers.push(["What's the target?", describeTarget(d.target, d.measure.unit, perIntervalSuffix(goal))]);
   if (d.pattern?.kind === 'recurring') {
-    const noun = d.pattern.cadence === 'weekly' ? 'week' : 'month';
+    const noun = cadenceNoun(d.pattern.cadence);
     const req = d.pattern.successRequirement;
     answers.push(['How often must it be met?', req.kind === 'everyInterval' ? `Every ${noun}` : `At least ${req.percent}% of ${noun}s`]);
   }
@@ -510,7 +515,7 @@ export function splitIntervalRows<T extends { result: IntervalResultStatus }>(ro
 }
 
 /** Sites table "Still needed": "Can't reach" (tooltip "7 needed, 6 months left") when the site can no longer meet it. */
-export function getStillNeededCell(row: IndividualSiteRow, intervalNoun: 'week' | 'month'): { text: string; title: string | null } {
+export function getStillNeededCell(row: IndividualSiteRow, intervalNoun: string): { text: string; title: string | null } {
   if (row.stillNeededCount === null) return { text: '—', title: null };
   if (row.achievement === 'cannotMeet') {
     const left = row.eligibleCount - row.evaluatedCount;

@@ -135,7 +135,7 @@ const TrendChart: React.FC<{ model: TrendChartModel; label: string }> = ({ model
               textAnchor={manyTicks ? 'end' : 'middle'}
               height={manyTicks ? 48 : 30}
             />
-            <YAxis domain={model.yDomain} axisLine={false} tickLine={false} tick={TREND_AXIS_TICK} tickFormatter={(v: number) => axisValue(v, model.unit)} width={56} />
+            <YAxis domain={model.yDomain} ticks={model.yTicks} interval={0} axisLine={false} tickLine={false} tick={TREND_AXIS_TICK} tickFormatter={(v: number) => axisValue(v, model.unit)} width={56} />
             <Tooltip cursor={TREND_TOOLTIP_CURSOR} content={renderTooltip} />
             {model.referenceLine && (
               <ReferenceLine

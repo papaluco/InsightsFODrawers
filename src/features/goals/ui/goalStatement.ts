@@ -10,7 +10,7 @@
 import { getKpiDefinition } from '../../../constants/kpiDefinitions';
 import type { ComparisonKpiKey } from '../../../types/kpiTypes';
 import type { GoalBaseline, GoalDates, GoalMeasure, GoalScope, GoalSites, MeasurementPattern, TargetCondition } from '../types';
-import { formatGoalDate, formatGoalDateRange, formatGoalRange, formatGoalTarget, formatGoalValue } from './goalFormat';
+import { cadenceNoun, formatGoalDate, formatGoalDateRange, formatGoalRange, formatGoalTarget, formatGoalValue } from './goalFormat';
 
 /** Participation KPIs read "Lunch participation"; every other KPI uses its display name ("Inventory Turnover Rate"). */
 const PARTICIPATION_KPIS: readonly ComparisonKpiKey[] = ['Breakfast', 'Lunch', 'Snack', 'Supper'];
@@ -88,13 +88,13 @@ function targetPhrase(subject: string, target: TargetCondition, baseline: GoalBa
 /** " per week" for totals checked every interval ("$1,000 per week"); rates need no suffix. */
 function perIntervalSuffix(pattern: MeasurementPattern | null, measure: GoalMeasure | null): string {
   if (pattern?.kind !== 'recurring' || measure?.aggregation !== 'total') return '';
-  return pattern.cadence === 'weekly' ? ' per week' : ' per month';
+  return ` per ${cadenceNoun(pattern.cadence)}`;
 }
 
 /** " every month" or " in at least 80% of weeks". */
 function successPhrase(pattern: MeasurementPattern | null): string {
   if (pattern?.kind !== 'recurring') return '';
-  const noun = pattern.cadence === 'weekly' ? 'week' : 'month';
+  const noun = cadenceNoun(pattern.cadence);
   if (pattern.successRequirement.kind === 'everyInterval') return ` every ${noun}`;
   return ` in at least ${pattern.successRequirement.percent}% of ${noun}s`;
 }

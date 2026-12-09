@@ -117,6 +117,8 @@ export const GoalDetailsDrawer: React.FC<GoalDetailsDrawerProps> = ({ goal, onCl
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      // The guided setup can open above the drawer (Edit on a Draft); it handles Escape itself.
+      if (document.querySelector('[data-goal-setup-open]')) return;
       e.stopPropagation();
       onClose();
     };

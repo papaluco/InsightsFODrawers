@@ -11,7 +11,7 @@
 
 import { getDateParts, type IsoDate } from '../../../utils/dateOnly';
 import { formatCount, formatCurrency, formatDays, formatMplh, formatPercent } from '../../../utils/kpiFormatters';
-import type { MeasureUnit } from '../types';
+import type { Cadence, MeasureUnit } from '../types';
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -52,6 +52,13 @@ export function formatGoalRange(min: number, max: number, unit: MeasureUnit): st
 export function formatGoalAmount(value: number, unit: MeasureUnit): string {
   const magnitude = Math.abs(value);
   return unit === 'percent' ? `${magnitude.toFixed(1)} pts` : formatGoalValue(magnitude, unit);
+}
+
+const CADENCE_NOUNS: Record<Cadence, string> = { daily: 'day', weekly: 'week', monthly: 'month', quarterly: 'quarter', semester: 'semester' };
+
+/** "week" for weekly, "month" for monthly, … */
+export function cadenceNoun(cadence: Cadence): string {
+  return CADENCE_NOUNS[cadence];
 }
 
 /** "10 of 12 needed" (recurring goals, or one site of an individual goal). */

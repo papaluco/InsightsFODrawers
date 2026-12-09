@@ -88,7 +88,8 @@ export async function openInsights(outDir) {
     await clean();
     await metrics(width, 1000);
     await sleep(400);
-    const h = await evalJs(`(() => { const sc = document.querySelector(${JSON.stringify(scrollerSelector)}); return sc.scrollHeight + sc.getBoundingClientRect().top + 4; })()`);
+    // Grow the viewport by exactly the hidden scroll height, so fixed headers and footers around the scroller are kept.
+    const h = await evalJs(`(() => { const sc = document.querySelector(${JSON.stringify(scrollerSelector)}); return sc.scrollHeight - sc.clientHeight + window.innerHeight + 4; })()`);
     await metrics(width, Math.max(1000, Math.ceil(h)));
     await sleep(600);
     const r = await send('Page.captureScreenshot', { format: 'png' });

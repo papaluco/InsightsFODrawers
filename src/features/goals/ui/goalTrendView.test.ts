@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MOCK_GOALS } from '../data/mockGoals';
 import type { Goal, GoalTrend } from '../types';
-import { getTrendChartModel, getTrendHeader } from './goalTrendView';
+import { getNiceAxis, getTrendChartModel, getTrendHeader } from './goalTrendView';
 
 const goal = (id: string): Goal => {
   const g = MOCK_GOALS.find(x => x.id === id);
@@ -39,8 +39,10 @@ describe('trend labels agree with their direction (lower is better for At most)'
       expect(getTrendHeader(goal(id))?.sentence, id).toMatch(/^Down /);
     }
   });
-  it('a higher-is-better site that went down is Worsening and unfavorable (G2 Franklin)', () => {
-    expect(getTrendHeader(goal('G2'), 5)).toMatchObject({ label: 'worsening', direction: 'down', status: 'unfavorable' });
+  it('labels compare across completed periods, not one month (BRD §10.4): G2 Franklin is Stable', () => {
+    expect(getTrendHeader(goal('G2'), 5)).toMatchObject({ label: 'stable', direction: 'flat', status: 'neutral', sentence: 'Between 57.0% and 60.9% over 4 completed months, below target in 3.' });
+    // No sentence compares just two single months ("from Sep to Nov", "after 53.5% in Oct").
+    for (const g of MOCK_GOALS) for (const [name, t] of trendsOf(g)) expect(t.sentence, name).not.toMatch(/ from (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) to (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) | after \d/);
   });
   it('every non-draft goal has a sentence; drafts have no trend', () => {
     for (const g of MOCK_GOALS) {
@@ -78,8 +80,9 @@ describe('trend chart model', () => {
   });
   it('final results shade the measurement window (G1 May; G8 Nov–Jan)', () => {
     expect(getTrendChartModel(goal('G1'))!.shaded).toEqual([{ x1: 'May 2027', x2: 'May 2027', label: 'Measurement window', kind: 'window' }]);
+    // G8's window spans every point on its chart, so it isn't shaded (Phase 7 review).
     const g8 = getTrendChartModel(goal('G8'))!;
-    expect(g8.shaded[0]).toMatchObject({ x1: 'Nov 2026', x2: 'Jan 2027' });
+    expect(g8.shaded).toEqual([]);
     expect(g8.rows.find(r => r.label === 'Dec 2026')?.isPartial).toBe(true);
     expect(g8.referenceLine?.label).toBe('Target ≥ 29.5%');
   });
@@ -97,5 +100,33 @@ describe('trend chart model', () => {
   it('nothing to chart before measurement (G9) or for drafts', () => {
     expect(getTrendChartModel(goal('G9'))).toBeNull();
     expect(getTrendChartModel(goal('G12'))).toBeNull();
+  });
+});
+
+describe('rounded y axes (Phase 7 review)', () => {
+  const evenSteps = (ticks: number[]) => new Set(ticks.slice(1).map((t, i) => Number((t - ticks[i]).toFixed(4)))).size === 1;
+  it('uses allowed steps and includes the target or band', () => {
+    const g8 = getTrendChartModel(goal('G8'))!;
+    expect(g8.yTicks).toEqual([28.5, 29, 29.5, 30]); // 0.5-pt steps; the 29.5% target sits on a tick
+    const g4 = getTrendChartModel(goal('G4'))!;
+    expect(g4.yTicks[0]).toBe(0);
+    expect(g4.yTicks[1] - g4.yTicks[0]).toBe(250);
+    const g11 = getTrendChartModel(goal('G11'))!;
+    expect(g11.yTicks.every(Number.isInteger)).toBe(true);
+    expect(g11.yDomain[0]).toBeLessThanOrEqual(10);
+    expect(g11.yDomain[1]).toBeGreaterThanOrEqual(14);
+  });
+  it('every chart has evenly spaced ticks, at most 6 intervals, covering its target', () => {
+    for (const g of MOCK_GOALS) {
+      const m = getTrendChartModel(g, g.results.siteSeries?.[0]?.siteId ?? null);
+      if (!m) continue;
+      expect(evenSteps(m.yTicks), g.id).toBe(true);
+      expect(m.yTicks.length - 1, g.id).toBeLessThanOrEqual(6);
+      if (m.referenceLine) expect(m.referenceLine.y, g.id).toBeLessThanOrEqual(m.yDomain[1]);
+      for (const r of m.rows) if (r.target !== null) expect(r.target, g.id).toBeLessThanOrEqual(m.yDomain[1]);
+    }
+  });
+  it('a single value still gets a sensible axis', () => {
+    expect(getNiceAxis([30], 'percent', false).ticks.length).toBeGreaterThan(1);
   });
 });

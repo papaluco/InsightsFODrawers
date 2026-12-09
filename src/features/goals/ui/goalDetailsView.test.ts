@@ -30,10 +30,10 @@ const tiles = (id: string) => getSummaryTiles(goal(id)).map(t => `${t.label}: ${
 
 describe('summary tiles by variant', () => {
   it('recurring, running (G4)', () => {
-    expect(tiles('G4')).toEqual(['Weeks met: 13 of 15 (87%) (1 awaiting data)', 'More needed: 2 (3 weeks left)', 'Requirement: 80% · 15 of 18 weeks', 'Timing: 9 days remaining']);
+    expect(tiles('G4')).toEqual(['Weeks met: 13 of 15 (87%) (1 awaiting data)', 'More needed: 2 (3 weeks left)', 'Requirement: 80% · 15 of 18 weeks', 'Timing: 9 days left']);
   });
   it('recurring, every interval, no awaiting data (G17)', () => {
-    expect(tiles('G17')).toEqual(['Weeks met: 5 of 5 (100%)', 'More needed: All 6 remaining', 'Requirement: Every week · 11 weeks', 'Timing: 51 days remaining']);
+    expect(tiles('G17')).toEqual(['Weeks met: 5 of 5 (100%)', 'More needed: All 6 remaining', 'Requirement: Every week · 11 weeks', 'Timing: 51 days left']);
   });
   it('recurring, completed (G5) and cancelled (G13)', () => {
     expect(tiles('G5')).toEqual(['Weeks met: 8 of 10 (80%) (2 awaiting data)', 'Requirement: 80% · 10 of 12 weeks', 'Outcome: Unable to evaluate (Ended Nov 6, 2026)']);
@@ -44,11 +44,11 @@ describe('summary tiles by variant', () => {
     // The gap sits under the Target tile; Current shows the value, Partial and "through" only.
     expect(g8[0]).toEqual({ label: 'Current', value: '29.1%', partial: true, detail: 'through Dec 8' });
     expect(g8[1]).toMatchObject({ label: 'Target', value: '≥ 29.5%', detail: '0.4 pts short of target', tone: 'unfavorable' });
-    expect(tiles('G8').slice(2)).toEqual(['Baseline: 28.2% (Nov 2025 – Jan 2026)', 'Timing: 51 days remaining']);
+    expect(tiles('G8').slice(2)).toEqual(['Baseline: 28.2% (Nov 2025 – Jan 2026)', 'Timing: 51 days left']);
     expect(tiles('G6')).toEqual(['Result: 7.1%', 'Target: ≤ 8% (Beat target by 0.9 pts)', 'Baseline: 8.6% (Oct 2025)', 'Outcome: Achieved (Ended Oct 30, 2026)']);
   });
   it('before the window (G1, G9) and cumulative total (G14)', () => {
-    expect(tiles('G1')).toEqual(['Measurement starts: May 3, 2027', 'Target: ≥ 30%', 'Baseline: 29.4% (SY 2025–26)', 'Timing: 170 days remaining']);
+    expect(tiles('G1')).toEqual(['Measurement starts: May 3, 2027', 'Target: ≥ 30%', 'Baseline: 29.4% (SY 2025–26)', 'Timing: 170 days left']);
     expect(tiles('G9')[0]).toBe('Measurement starts: Jan 4, 2027');
     expect(tiles('G9')[3]).toBe('Timing: Starts in 26 days');
     expect(tiles('G14')[0]).toBe('Result: 1,236,410 (Target reached)');
@@ -57,13 +57,14 @@ describe('summary tiles by variant', () => {
     expect(tiles('G10')).toEqual(['Latest snapshot: $26,850 (Nov 30)', 'Limit: ≤ $25,000', 'Gap: $1,850 over limit', 'Measured on: Dec 18, 2026 (9 days remaining)']);
   });
   it('individual, running (G2) and completed (G15)', () => {
-    expect(tiles('G2')).toEqual(['Sites meeting: 3 of 5', 'Can no longer meet: 1', 'Requirement: 8 of 10 months (per site)', 'Timing: 170 days remaining']);
+    expect(tiles('G2')).toEqual(['Sites meeting: 3 of 5', 'Can no longer meet: 1', 'Requirement: 8 of 10 months (per site)', 'Timing: 170 days left']);
     expect(tiles('G15')).toEqual(['Sites met: 2 of 3', 'Requirement: 8 of 10 months (per site)', 'Outcome: Not achieved (Ended May 29, 2026)']);
   });
   it('range (G11) and draft (G12)', () => {
     expect(tiles('G11')[0]).toBe('Latest: 11.8 days (Nov 2026 · Inside band)');
     expect(tiles('G11')[1]).toBe('Band: 10–14 days');
-    expect(tiles('G12')).toEqual(['Status: Draft', 'Missing: Measurement pattern, Target', 'Planned dates: Aug 17, 2026 – May 28, 2027']);
+    expect(tiles('G12')).toEqual(['Status: Draft', 'Setup: 2 items missing (Measurement pattern, Target)', 'Planned dates: Aug 17, 2026 – May 28, 2027']);
+    expect(getSummaryTiles(goal('G16'))[1]).toEqual({ label: 'Setup', value: 'Ready to activate', tone: 'favorable' });
   });
   it('every goal gets 3 or 4 tiles', () => {
     for (const g of MOCK_GOALS) expect(getSummaryTiles(g).length, g.id).toBeGreaterThanOrEqual(3);
