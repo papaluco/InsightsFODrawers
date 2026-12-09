@@ -102,17 +102,12 @@ await step('Complete is blocked until Data Exchange is done, and says why', asyn
 await step('Data Exchange: configure and verify every import, complete phase', async () => {
   await menu('Riverbend USD', 'Open Data Exchange');
   await waitFor(`$t().includes('Data Exchange Onboarding')`, 'dx page');
-  const n = await evalJs(`[...document.querySelectorAll('button')].filter(b => b.innerText === 'Associate').length`);
+  // 2026-12-09: there is no "Associate" step any more (removed 2026-12-02). Each import's "Mark verified" opens its
+  // verification page, where the demo controls stand in for saving the configuration and a successful run.
+  const n = await evalJs(`[...document.querySelectorAll('button')].filter(b => b.innerText === 'Mark verified').length`);
   if (n < 3) throw new Error('expected several requirements, got ' + n);
   for (let i = 0; i < n; i++) {
-    await evalJs(`[...document.querySelectorAll('button')].find(b => b.innerText === 'Associate').click()`);
-    await waitFor(`document.querySelector('[role=dialog] input[type=radio]')`, 'associate drawer');
-    await evalJs(`document.querySelector('[role=dialog] input[type=radio]').click()`);
-    await dialogBtn('Associate');
-    await sleep(250);
-  }
-  for (let i = 0; i < n; i++) {
-    await evalJs(`[...document.querySelectorAll('button')].filter(b => b.innerText === 'Verification')[${i}].click()`);
+    await evalJs(`[...document.querySelectorAll('button')].find(b => b.innerText === 'Mark verified').click()`);
     await waitFor(`$t().includes('Import Verification')`, 'verification');
     await evalJs(`$btnLike('Simulate: save configuration').click()`);
     await evalJs(`$btnLike('Simulate: successful run').click()`);
@@ -142,8 +137,11 @@ await step('Closed record is read-only: Edit, Cancel, Complete, Close disabled; 
   await waitFor(`$t().includes('Riverbend USD')`, 'archived list');
   await evalJs(`document.querySelector('[aria-label="Actions for Riverbend USD"]').click()`);
   const states = await evalJs(`Object.fromEntries([...document.querySelectorAll('[role=menuitem]')].map(b => [b.innerText.split('\\n')[0], b.disabled]))`);
-  if (!states['Edit'] || !states['Cancel Onboarding'] || !states['Complete Onboarding'] || !states['Close']) throw new Error(JSON.stringify(states));
-  if (states['View Details'] || states['View Audit History']) throw new Error('view actions should stay available: ' + JSON.stringify(states));
+  if (!states['Cancel Onboarding'] || !states['Complete Onboarding'] || !states['Close']) throw new Error(JSON.stringify(states));
+  if (states['View Audit History']) throw new Error('view actions should stay available: ' + JSON.stringify(states));
+  // Edit and View Details are icons before the menu (house convention).
+  const icons = await evalJs(`(() => { const tr = [...document.querySelectorAll('tr')].find(t => t.innerText.includes('Riverbend USD')); return { edit: tr.querySelector('button[aria-label="Edit"]').disabled, details: tr.querySelector('button[aria-label="View Details"]').disabled }; })()`);
+  if (!icons.edit || icons.details) throw new Error('icons: ' + JSON.stringify(icons));
 });
 
 for (const [s, n] of results) console.log(s, n);

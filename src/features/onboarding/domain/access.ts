@@ -128,6 +128,13 @@ export function canReturnOrApprove(p: Persona, r: OnboardingRecord): Check {
   return internalEditOnOpenRecord(p, r, 'Review actions');
 }
 
+/** Asking for help: whoever can answer the checklist (the district, or Customer Support on its behalf). */
+export const canRequestHelp = (p: Persona, r: OnboardingRecord): Check => canEditChecklistAnswers(p, r);
+/** Resolving a help request: Customer Support with Edit, on an open record. */
+export function canResolveHelp(p: Persona, r: OnboardingRecord): Check {
+  return internalEditOnOpenRecord(p, r, 'Resolving help requests');
+}
+
 // ---- Fulfillment (NXT-78524..78528) -------------------------------------------------------------
 export function canApplyConfiguration(p: Persona, r: OnboardingRecord): Check {
   const base = internalEditOnOpenRecord(p, r, 'Apply Configuration');

@@ -33,7 +33,7 @@ function PersonaBar() {
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 whitespace-nowrap text-sm font-semibold text-amber-900">
           Viewing as
-          <select aria-label="Viewing as" className={`${inputCls} w-72 py-1.5`} value={persona.id} onChange={(e) => setPersona(e.target.value)}>
+          <select aria-label="Viewing as" className={`${inputCls} max-w-[18rem] py-1.5`} value={persona.id} onChange={(e) => setPersona(e.target.value)}>
             {PERSONAS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>

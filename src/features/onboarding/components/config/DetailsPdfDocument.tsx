@@ -24,21 +24,16 @@ export function DetailsPdfDocument({ model }: { model: DetailsModel }) {
         {model.summary.map(([k, v]) => (
           <View key={k} style={s.row}><Text style={s.label}>{k}</Text><Text style={s.value}>{v}</Text></View>
         ))}
+        <View style={s.row}><Text style={s.label}>Modules</Text><Text style={s.value}>{model.modules.length ? model.modules.join(', ') : 'No modules associated.'}</Text></View>
         {model.cancellation && (
           <View style={s.row}><Text style={s.label}>Cancellation</Text><Text style={s.value}>{model.cancellation.at} by {model.cancellation.by}: {model.cancellation.reason}</Text></View>
         )}
-        <Text style={s.h2}>Selected modules</Text>
-        <Text>{model.modules.length ? model.modules.join(', ') : 'No modules associated.'}</Text>
         {model.warnings.length > 0 && (<><Text style={s.h2}>License warnings</Text>{model.warnings.map((w) => <Text key={w}>- {w}</Text>)}</>)}
         <Text style={s.h2}>Progress</Text>
         <View style={s.row}><Text style={s.label}>Checklist answers approved</Text><Text style={s.value}>{model.progress.checklist.approved} of {model.progress.checklist.total} ({model.progress.checklist.pending} waiting for review, {model.progress.checklist.returned} returned)</Text></View>
         <View style={s.row}><Text style={s.label}>Settings applied</Text><Text style={s.value}>{model.progress.settings.completed} of {model.progress.settings.total} ({model.progress.settings.failed} failed)</Text></View>
         <View style={s.row}><Text style={s.label}>Manual tasks done</Text><Text style={s.value}>{model.progress.manual.completed} of {model.progress.manual.total}</Text></View>
         <View style={s.row}><Text style={s.label}>Imports configured / verified</Text><Text style={s.value}>{model.progress.imports.configured} / {model.progress.imports.verified} of {model.progress.imports.required}</Text></View>
-        <Text style={s.h2}>Phases</Text>
-        {model.phases.map(([k, v]) => (
-          <View key={k} style={s.row}><Text style={s.label}>{k}</Text><Text style={s.value}>{v}</Text></View>
-        ))}
         {model.appliedSettings.length > 0 && (
           <>
             <Text style={s.h2}>Settings (simulated)</Text>

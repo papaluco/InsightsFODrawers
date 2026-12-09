@@ -228,6 +228,7 @@ export function blankItem(questionId: string, order: number): ChecklistItem {
     approvedAt: null,
     approvedBy: null,
     approvedValue: null,
+    help: null,
   };
 }
 

@@ -38,6 +38,7 @@ await send('Page.enable');
 const helpers = `
 window.$t = () => document.body.innerText;
 window.$btn = (text) => [...document.querySelectorAll('button,a')].find((b) => b.innerText.trim() === text);
+window.$rowBtn = (district, label) => [...document.querySelectorAll('tr')].find((tr) => tr.innerText.includes(district))?.querySelector('button[aria-label="' + label + '"]');
 window.$btnLike = (text) => [...document.querySelectorAll('button')].find((b) => b.innerText.includes(text));
 window.$setVal = (el, v) => { const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
 `;
@@ -63,7 +64,7 @@ await step('Add New opens the drawer; empty save shows field errors', async () =
   await evalJs(`$btnLike('Add New').click()`);
   await waitFor(`$t().includes('Add Onboarding Configuration')`, 'drawer');
   await evalJs(`$btn('Save').click()`);
-  await waitFor(`$t().includes('Select a district.') && $t().includes('Select at least one module.')`, 'errors');
+  await waitFor(`$t().includes('Select a district.') && $t().includes('Select a Lead Implementer.')`, 'errors');
 });
 await step('create a record for a district with unavailable license info (non-blocking warning)', async () => {
   await evalJs(`(() => { const c = document.querySelectorAll('input[role=combobox]'); c[0].focus(); $setVal(c[0], 'Prairie'); })()`);
@@ -72,27 +73,39 @@ await step('create a record for a district with unavailable license info (non-bl
   await evalJs(`(() => { const c = document.querySelectorAll('input[role=combobox]'); c[1].focus(); $setVal(c[1], 'Taylor'); })()`);
   await waitFor(`[...document.querySelectorAll('[role=option] button')].some(b => b.innerText.includes('Taylor Brooks'))`, 'implementer option');
   await evalJs(`[...document.querySelectorAll('[role=option] button')].find(b => b.innerText.includes('Taylor Brooks')).click()`);
-  await evalJs(`[...document.querySelectorAll('label')].find(l => l.innerText.startsWith('Eligibility')).querySelector('input').click()`);
+  // All modules are checked by default on Add (SME review, 2026-12-09).
   await waitFor(`$t().includes('License information is unavailable')`, 'license warning');
   await evalJs(`$btn('Save').click()`);
   await waitFor(`$t().includes('Onboarding configuration created')`, 'success toast');
   await waitFor(`$t().includes('Prairie Wind SD')`, 'new row');
 });
-await step('duplicate open record is blocked', async () => {
+await step('Add lists only districts that can be onboarded', async () => {
   await evalJs(`$btnLike('Add New').click()`);
-  await waitFor(`$t().includes('Add Onboarding Configuration')`, 'drawer');
-  await evalJs(`(() => { const c = document.querySelectorAll('input[role=combobox]')[0]; c.focus(); $setVal(c, 'Prairie'); })()`);
-  await waitFor(`[...document.querySelectorAll('[role=option] button')].some(b => b.innerText.includes('Prairie Wind SD'))`, 'option');
-  await evalJs(`[...document.querySelectorAll('[role=option] button')].find(b => b.innerText.includes('Prairie Wind SD')).click()`);
-  await waitFor(`$t().includes('already has an open onboarding record')`, 'duplicate notice');
+  await waitFor(`$t().includes('Add Onboarding Configuration') && $t().includes('Not listed?')`, 'drawer with hint');
+  const offered = async (name) => {
+    await evalJs(`(() => { const c = document.querySelectorAll('input[role=combobox]')[0]; c.focus(); $setVal(c, ${JSON.stringify(name)}); })()`);
+    await sleep(150);
+    return evalJs(`[...document.querySelectorAll('[role=option] button')].some(b => b.innerText.includes(${JSON.stringify(name)}))`);
+  };
+  if (await offered('Prairie Wind SD')) throw new Error('district with an onboarding is offered');
+  if (await offered('Kingsport')) throw new Error('district marked Implementation complete is offered');
+  if (await offered('Training District')) throw new Error('demo district is offered');
+  if (!(await offered('Bluebonnet'))) throw new Error('available district is missing');
+  const allChecked = await evalJs(`['Eligibility', 'FamilyHub', 'Accountability'].every(m => [...document.querySelectorAll('label')].find(l => l.innerText.startsWith(m)).querySelector('input').checked)`);
+  if (!allChecked) throw new Error('modules are not all checked by default');
   await evalJs(`$btn('Cancel').click()`);
   await sleep(200);
 });
 await step('View Details shows settings summary', async () => {
-  await evalJs(`document.querySelector('[aria-label="Actions for Oakmont ISD"]').click()`);
-  await evalJs(`[...document.querySelectorAll('[role=menuitem]')].find(b => b.innerText.startsWith('View Details')).click()`);
+  await evalJs(`$rowBtn('Oakmont ISD', 'View Details').click()`);
   await waitFor(`$t().includes('Onboarding Configuration Details') && $t().includes('Settings configured')`, 'details');
   await evalJs(`$btn('Close').click()`);
+});
+await step('Checklist status opens the checklist', async () => {
+  await evalJs(`[...document.querySelectorAll('tr')].find(t => t.innerText.includes('Oakmont ISD')).querySelector('button[title="Open checklist"]').click()`);
+  await waitFor(`location.pathname.endsWith('/checklist')`, 'checklist page');
+  await evalJs(`history.back()`);
+  await waitFor(`$t().includes('Oakmont ISD') && $t().includes('Needs attention')`, 'back on the list');
 });
 await step('Fulfillment: failed operation is retried alone', async () => {
   await evalJs(`document.querySelector('[aria-label="Actions for Oakmont ISD"]').click()`);

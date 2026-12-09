@@ -1,7 +1,7 @@
 // Small shared UI pieces for the Onboarding prototype. They match the existing app look (white cards,
 // gray borders, indigo/primary accents, lucide icons). No business rules here.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, X } from 'lucide-react';
 import { btnDanger, btnPrimary, btnSecondary, inputCls } from './styles';
 
 type Tone = 'gray' | 'blue' | 'green' | 'amber' | 'red' | 'purple' | 'slate';
@@ -41,12 +41,17 @@ const STATUS_TONE: Record<string, Tone> = {
   'Not Applicable': 'slate',
 };
 
-export function StatusChip({ status, tone }: { status: string; tone?: Tone }) {
-  return (
-    <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${TONES[tone ?? STATUS_TONE[status] ?? 'gray']}`}>
-      {status}
-    </span>
-  );
+export function StatusChip({ status, tone, onClick, label }: { status: string; tone?: Tone; onClick?: () => void; label?: string }) {
+  const cls = `inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${TONES[tone ?? STATUS_TONE[status] ?? 'gray']}`;
+  // Clickable status (Onboarding list): opens the screen where that status is worked on. The label is the hover text.
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} title={label} aria-label={label ? `${label} (${status})` : status} className={`${cls} cursor-pointer transition-shadow hover:ring-2 hover:ring-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50`}>
+        {status}
+      </button>
+    );
+  }
+  return <span className={cls}>{status}</span>;
 }
 
 export function Pill({ children, tone = 'gray' }: { children: ReactNode; tone?: Tone }) {
@@ -59,19 +64,55 @@ export function ModePill({ mode }: { mode: string }) {
   return <Pill tone={MODE_TONE[mode] ?? 'gray'}>{mode.charAt(0).toUpperCase() + mode.slice(1)}</Pill>;
 }
 
-export function SectionCard({ title, subtitle, actions, children }: { title?: string; subtitle?: string; actions?: ReactNode; children: ReactNode }) {
+/** Collapsed sections, remembered for the browser session so a section collapsed once stays collapsed. */
+const COLLAPSED_KEY = 'onboarding-demo-collapsed-sections';
+function readCollapsed(): string[] {
+  try {
+    return JSON.parse(sessionStorage.getItem(COLLAPSED_KEY) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Card with a header. With `collapseKey`, the header toggles the body open and closed (open by default), and the
+ * choice is remembered for the session under that key.
+ */
+export function SectionCard({ title, subtitle, actions, collapseKey, children }: { title?: string; subtitle?: string; actions?: ReactNode; collapseKey?: string; children: ReactNode }) {
+  const [collapsed, setCollapsed] = useState(() => (collapseKey ? readCollapsed().includes(collapseKey) : false));
+  const toggle = () => {
+    if (!collapseKey) return;
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      const keys = readCollapsed().filter((k) => k !== collapseKey);
+      sessionStorage.setItem(COLLAPSED_KEY, JSON.stringify(next ? [...keys, collapseKey] : keys));
+    } catch {
+      /* storage unavailable: still toggles for this view */
+    }
+  };
+  const heading = (
+    <div>
+      {title && <h2 className="text-base font-semibold text-slate-800">{title}</h2>}
+      {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
+    </div>
+  );
   return (
     <section className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
       {(title || actions) && (
-        <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between gap-3">
-          <div>
-            {title && <h2 className="text-base font-semibold text-slate-800">{title}</h2>}
-            {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
-          </div>
+        <div className={`px-5 py-3 flex items-center justify-between gap-3 ${collapsed ? '' : 'border-b border-gray-100'}`}>
+          {collapseKey ? (
+            <button type="button" onClick={toggle} aria-expanded={!collapsed} className="flex flex-1 items-center justify-between gap-3 text-left">
+              {heading}
+              <ChevronDown size={18} className={`shrink-0 text-gray-400 transition-transform ${collapsed ? '' : 'rotate-180'}`} aria-hidden />
+            </button>
+          ) : (
+            heading
+          )}
           {actions}
         </div>
       )}
-      <div className="p-5">{children}</div>
+      {!collapsed && <div className="p-5">{children}</div>}
     </section>
   );
 }
@@ -177,6 +218,7 @@ export function ConfirmDialog({
   destructive = false,
   reasonLabel,
   reasonRequired = false,
+  afterReason,
   error,
   busy = false,
   onConfirm,
@@ -189,6 +231,8 @@ export function ConfirmDialog({
   destructive?: boolean;
   reasonLabel?: string;
   reasonRequired?: boolean;
+  /** Extra content shown below the reason box (for example an option checkbox). */
+  afterReason?: ReactNode;
   error?: string | null;
   busy?: boolean;
   onConfirm: (reason: string) => void;
@@ -211,6 +255,7 @@ export function ConfirmDialog({
             <textarea ref={ref} value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className={`${inputCls} mt-1 font-normal`} />
           </label>
         )}
+        {afterReason && <div className="mt-3 text-sm text-gray-600">{afterReason}</div>}
         {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className={btnSecondary} onClick={onClose} disabled={busy}>{cancelLabel}</button>

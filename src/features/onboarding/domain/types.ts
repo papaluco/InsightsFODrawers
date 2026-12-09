@@ -108,6 +108,25 @@ export type AnswerValue =
   | SiteGroup[];
 export type Answers = Record<string, AnswerValue>;
 
+/**
+ * The district (or Customer Support on its behalf) asking for help with one question: a note, or just a flag to
+ * discuss on the next call (SME review, 2026-12-09). A flag beside the answer status, not a status of its own.
+ * Closed when Customer Support resolves it (optionally with a reply the district sees) or the answer is submitted.
+ */
+export interface HelpRequest {
+  open: boolean;
+  /** What is unclear. Null means "discuss on the next call". */
+  note: string | null;
+  requestedBy: string;
+  requestedAt: string;
+  /** The requester asked for an answer before the next call, so the Lead Implementer was emailed. */
+  emailedLead: boolean;
+  /** Customer Support's reply, shown to the district. */
+  reply: string | null;
+  resolvedBy: string | null;
+  resolvedAt: string | null;
+}
+
 /** A question's place in one district's checklist, with its own review workflow. Retired items keep their answers. */
 export interface ChecklistItem {
   questionId: string;
@@ -123,6 +142,8 @@ export interface ChecklistItem {
   approvedBy: string | null;
   /** The answer as approved. Approved answers are locked. */
   approvedValue: AnswerValue | null;
+  /** The latest help request on this question, open or resolved. */
+  help: HelpRequest | null;
 }
 
 // ---- Fulfillment ----------------------------------------------------------------------------
@@ -264,6 +285,14 @@ export interface District {
   licensedModules: ModuleId[];
   /** False simulates "license information unavailable" (non-blocking warning). */
   licenseInfoAvailable: boolean;
+  /**
+   * The district record's existing "Implementation complete" Yes/No field. Yes for districts already implemented,
+   * most of which never had an onboarding record; they cannot be onboarded. Completing an onboarding sets it only
+   * when the user ticks "Also mark implementation complete" (product owner, 2026-12-09).
+   */
+  implementationComplete: boolean;
+  /** The district record's existing "Is demo district" Yes/No field. Demo districts are never onboarded (product owner, 2026-12-09). */
+  isDemoDistrict: boolean;
 }
 export interface Implementer {
   id: string;

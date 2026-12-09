@@ -4,6 +4,7 @@ import { BULK_DISTRICT_IDS, MOCK_DISTRICTS, MOCK_IMPLEMENTERS } from '../data/mo
 import {
   applyConfiguration,
   approveChecklist,
+  requestHelp,
   approveItems,
   cancelRecord,
   closeRecord,
@@ -278,7 +279,13 @@ export function createSeed(): { records: OnboardingRecord[]; events: AuditEvent[
   const records: OnboardingRecord[] = [];
 
   // 1. Lakeside ISD: fresh Draft. District personas (Director/Admin/view-only) belong to this district.
-  records.push(make('dist-001', ['eligibility', 'familyhub', 'pos'], 0, 10, 1));
+  //    Two help requests: one with a question and the Lead Implementer emailed, one flagged for the next call.
+  {
+    let r = make('dist-001', ['eligibility', 'familyhub', 'pos'], 0, 10, 1);
+    r = must(requestHelp(r, 'EL-03', { note: 'Is this the last day of the grace period, or the day after it ends?', emailLead: true }, staff(0.5, 'Dana Whitfield')), events);
+    r = must(requestHelp(r, 'POS-02', { emailLead: false }, staff(0.5, 'Dana Whitfield')), events);
+    records.push(r);
+  }
 
   // 2. Riverbend USD: submitted, awaiting Customer Support review.
   {

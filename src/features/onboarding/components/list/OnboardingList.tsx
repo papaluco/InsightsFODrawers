@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { onboardingPath } from '../../routes';
-import { AlertTriangle, BarChart3, Plus, Settings, Users } from 'lucide-react';
+import { AlertTriangle, BarChart3, Eye, Pencil, Plus, Settings, Users } from 'lucide-react';
 import { ReportPaging } from '../../../../components/InsightsReports/ReportPaging';
 import {
   canAddNew, canCancelRecord, canCloseOnboarding, canCompleteOnboarding, canEditRecord, canManageQuestionSettings,
@@ -13,11 +13,11 @@ import { attentionReasons, completionBlockers, phases } from '../../domain/lifec
 import { filterRecords, presetCounts, PRESETS, sortRecords, DEFAULT_FILTERS, DEFAULT_SORT, type SortField } from '../../domain/listView';
 import type { OnboardingRecord } from '../../domain/types';
 import { moduleNames } from '../../services/catalog';
-import { useOnboardingStore, usePersona } from '../../services/onboardingStore';
+import { useDistricts, useOnboardingStore, usePersona } from '../../services/onboardingStore';
 import { AuditHistoryDrawer } from '../audit/AuditHistoryDrawer';
 import { DetailsDrawer } from '../config/DetailsDrawer';
 import { RecordFormDrawer } from '../config/RecordFormDrawer';
-import { ConfirmDialog, EmptyState, StatusChip } from '../ui/primitives';
+import { ConfirmDialog, EmptyState, IconButton, StatusChip } from '../ui/primitives';
 import { OnboardingFilters } from './OnboardingFilters';
 import { btnPrimary, btnSecondary } from '../ui/styles';
 import { formatDate } from '../ui/format';
@@ -42,6 +42,9 @@ export function OnboardingList() {
   const [audit, setAudit] = useState<OnboardingRecord | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  // Complete Onboarding asks; it never sets the district's Implementation complete on its own (product owner, 2026-12-09).
+  const [markImplementation, setMarkImplementation] = useState(false);
+  const districts = useDistricts();
 
   // Stable within a minute so the memos below only recompute when data changes.
   const now = `${new Date().toISOString().slice(0, 16)}:00.000Z`;
@@ -72,14 +75,13 @@ export function OnboardingList() {
     const reason = (c: { allowed: boolean; reason?: string }) => (c.allowed ? undefined : c.reason);
     const blockers = completionBlockers(r);
     const completeCheck = canCompleteOnboarding(persona, r);
+    // House convention: the most used actions (Edit, View Details) are icons before the menu, not menu items.
     return [
-      { key: 'details', label: 'View Details', onSelect: () => setDetails(r) },
-      { key: 'edit', label: 'Edit', onSelect: () => setForm({ mode: 'edit', record: r }), disabledReason: reason(canEditRecord(persona, r)) },
       { key: 'checklist', label: checklistCounts(r).pending > 0 ? 'Open Checklist / Review' : 'Open Checklist', onSelect: () => navigate(onboardingPath.checklist(r.id)), disabledReason: reason(canViewChecklist(persona, r)) },
       { key: 'fulfillment', label: 'Open Fulfillment', onSelect: () => navigate(onboardingPath.fulfillment(r.id)), disabledReason: checklistCounts(r).approved > 0 ? undefined : 'Approve at least one checklist answer first.' },
       { key: 'dx', label: 'Open Data Exchange', onSelect: () => navigate(onboardingPath.dataExchange(r.id)), disabledReason: reason(canViewDataExchange(persona)) },
       { key: 'audit', label: 'View Audit History', onSelect: () => setAudit(r), disabledReason: reason(canViewAudit(persona)) },
-      { key: 'complete', label: 'Complete Onboarding', onSelect: () => setDialog({ kind: 'complete', record: r }), disabledReason: !completeCheck.allowed ? completeCheck.reason : blockers.length ? `Outstanding: ${blockers.join('; ')}` : undefined },
+      { key: 'complete', label: 'Complete Onboarding', onSelect: () => { setMarkImplementation(false); setDialog({ kind: 'complete', record: r }); }, disabledReason: !completeCheck.allowed ? completeCheck.reason : blockers.length ? `Outstanding: ${blockers.join('; ')}` : undefined },
       { key: 'close', label: 'Close', onSelect: () => setDialog({ kind: 'close', record: r }), disabledReason: reason(canCloseOnboarding(persona, r)) },
       { key: 'cancel', label: 'Cancel Onboarding', danger: true, onSelect: () => setDialog({ kind: 'cancel', record: r }), disabledReason: reason(canCancelRecord(persona, r)) },
     ];
@@ -88,12 +90,12 @@ export function OnboardingList() {
   const runDialog = (reason: string) => {
     if (!dialog) return;
     const id = dialog.record.id;
-    const result = dialog.kind === 'cancel' ? store.cancel(id, reason) : dialog.kind === 'complete' ? store.completeOnboarding(id) : store.close(id);
+    const result = dialog.kind === 'cancel' ? store.cancel(id, reason) : dialog.kind === 'complete' ? store.completeOnboarding(id, { markImplementationComplete: markImplementation }) : store.close(id);
     if (!result.ok) {
       setDialogError(result.error);
       return;
     }
-    showToast(dialog.kind === 'cancel' ? 'Onboarding cancelled. History is preserved.' : dialog.kind === 'complete' ? 'Onboarding marked Completed.' : 'Onboarding closed.', 'success');
+    showToast(dialog.kind === 'cancel' ? 'Onboarding cancelled. History is preserved.' : dialog.kind === 'complete' ? (markImplementation ? 'Onboarding marked Completed. The district is marked Implementation complete.' : 'Onboarding marked Completed.') : 'Onboarding closed.', 'success');
     setDialog(null);
     setDialogError(null);
   };
@@ -177,6 +179,7 @@ export function OnboardingList() {
             <tbody className="bg-white divide-y divide-gray-100">
               {pageRows.map((r) => {
                 const p = phases(r);
+                const editCheck = canEditRecord(persona, r);
                 const cc = checklistCounts(r);
                 const reasons = attentionReasons(r, now);
                 return (
@@ -186,7 +189,7 @@ export function OnboardingList() {
                     </td>
                     <td className="px-2.5 py-4 text-sm text-gray-700">{r.leadImplementerName}</td>
                     <td className="px-2.5 py-4 text-sm text-gray-700">
-                      <span title={moduleNames(r.moduleIds).join(', ')} className="cursor-default underline decoration-dotted">
+                      <span title={moduleNames(r.moduleIds).join(', ')} className="cursor-default">
                         {r.moduleIds.length}
                       </span>
                       <span className="sr-only"> {r.moduleIds.length === 1 ? 'module' : 'modules'}: {moduleNames(r.moduleIds).join(', ')}</span>
@@ -202,15 +205,32 @@ export function OnboardingList() {
                       </div>
                     </td>
                     <td className="px-2.5 py-4">
-                      <StatusChip status={p.checklist} />
+                      {/* The Checklist and Data Exchange statuses open their screens (also in the row menu). */}
+                      {canViewChecklist(persona, r).allowed ? (
+                        <StatusChip status={p.checklist} label="Open checklist" onClick={() => navigate(onboardingPath.checklist(r.id))} />
+                      ) : (
+                        <StatusChip status={p.checklist} />
+                      )}
                       <span className="mt-1 block text-[11px] text-gray-500">
                         {cc.approved}/{cc.total} approved{cc.pending > 0 && <span className="text-amber-700"> · {cc.pending} to review</span>}
                       </span>
                     </td>
-                    <td className="px-2.5 py-4"><StatusChip status={p.dataExchange} /></td>
+                    <td className="px-2.5 py-4">
+                      {canViewDataExchange(persona).allowed && p.dataExchange !== 'Not Applicable' ? (
+                        <StatusChip status={p.dataExchange} label="Open Data Exchange" onClick={() => navigate(onboardingPath.dataExchange(r.id))} />
+                      ) : (
+                        <StatusChip status={p.dataExchange} />
+                      )}
+                    </td>
                     <td className={`px-4 py-3 text-sm ${reasons.some((x) => x.startsWith('Customer due')) ? 'font-semibold text-red-700' : 'text-gray-700'}`} title="Customer due date">{formatDate(r.dueDate)}</td>
                     <td className="px-2.5 py-4 text-sm text-gray-500" title={formatDate(r.updatedAt)}>{new Date(r.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
-                    <td className="px-2.5 py-4 text-right sticky right-0 bg-white"><RowMenu label={r.districtName} actions={actionsFor(r)} /></td>
+                    <td className="px-2.5 py-4 text-right sticky right-0 bg-white">
+                      <div className="flex items-center justify-end gap-0.5">
+                        <IconButton label="Edit" icon={<Pencil size={18} />} onClick={() => setForm({ mode: 'edit', record: r })} disabled={!editCheck.allowed} disabledReason={editCheck.reason} />
+                        <IconButton label="View Details" icon={<Eye size={18} />} onClick={() => setDetails(r)} />
+                        <RowMenu label={r.districtName} actions={actionsFor(r)} />
+                      </div>
+                    </td>
                   </tr>
                 );
               })}
@@ -252,6 +272,17 @@ export function OnboardingList() {
       {dialog?.kind === 'complete' && (
         <ConfirmDialog title="Complete Onboarding" confirmLabel="Complete Onboarding" error={dialogError} onConfirm={runDialog} onClose={() => { setDialog(null); setDialogError(null); }}>
           <p>Mark <strong>{dialog.record.districtName}</strong> as Completed? All required phases are finished. This is not the district's go-live date.</p>
+          {districts.find((d) => d.id === dialog.record.districtId)?.implementationComplete ? (
+            <p className="text-sm text-gray-600">The district is already marked Implementation complete.</p>
+          ) : (
+            <label className="flex items-start gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={markImplementation} onChange={(e) => setMarkImplementation(e.target.checked)} />
+              <span>
+                <span className="font-semibold text-gray-900">Also mark implementation complete for {dialog.record.districtName}</span>
+                <span className="block text-xs text-gray-500">Leave unchecked if implementation continues on other products.</span>
+              </span>
+            </label>
+          )}
         </ConfirmDialog>
       )}
       {dialog?.kind === 'close' && (

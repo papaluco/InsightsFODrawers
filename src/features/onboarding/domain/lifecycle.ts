@@ -65,9 +65,32 @@ const done = (record: OnboardingRecord, events: AuditEvent[], ctx: Ctx, activity
 
 const isOpen = (r: OnboardingRecord) => r.status === 'Draft' || r.status === 'Active';
 
-/** One non-closed, non-cancelled record per district (NXT-78506 §2). Completed still counts as open. */
-export function findOpenRecord(records: OnboardingRecord[], districtId: string): OnboardingRecord | undefined {
-  return records.find((r) => r.districtId === districtId && r.status !== 'Closed' && r.status !== 'Cancelled');
+/**
+ * One onboarding per district (SME review, 2026-12-09; replaces "one open record per district", NXT-78506 §2).
+ * A district can be onboarded only when:
+ *  - it is not a demo district,
+ *  - its own "Implementation complete" flag is No (implemented districts are excluded even if they never had a record), and
+ *  - it has no onboarding record, or only Cancelled ones. A Completed or Closed onboarding keeps the district out.
+ * Returns why the district is unavailable, or null when it can be onboarded.
+ */
+export function districtUnavailableReason(district: District, records: OnboardingRecord[]): string | null {
+  if (district.isDemoDistrict) return `${district.name} is a demo district.`;
+  if (district.implementationComplete) return `${district.name} is already marked Implementation complete.`;
+  const existing = records.find((r) => r.districtId === district.id && r.status !== 'Cancelled');
+  return existing ? `${district.name} already has an onboarding (${existing.status}).` : null;
+}
+
+/**
+ * The catalog districts with Implementation complete flags that onboarding has set since (simulated district writes).
+ * PRODUCTION NOTE: not needed there; the district record is read fresh.
+ */
+export function withImplementationFlags(districts: District[], markedComplete: Record<string, string>): District[] {
+  return districts.map((d) => (markedComplete[d.id] && !d.implementationComplete ? { ...d, implementationComplete: true } : d));
+}
+
+/** The districts Add New offers: only those that can be onboarded. Hidden, not disabled, because the list is long. */
+export function availableDistricts(districts: District[], records: OnboardingRecord[]): District[] {
+  return districts.filter((d) => districtUnavailableReason(d, records) === null);
 }
 
 export type LicenseWarning = { kind: 'unavailable' } | { kind: 'missing'; moduleId: ModuleId };
@@ -92,9 +115,9 @@ export function createRecord(input: CreateInput, existing: OnboardingRecord[], d
   if (!input.implementer) return fail('Select a Lead Implementer.');
   if (input.moduleIds.length === 0) return fail('Select at least one module.');
   if (!isValidIsoDate(input.dueDate)) return fail('Enter a customer due date.');
-  if (findOpenRecord(existing, input.district.id)) {
-    return fail(`${input.district.name} already has an open onboarding record.`);
-  }
+  // Safety net: the Add form only offers available districts, but two people could pick the same one at once.
+  const unavailable = districtUnavailableReason(input.district, existing);
+  if (unavailable) return fail(unavailable);
   const sync = syncChecklist([], input.moduleIds, defs);
   const id = newId('onb');
   const record: OnboardingRecord = {
@@ -353,8 +376,18 @@ export function submitItems(r: OnboardingRecord, wanted: string[], answers: Answ
   if (ready.length === 0) return fail(keys.length ? `${keys.length} question(s) need attention.` : 'There is nothing to submit.', validation);
 
   const resubmitted = ready.filter((id) => saved.checklist.items.find((i) => i.questionId === id)?.status === 'Returned for Correction');
+  // Submitting an answer closes its open help request: the district has what it needed.
+  const helpClosed = ready.filter((id) => saved.checklist.items.find((i) => i.questionId === id)?.help?.open);
   const items = saved.checklist.items.map((i) =>
-    ready.includes(i.questionId) ? { ...i, status: 'Pending Review' as const, submittedAt: ctx.now, submittedBy: ctx.actor } : i,
+    ready.includes(i.questionId)
+      ? {
+          ...i,
+          status: 'Pending Review' as const,
+          submittedAt: ctx.now,
+          submittedBy: ctx.actor,
+          help: i.help?.open ? { ...i.help, open: false, resolvedBy: ctx.actor, resolvedAt: ctx.now } : i.help,
+        }
+      : i,
   );
   const events: AuditEvent[] = [
     audit(
@@ -367,6 +400,9 @@ export function submitItems(r: OnboardingRecord, wanted: string[], answers: Answ
       { questions: ready },
     ),
   ];
+  if (helpClosed.length > 0) {
+    events.push(audit(r.id, 'Checklist', 'Help request closed', `Answer submitted, so the help request was closed: ${ids(helpClosed)}.`, ctx));
+  }
   let next = activate({ ...saved, checklist: { ...saved.checklist, items } }, ctx, events, 'first submission');
   next = withMilestones(next, ctx);
   if (opts.approve) {
@@ -397,6 +433,47 @@ export function returnItems(r: OnboardingRecord, wanted: string[], reason: strin
     ],
     ctx,
   );
+}
+
+// ---- Help requests (SME review, 2026-12-09) ---------------------------------------------------------
+// The district (or Customer Support on its behalf) can ask for help with any question that is not yet approved:
+// with a note, or as a flag to discuss on the next call. Emailing the Lead Implementer is optional (unchecked by
+// default) because often the district only wants to discuss it on the next call.
+
+export interface HelpInput {
+  note?: string;
+  emailLead: boolean;
+}
+
+export function requestHelp(r: OnboardingRecord, questionId: string, input: HelpInput, ctx: Ctx): Outcome {
+  if (!isOpen(r)) return fail(`The onboarding record is ${r.status}.`);
+  const item = r.checklist.items.find((i) => i.questionId === questionId && !i.retired);
+  if (!item) return fail('Question not found.');
+  if (item.status === 'Approved') return fail('This answer is already approved.');
+  const note = input.note?.trim() || null;
+  const help = { open: true, note, requestedBy: ctx.actor, requestedAt: ctx.now, emailedLead: input.emailLead, reply: null, resolvedBy: null, resolvedAt: null };
+  const items = r.checklist.items.map((i) => (i === item ? { ...i, help } : i));
+  const events = [
+    audit(r.id, 'Checklist', 'Help requested', `${questionId}: ${note ? `"${note}"` : 'flagged to discuss on the next call.'}`, ctx, undefined, { note, emailLead: input.emailLead }),
+  ];
+  if (input.emailLead) {
+    events.push(audit(r.id, 'Checklist', 'Notification (mock)', `Email to ${r.leadImplementerName} (Lead Implementer): ${r.districtName} asked for help with ${questionId}${note ? `: "${note}"` : ''}. (Mock: nothing was sent.)`, ctx));
+  }
+  return done({ ...r, checklist: { ...r.checklist, items } }, events, ctx);
+}
+
+/** Customer Support closes a help request, optionally with a reply the district sees on the question. */
+export function resolveHelp(r: OnboardingRecord, questionId: string, reply: string, ctx: Ctx): Outcome {
+  if (!isOpen(r)) return fail(`The onboarding record is ${r.status}.`);
+  const item = r.checklist.items.find((i) => i.questionId === questionId && !i.retired);
+  if (!item?.help?.open) return fail('There is no open help request on this question.');
+  const text = reply.trim() || null;
+  const items = r.checklist.items.map((i) => (i === item ? { ...i, help: { ...item.help!, open: false, reply: text, resolvedBy: ctx.actor, resolvedAt: ctx.now } } : i));
+  const events = [audit(r.id, 'Checklist', 'Help resolved', `${questionId}: ${text ? `replied "${text}"` : 'resolved (discussed).'}`, ctx, item.help.note, text)];
+  if (text) {
+    events.push(audit(r.id, 'Checklist', 'Notification (mock)', `Email to ${r.districtName} contacts: SchoolCafé replied to your question on ${questionId}. (Mock: nothing was sent.)`, ctx));
+  }
+  return done({ ...r, checklist: { ...r.checklist, items } }, events, ctx);
 }
 
 /** Approves the given answers (which must be in Pending Review), locking them and queuing their settings. */
@@ -584,15 +661,24 @@ export function completionBlockers(r: OnboardingRecord): string[] {
   return out;
 }
 
-export function completeOnboarding(r: OnboardingRecord, ctx: Ctx): Outcome {
+export interface CompleteOptions {
+  /**
+   * The user's answer to "Also mark implementation complete for the district?" (product owner, 2026-12-09).
+   * Never automatic: implementation can continue on other products after onboarding. The caller writes the flag
+   * to the district record; this rule only audits it.
+   */
+  markImplementationComplete?: boolean;
+}
+
+export function completeOnboarding(r: OnboardingRecord, ctx: Ctx, opts: CompleteOptions = {}): Outcome {
   if (!isOpen(r)) return fail(`${r.status} records cannot be completed.`);
   const blockers = completionBlockers(r);
   if (blockers.length > 0) return fail(`Outstanding work: ${blockers.join('; ')}.`);
-  return done(
-    { ...r, status: 'Completed', completedAt: ctx.now, completedBy: ctx.actor },
-    [audit(r.id, 'Overall', 'Completed', `Status ${r.status} -> Completed. This is not the district's go-live.`, ctx, r.status, 'Completed')],
-    ctx,
-  );
+  const events = [audit(r.id, 'Overall', 'Completed', `Status ${r.status} -> Completed. This is not the district's go-live.`, ctx, r.status, 'Completed')];
+  if (opts.markImplementationComplete) {
+    events.push(audit(r.id, 'Overall', 'District marked Implementation complete', `${r.districtName}: Implementation complete set to Yes on the district record. (Simulated write.)`, ctx, 'No', 'Yes'));
+  }
+  return done({ ...r, status: 'Completed', completedAt: ctx.now, completedBy: ctx.actor }, events, ctx);
 }
 
 export function closeRecord(r: OnboardingRecord, ctx: Ctx): Outcome {

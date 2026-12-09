@@ -15,7 +15,7 @@ import { EmptyState, Notice, Pill, SectionCard } from '../ui/primitives';
 import { filterFieldCls, filterLabelCls } from '../ui/styles';
 import { formatDate } from '../ui/format';
 
-type Focus = 'all' | 'review' | 'customer' | 'fix';
+type Focus = 'all' | 'review' | 'help' | 'customer' | 'fix';
 
 function Stat({ icon, label, value, tone, hint }: { icon: ReactNode; label: string; value: number; tone: string; hint: string }) {
   return (
@@ -54,12 +54,15 @@ export function WorkloadPage() {
   const rows = work.rows.filter((w: WorkRow) =>
     focus === 'all' ? true
     : focus === 'review' ? w.toReview > 0
+    : focus === 'help' ? w.helpRequested > 0
     : focus === 'customer' ? w.waitingOnCustomer > 0
     : w.failedSettings > 0 || w.failedImports > 0 || w.toApply > 0 || w.manualTasks > 0,
   );
   const chips: Array<{ id: Focus; label: string; n: number }> = [
     { id: 'all', label: 'All districts', n: work.rows.length },
     { id: 'review', label: 'Waiting for my review', n: work.rows.filter((w) => w.toReview > 0).length },
+    // Help requests (Ask for Help, NXT-79989) have their own pill and column (product owner, 2026-12-09).
+    { id: 'help', label: 'Help requested', n: work.rows.filter((w) => w.helpRequested > 0).length },
     { id: 'customer', label: 'Waiting on the customer', n: work.rows.filter((w) => w.waitingOnCustomer > 0).length },
     { id: 'fix', label: 'Settings and imports', n: work.rows.filter((w) => w.failedSettings > 0 || w.failedImports > 0 || w.toApply > 0 || w.manualTasks > 0).length },
   ];
@@ -82,7 +85,7 @@ export function WorkloadPage() {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat icon={<ClipboardCheck size={20} />} label="To review" value={t.toReview} tone="bg-amber-50 text-amber-600" hint="Answers waiting for you to approve or return" />
-        <Stat icon={<PhoneCall size={20} />} label="Waiting on customer" value={t.waitingOnCustomer} tone="bg-indigo-50 text-indigo-600" hint="Answers still missing, in draft, or returned" />
+        <Stat icon={<PhoneCall size={20} />} label="Waiting on customer" value={t.waitingOnCustomer} tone="bg-indigo-50 text-indigo-600" hint="Answers still missing, in draft, or returned (questions with help requested wait on you instead)" />
         <Stat icon={<Settings2 size={20} />} label="Settings to apply" value={t.toApply} tone="bg-blue-50 text-blue-600" hint="Approved answers whose settings are not applied yet" />
         <Stat icon={<AlertTriangle size={20} />} label="Failed settings" value={t.failedSettings} tone="bg-red-50 text-red-600" hint="Settings that failed and need a retry" />
         <Stat icon={<Database size={20} />} label="Imports open" value={t.importsOpen} tone="bg-emerald-50 text-emerald-600" hint="Required imports not yet verified" />
@@ -104,7 +107,7 @@ export function WorkloadPage() {
           <div className="-m-5 overflow-x-auto">
             <table className="w-full border-collapse text-left">
               <thead className="border-b border-gray-200 bg-white text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                <tr>{['District', 'To review', 'Waiting on customer', 'Settings to apply', 'Failed', 'Manual tasks', 'Imports open', 'Due', 'Idle', ''].map((h) => <th key={h} className="whitespace-nowrap px-4 py-3">{h}</th>)}</tr>
+                <tr>{['District', 'To review', 'Help', 'Waiting on customer', 'Settings to apply', 'Failed', 'Manual tasks', 'Imports open', 'Due', 'Idle', ''].map((h) => <th key={h} className={`whitespace-nowrap py-3 ${h === 'Help' ? 'w-px px-2' : 'px-4'}`} title={h === 'Help' ? 'Questions the district asked for help with' : undefined}>{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-gray-100 bg-white">
                 {rows.map((w) => {
@@ -116,6 +119,7 @@ export function WorkloadPage() {
                         {w.attention.length > 0 && <span title={w.attention.join('\n')} className="ml-2 inline-flex align-middle"><Pill tone="amber">Needs attention</Pill></span>}
                       </td>
                       <td className="px-4 py-3 text-sm"><Count n={w.toReview} to={onboardingPath.checklist(id)} tone="text-amber-700" /></td>
+                      <td className="w-px px-2 py-3 text-sm"><Count n={w.helpRequested} to={onboardingPath.checklist(id)} tone="text-violet-700" /></td>
                       <td className="px-4 py-3 text-sm">
                         <Count n={w.waitingOnCustomer} to={onboardingPath.checklist(id)} />
                         {w.returned > 0 && <span className="ml-2 text-xs text-red-700">{w.returned} returned</span>}

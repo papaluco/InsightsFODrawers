@@ -1,12 +1,11 @@
 // Row action menu: every action is always listed; those that do not apply are disabled with the reason
 // as a tooltip and visible text (UI-01 "disabled with a reason", accessible without hover).
 import { useEffect, useRef, useState } from 'react';
-import { Ban, CheckCircle2, Database, Eye, History, ListChecks, Lock, MoreHorizontal, Pencil, Settings2, type LucideIcon } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Ban, CheckCircle2, Database, History, ListChecks, Lock, MoreHorizontal, Settings2, type LucideIcon } from 'lucide-react';
 
 /** The leading icon for each row action, muted gray like the Reports action menu. */
 const ICONS: Record<string, LucideIcon> = {
-  details: Eye,
-  edit: Pencil,
   checklist: ListChecks,
   fulfillment: Settings2,
   dx: Database,
@@ -58,7 +57,9 @@ export function RowMenu({ actions, label }: { actions: MenuAction[]; label: stri
       <button ref={btn} type="button" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={`Actions for ${label}`} className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100">
         <MoreHorizontal size={18} />
       </button>
-      {open && pos && (
+      {/* Rendered into <body>: the Actions column is sticky, and a sticky cell traps its children in its own
+          layer, so the pinned cells of the rows below would paint over the menu. */}
+      {open && pos && createPortal(
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div role="menu" style={{ top: pos.top, right: pos.right }} className="fixed z-50 w-72 rounded-lg border border-gray-200 bg-white py-1 shadow-xl">
@@ -85,7 +86,8 @@ export function RowMenu({ actions, label }: { actions: MenuAction[]; label: stri
               );
             })}
           </div>
-        </>
+        </>,
+        document.body,
       )}
     </>
   );

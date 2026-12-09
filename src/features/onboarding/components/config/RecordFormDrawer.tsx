@@ -1,14 +1,12 @@
 // Add / Edit Onboarding Configuration (UI-02, UI-03; NXT-78506, NXT-78510). One form, district locked on edit.
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { onboardingPath } from '../../routes';
 import { checklistCounts } from '../../domain/checklist';
-import { findOpenRecord, licenseWarnings } from '../../domain/lifecycle';
+import { availableDistricts, licenseWarnings } from '../../domain/lifecycle';
 import { syncChecklist } from '../../domain/questionEngine';
 import { QUESTION_DEFS } from '../../domain/questions';
 import type { ModuleId, OnboardingRecord } from '../../domain/types';
-import { getDistrict, getDistricts, getImplementers, getModules, moduleName } from '../../services/catalog';
-import { useOnboardingStore } from '../../services/onboardingStore';
+import { getDistrict, getImplementers, getModules, moduleName } from '../../services/catalog';
+import { useDistricts, useOnboardingStore } from '../../services/onboardingStore';
 import { ConfirmDialog, Drawer, Notice, StatusChip } from '../ui/primitives';
 import { btnPrimary, btnSecondary, inputCls } from '../ui/styles';
 import { SearchSelect } from '../ui/SearchSelect';
@@ -25,16 +23,17 @@ const oneMonthFromToday = () => {
 };
 
 export function RecordFormDrawer({ mode, record, onClose }: { mode: 'add' | 'edit'; record?: OnboardingRecord; onClose: () => void }) {
-  const navigate = useNavigate();
   const store = useOnboardingStore();
   const records = useOnboardingStore((s) => s.records);
+  const districts = useDistricts();
   const { showToast } = useOnboardingToast();
 
   const initial = useMemo(
     () => ({
       districtId: record?.districtId ?? '',
       implementerId: record?.leadImplementerId ?? '',
-      moduleIds: record?.moduleIds ?? ([] as ModuleId[]),
+      // Add New starts with every module checked: districts almost always take them all (SME review, 2026-12-09).
+      moduleIds: record?.moduleIds ?? getModules().map((m) => m.id),
       dueDate: record?.dueDate ?? oneMonthFromToday(),
     }),
     [record],
@@ -47,7 +46,12 @@ export function RecordFormDrawer({ mode, record, onClose }: { mode: 'add' | 'edi
 
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const district = getDistrict(form.districtId);
-  const existing = mode === 'add' && form.districtId ? findOpenRecord(records, form.districtId) : undefined;
+  // Add New lists only districts that can be onboarded (no onboarding other than Cancelled, not implemented, not a demo).
+  // Edit shows the record's own district, locked.
+  const districtOptions = useMemo(
+    () => (mode === 'add' ? availableDistricts(districts, records) : districts.filter((d) => d.id === record?.districtId)),
+    [mode, districts, records, record?.districtId],
+  );
   const warnings = licenseWarnings(district, form.moduleIds);
 
   const errors = {
@@ -71,7 +75,7 @@ export function RecordFormDrawer({ mode, record, onClose }: { mode: 'add' | 'edi
 
   const save = () => {
     setSubmitted(true);
-    if (Object.values(errors).some(Boolean) || existing || saving) return;
+    if (Object.values(errors).some(Boolean) || saving) return;
     setSaving(true);
     const result =
       mode === 'add'
@@ -97,7 +101,7 @@ export function RecordFormDrawer({ mode, record, onClose }: { mode: 'add' | 'edi
         footer={
           <div className="flex w-full items-center justify-between">
             <button className={btnSecondary} onClick={requestClose}>Cancel</button>
-            <button className={btnPrimary} onClick={save} disabled={saving || !!existing || (mode === 'edit' && !dirty)}>Save</button>
+            <button className={btnPrimary} onClick={save} disabled={saving || (mode === 'edit' && !dirty)}>Save</button>
           </div>
         }
       >
@@ -110,18 +114,15 @@ export function RecordFormDrawer({ mode, record, onClose }: { mode: 'add' | 'edi
             label="District"
             required
             disabled={mode === 'edit'}
-            options={getDistricts().map((d) => ({ value: d.id, label: d.name }))}
+            options={districtOptions.map((d) => ({ value: d.id, label: d.name }))}
             value={form.districtId}
             onChange={(v) => setForm({ ...form, districtId: v })}
             error={submitted ? errors.district : null}
           />
-          {mode === 'edit' && <p className="-mt-3 text-xs text-gray-500">The district cannot change after creation.</p>}
-
-          {existing && (
-            <Notice tone="red">
-              <p><strong>{existing.districtName}</strong> already has an open onboarding record ({existing.status}). Only one open record is allowed per district.</p>
-              <button type="button" className="mt-1 font-semibold underline" onClick={() => { onClose(); navigate(onboardingPath.checklist(existing.id)); }}>Open the existing record</button>
-            </Notice>
+          {mode === 'edit' ? (
+            <p className="-mt-3 text-xs text-gray-500">The district cannot change after creation.</p>
+          ) : (
+            <p className="-mt-3 text-xs text-gray-500">Not listed? The district already has an onboarding, is marked Implementation complete, or is a demo district.</p>
           )}
 
           <SearchSelect

@@ -2,7 +2,7 @@
 import { Children, useState, type ReactNode } from 'react';
 import { ClipboardList, FileText, History } from 'lucide-react';
 import { ExportMenu } from '../../../../components/Downloading/ExportMenu/ExportMenu';
-import { buildDetails } from '../../domain/details';
+import { buildDetails, STATUS_LABELS } from '../../domain/details';
 import type { OnboardingRecord } from '../../domain/types';
 import { canViewAudit, canViewChecklist } from '../../domain/access';
 import { getDistrict, moduleName } from '../../services/catalog';
@@ -10,6 +10,7 @@ import { usePersona } from '../../services/onboardingStore';
 import { Drawer, Field, IconButton, Notice, SectionCard, StatusChip } from '../ui/primitives';
 import { btnSecondary } from '../ui/styles';
 import { useOnboardingToast } from '../ui/toastContext';
+import { formatDate } from '../ui/format';
 
 /** One labelled progress bar with optional small notes underneath. */
 function ProgressRow({ label, done, total, tone, children }: { label: string; done: number; total: number; tone: string; children?: ReactNode }) {
@@ -51,7 +52,7 @@ export function DetailsDrawer({
   const { showToast } = useOnboardingToast();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-  const model = buildDetails(record, getDistrict(record.districtId), moduleName);
+  const model = buildDetails(record, getDistrict(record.districtId), moduleName, formatDate);
   const audit = canViewAudit(persona);
   const checklist = canViewChecklist(persona, record);
 
@@ -91,18 +92,17 @@ export function DetailsDrawer({
         {model.cancellation && (
           <Notice tone="red">Cancelled {model.cancellation.at} by {model.cancellation.by}. Reason: {model.cancellation.reason}</Notice>
         )}
-        <SectionCard title="Configuration">
+        {/* Each section collapses; the choice is remembered for the session (SME review, 2026-12-09). */}
+        <SectionCard title="Configuration" collapseKey="details-configuration">
           <div className="grid grid-cols-2 gap-4">
-            {model.summary.map(([k, v]) => <Field key={k} label={k} value={k === 'Status' ? <StatusChip status={v} /> : v} />)}
+            {model.summary.map(([k, v]) => <Field key={k} label={k} value={STATUS_LABELS.includes(k) ? <StatusChip status={v} /> : v} />)}
+            <div className="col-span-2">
+              <Field label="Modules" value={model.modules.length ? model.modules.join(', ') : 'No modules are associated with this configuration.'} />
+            </div>
           </div>
-        </SectionCard>
-        <SectionCard title="Selected modules">
-          {model.modules.length === 0 ? <p className="text-sm text-gray-500">No modules are associated with this configuration.</p> : (
-            <ul className="list-disc pl-5 text-sm text-gray-800">{model.modules.map((m) => <li key={m}>{m}</li>)}</ul>
-          )}
           {model.warnings.map((w) => <div key={w} className="mt-2"><Notice>{w}</Notice></div>)}
         </SectionCard>
-        <SectionCard title="Progress" subtitle="Where this implementation stands, task by task.">
+        <SectionCard title="Progress" subtitle="Where this implementation stands, task by task." collapseKey="details-progress">
           <div className="space-y-3">
             <ProgressRow label="Checklist answers approved" done={model.progress.checklist.approved} total={model.progress.checklist.total} tone="bg-emerald-500">
               {model.progress.checklist.pending > 0 && <span className="text-amber-700">{model.progress.checklist.pending} waiting for review</span>}
@@ -120,12 +120,7 @@ export function DetailsDrawer({
             </ProgressRow>
           </div>
         </SectionCard>
-        <SectionCard title="Phases">
-          <div className="grid grid-cols-3 gap-4">
-            {model.phases.map(([k, v]) => <Field key={k} label={k} value={<StatusChip status={v} />} />)}
-          </div>
-        </SectionCard>
-        <SectionCard title="Settings configured" subtitle="Simulated. Nothing is written to a real system.">
+        <SectionCard title="Settings configured" subtitle="Simulated. Nothing is written to a real system." collapseKey="details-settings">
           {model.appliedSettings.length === 0 && model.manualTasks.length === 0 ? (
             <p className="text-sm text-gray-500">Nothing yet. Settings appear after the checklist is approved.</p>
           ) : (

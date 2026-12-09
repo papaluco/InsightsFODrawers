@@ -10,9 +10,9 @@ import { persist } from 'zustand/middleware';
 import { DEFAULT_PERSONA_ID, getPersona, type Persona } from '../domain/access';
 import * as rules from '../domain/lifecycle';
 import { applyHelpOverrides, QUESTION_DEFS, type HelpOverride } from '../domain/questions';
-import type { Answers, AuditEvent, ModuleId, OnboardingRecord, QuestionDef } from '../domain/types';
+import type { Answers, AuditEvent, District, ModuleId, OnboardingRecord, QuestionDef } from '../domain/types';
 import type { SubmissionResult } from '../domain/questionEngine';
-import { getDistrict, getImplementers } from './catalog';
+import { getDistrict, getDistricts, getImplementers } from './catalog';
 import { createSeed } from './seed';
 
 export type ActionResult =
@@ -26,6 +26,11 @@ interface State {
   personaId: string;
   /** Operation ids that will fail on the next Apply/Retry (demo control for partial failure). */
   failIds: string[];
+  /**
+   * SIMULATED district writes: districts whose "Implementation complete" was set when completing an onboarding
+   * (districtId -> when). Merged over the read-only catalog. Older saved data without it starts empty.
+   */
+  implementationMarked: Record<string, string>;
 }
 
 interface Actions {
@@ -42,6 +47,8 @@ interface Actions {
   submitItems: (id: string, questionIds: string[], answers: Answers, opts?: { approve?: boolean }) => ActionResult;
   returnItems: (id: string, questionIds: string[], reason: string) => ActionResult;
   approveItems: (id: string, questionIds: string[]) => ActionResult;
+  requestHelp: (id: string, questionId: string, input: rules.HelpInput) => ActionResult;
+  resolveHelp: (id: string, questionId: string, reply: string) => ActionResult;
 
   applyConfiguration: (id: string, retryOnly: boolean, onlyQuestionIds?: string[]) => ActionResult;
   completeManualTask: (id: string, taskId: string) => ActionResult;
@@ -52,7 +59,7 @@ interface Actions {
   verifyDxItem: (id: string, itemId: string) => ActionResult;
   completeDataExchange: (id: string) => ActionResult;
 
-  completeOnboarding: (id: string) => ActionResult;
+  completeOnboarding: (id: string, opts?: rules.CompleteOptions) => ActionResult;
   close: (id: string) => ActionResult;
 
   saveHelpOverride: (questionId: string, override: HelpOverride) => ActionResult;
@@ -63,7 +70,7 @@ export type OnboardingStore = State & Actions;
 
 function initialState(): State {
   const seed = createSeed();
-  return { records: seed.records, events: seed.events, helpOverrides: {}, personaId: DEFAULT_PERSONA_ID, failIds: [] };
+  return { records: seed.records, events: seed.events, helpOverrides: {}, personaId: DEFAULT_PERSONA_ID, failIds: [], implementationMarked: {} };
 }
 
 export const useOnboardingStore = create<OnboardingStore>()(
@@ -95,7 +102,7 @@ export const useOnboardingStore = create<OnboardingStore>()(
           set((s) => ({ failIds: s.failIds.includes(opId) ? s.failIds.filter((x) => x !== opId) : [...s.failIds, opId] })),
 
         create: (input) => {
-          const district = getDistrict(input.districtId);
+          const district = rules.withImplementationFlags(getDistricts(), get().implementationMarked ?? {}).find((d) => d.id === input.districtId);
           const implementer = getImplementers().find((i) => i.id === input.implementerId);
           if (!district) return { ok: false, error: 'Select a district.' };
           if (!implementer) return { ok: false, error: 'Select a Lead Implementer.' };
@@ -118,6 +125,9 @@ export const useOnboardingStore = create<OnboardingStore>()(
         approveItems: (id, questionIds) =>
           commit(id, (r, c) => rules.approveItems(r, questionIds, defs(), getDistrict(r.districtId)?.sites ?? [], c)),
 
+        requestHelp: (id, questionId, input) => commit(id, (r, c) => rules.requestHelp(r, questionId, input, c)),
+        resolveHelp: (id, questionId, reply) => commit(id, (r, c) => rules.resolveHelp(r, questionId, reply, c)),
+
         applyConfiguration: (id, retryOnly, onlyQuestionIds) =>
           commit(id, (r, c) => rules.applyConfiguration(r, get().failIds, c, retryOnly, onlyQuestionIds), { failIds: [] }),
         completeManualTask: (id, taskId) => commit(id, (r, c) => rules.completeManualTask(r, taskId, c)),
@@ -128,7 +138,14 @@ export const useOnboardingStore = create<OnboardingStore>()(
         verifyDxItem: (id, itemId) => commit(id, (r, c) => rules.verifyDxItem(r, itemId, c)),
         completeDataExchange: (id) => commit(id, (r, c) => rules.completeDataExchange(r, c)),
 
-        completeOnboarding: (id) => commit(id, (r, c) => rules.completeOnboarding(r, c)),
+        completeOnboarding: (id, opts = {}) => {
+          const districtId = get().records.find((r) => r.id === id)?.districtId;
+          // The district write (simulated): only when the user ticked "Also mark implementation complete".
+          const extra = opts.markImplementationComplete && districtId
+            ? { implementationMarked: { ...(get().implementationMarked ?? {}), [districtId]: new Date().toISOString() } }
+            : undefined;
+          return commit(id, (r, c) => rules.completeOnboarding(r, c, opts), extra);
+        },
         close: (id) => commit(id, (r, c) => rules.closeRecord(r, c)),
 
         contactCustomer: (id, channel, message) => commit(id, (r, c) => rules.contactCustomer(r, channel, message, c)),
@@ -153,7 +170,7 @@ export const useOnboardingStore = create<OnboardingStore>()(
     {
       // Bump the version when the persisted shape changes; older data is discarded cleanly (see migrate).
       name: 'onboarding-demo-v1',
-      version: 3,
+      version: 4,
       migrate: () => initialState() as unknown as OnboardingStore,
     },
   ),
@@ -165,6 +182,12 @@ export function usePersona(): Persona {
 }
 export function useRecord(id: string | undefined): OnboardingRecord | undefined {
   return useOnboardingStore((s) => s.records.find((r) => r.id === id));
+}
+
+/** Catalog districts, with any Implementation complete flags set by completing an onboarding. */
+export function useDistricts(): District[] {
+  const marked = useOnboardingStore((s) => s.implementationMarked);
+  return useMemo(() => rules.withImplementationFlags(getDistricts(), marked ?? {}), [marked]);
 }
 
 /** Definitions with Question Settings text overrides applied. */

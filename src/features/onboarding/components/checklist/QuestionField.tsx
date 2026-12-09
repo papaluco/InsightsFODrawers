@@ -46,19 +46,26 @@ export function QuestionField({ def, value, onChange, disabled, error, sites, ba
       case 'gracePeriod': {
         const v = (value as GracePeriodAnswer | undefined) ?? { academicYearStart: 0, endDate: '' };
         return (
-          <div className="flex flex-wrap gap-3">
-            <select aria-label="Academic year" disabled={disabled} className={`${inputCls} w-44`} value={v.academicYearStart || ''} onChange={(e) => onChange({ ...v, academicYearStart: Number(e.target.value) })}>
-              <option value="">Academic year…</option>
-              {ACADEMIC_YEARS.map((y) => <option key={y} value={y}>{y} - {y + 1}</option>)}
-            </select>
-            <input type="date" {...common} aria-label="Grace period end date" className={`${inputCls} w-48`} value={v.endDate} onChange={(e) => onChange({ ...v, endDate: e.target.value })} />
+          // One row, two labelled columns (SME review, 2026-12-09): the academic year, then the end date in it.
+          <div className="grid max-w-lg grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-semibold text-gray-600">
+              Academic year
+              <select id={`${id}-year`} disabled={disabled} className={`${inputCls} mt-1 font-normal`} value={v.academicYearStart || ''} onChange={(e) => onChange({ ...v, academicYearStart: Number(e.target.value) })}>
+                <option value="">Select…</option>
+                {ACADEMIC_YEARS.map((y) => <option key={y} value={y}>{y} - {y + 1}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs font-semibold text-gray-600">
+              Grace period end date
+              <input type="date" {...common} className={`${inputCls} mt-1 font-normal`} value={v.endDate} onChange={(e) => onChange({ ...v, endDate: e.target.value })} />
+            </label>
           </div>
         );
       }
 
       case 'select':
         return (
-          <select {...common} className={`${inputCls} max-w-md`} value={String(value ?? '')} onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}>
+          <select {...common} className={`${inputCls} max-w-xs`} value={String(value ?? '')} onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}>
             <option value="">Select…</option>
             {def.options.map((o) => <option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}
           </select>
@@ -89,7 +96,7 @@ export function QuestionField({ def, value, onChange, disabled, error, sites, ba
         return (
           <div className="flex items-center gap-2">
             {def.input === 'number' && <span className="text-sm text-gray-500">$</span>}
-            <input type="number" {...common} min={0} max={def.input === 'percentage' ? 100 : undefined} step="any" className={`${inputCls} w-40`} value={typeof value === 'number' ? value : ''} onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
+            <input type="number" {...common} min={0} max={def.input === 'percentage' ? 100 : undefined} step="any" className={`${inputCls} max-w-[10rem]`} value={typeof value === 'number' ? value : ''} onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
             {def.input === 'percentage' && <span className="text-sm text-gray-500">%</span>}
           </div>
         );
@@ -107,7 +114,7 @@ export function QuestionField({ def, value, onChange, disabled, error, sites, ba
             {v?.kind === 'amount' && (
               <span className="inline-flex items-center gap-1">
                 <span className="text-sm text-gray-500">$</span>
-                <input type="number" aria-label="Amount" disabled={disabled} min={0} step="0.01" className={`${inputCls} w-32`} value={typeof v.amount === 'number' ? v.amount : ''} onChange={(e) => onChange({ kind: 'amount', amount: e.target.value === '' ? undefined : Number(e.target.value) })} />
+                <input type="number" aria-label="Amount" disabled={disabled} min={0} step="0.01" className={`${inputCls} max-w-[8rem]`} value={typeof v.amount === 'number' ? v.amount : ''} onChange={(e) => onChange({ kind: 'amount', amount: e.target.value === '' ? undefined : Number(e.target.value) })} />
               </span>
             )}
           </div>

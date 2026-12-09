@@ -29,6 +29,10 @@ export interface ChecklistCounts {
   approved: number;
   /** Everything that has an answer (draft, submitted, returned or approved). */
   answered: number;
+  /** Questions with an open help request (waiting on Customer Support, not on the district). */
+  help: number;
+  /** Missing, draft or returned answers the district can act on now: those with an open help request wait on us. */
+  waitingOnCustomer: number;
 }
 
 export function checklistCounts(r: OnboardingRecord): ChecklistCounts {
@@ -42,6 +46,8 @@ export function checklistCounts(r: OnboardingRecord): ChecklistCounts {
     returned: n('Returned for Correction'),
     approved: n('Approved'),
     answered: 0,
+    help: items.filter((i) => i.help?.open).length,
+    waitingOnCustomer: items.filter((i) => EDITABLE_STATUSES.includes(i.status) && !i.help?.open).length,
   };
   c.answered = c.total - c.notAnswered;
   return c;
@@ -60,9 +66,10 @@ export function checklistStatus(r: OnboardingRecord): ChecklistStatus {
 
 /**
  * True while any answer is still missing, in draft, or returned. The customer due date counts only while this is
- * true: once every answer has been submitted, any delay is on the review side.
+ * true: once every answer has been submitted, any delay is on the review side. Answers with an open help request
+ * do not count: the district is waiting on us (SME review, 2026-12-09); the 14-day idle rule still catches stalls.
  */
 export function awaitingAnswers(r: OnboardingRecord): boolean {
   const c = checklistCounts(r);
-  return c.total > 0 && c.notAnswered + c.draft + c.returned > 0;
+  return c.total > 0 && c.waitingOnCustomer > 0;
 }

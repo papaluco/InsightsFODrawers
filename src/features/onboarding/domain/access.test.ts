@@ -21,7 +21,7 @@ import type { District, Implementer, OnboardingRecord } from './types';
 const rec = (over: Partial<OnboardingRecord> = {}, districtId = 'dist-001'): OnboardingRecord => ({ id: 'r', districtId, status: 'Active', ...over }) as OnboardingRecord;
 
 const ctx = { actor: 'Tester', now: '2026-12-01T12:00:00.000Z' };
-const district: District = { id: 'dist-001', name: 'Test ISD', sites: ['A', 'B'], licensedModules: ['pos'], licenseInfoAvailable: true };
+const district: District = { id: 'dist-001', name: 'Test ISD', sites: ['A', 'B'], licensedModules: ['pos'], licenseInfoAvailable: true, implementationComplete: false, isDemoDistrict: false };
 const implementer: Implementer = { id: 'i1', name: 'Imp' };
 const must = (o: Outcome): OnboardingRecord => {
   if (!o.ok) throw new Error(o.error);

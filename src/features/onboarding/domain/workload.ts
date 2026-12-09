@@ -16,6 +16,8 @@ export interface WorkRow {
   waitingOnCustomer: number;
   /** Of those, how many were returned for correction. */
   returned: number;
+  /** Questions the district asked for help with (to answer, or to discuss on the next call). */
+  helpRequested: number;
   /** Approved answers whose settings have not been applied yet. */
   toApply: number;
   failedSettings: number;
@@ -35,6 +37,7 @@ export interface Workload {
   totals: {
     districts: number;
     toReview: number;
+    helpRequested: number;
     waitingOnCustomer: number;
     toApply: number;
     failedSettings: number;
@@ -55,16 +58,18 @@ export function workRow(r: OnboardingRecord, now: string): WorkRow {
   return {
     record: r,
     toReview: c.pending,
-    waitingOnCustomer: c.notAnswered + c.draft + c.returned,
+    waitingOnCustomer: c.waitingOnCustomer,
     returned: c.returned,
+    helpRequested: c.help,
     toApply,
     failedSettings,
     manualTasks,
     importsOpen,
     failedImports: dx.failed,
     overdue: attention.some((a) => a.startsWith('Customer due date')),
-    idleDays: Math.floor((Date.parse(now) - Date.parse(r.lastActivityAt)) / DAY),
-    actionCount: c.pending + toApply + failedSettings + manualTasks + importsOpen,
+    // Never negative: activity stamped slightly ahead of the clock still reads as today.
+    idleDays: Math.max(0, Math.floor((Date.parse(now) - Date.parse(r.lastActivityAt)) / DAY)),
+    actionCount: c.pending + c.help + toApply + failedSettings + manualTasks + importsOpen,
     attention,
   };
 }
@@ -77,6 +82,7 @@ export function workloadFor(records: OnboardingRecord[], implementerId: string, 
     .sort(
       (a, b) =>
         b.toReview - a.toReview ||
+        b.helpRequested - a.helpRequested ||
         b.failedSettings - a.failedSettings ||
         Number(b.overdue) - Number(a.overdue) ||
         b.idleDays - a.idleDays ||
@@ -88,6 +94,7 @@ export function workloadFor(records: OnboardingRecord[], implementerId: string, 
     totals: {
       districts: rows.length,
       toReview: sum((w) => w.toReview),
+      helpRequested: sum((w) => w.helpRequested),
       waitingOnCustomer: sum((w) => w.waitingOnCustomer),
       toApply: sum((w) => w.toApply),
       failedSettings: sum((w) => w.failedSettings),

@@ -128,7 +128,7 @@ export function DataExchangePage() {
                         {v.status === 'Verified' ? (
                           <button type="button" onClick={() => navigate(onboardingPath.verification(record.id, i.id))} className="inline-flex items-center" title="View verification"><StatusChip status="Verified" /></button>
                         ) : (
-                          <button type="button" className={`${btnPrimary} ${btnSm}`} onClick={() => navigate(onboardingPath.verification(record.id, i.id))} title={v.reason ?? undefined}>Verify</button>
+                          <button type="button" className={`${btnPrimary} ${btnSm}`} onClick={() => navigate(onboardingPath.verification(record.id, i.id))} title={v.reason ?? 'Review the latest run and mark this import verified'}>Mark verified</button>
                         )}
                       </td>
                     </tr>
