@@ -7,7 +7,7 @@ import { ArrowLeft, Ban, CalendarDays, Copy, MapPin, Pencil, X } from 'lucide-re
 import { getKpiDefinition } from '../../../../constants/kpiDefinitions';
 import { btnSecondary, btnSm, inputCls } from '../../../onboarding/components/ui/styles';
 import type { Goal } from '../../types';
-import { getCardActions, getRevisionNote, getScopeLine, getUnableToEvaluateNote, type GoalCardAction } from '../../ui/goalCardView';
+import { getCardActions, getRevisionNote, getScopeLine, getUnableToEvaluateNote, isEvaluatingEndedGoal, type GoalCardAction } from '../../ui/goalCardView';
 import { formatGoalDateRange } from '../../ui/goalFormat';
 import { buildGoalStatement } from '../../ui/goalStatement';
 import { getGoalTimingLabel } from '../../ui/goalTiming';
@@ -169,7 +169,7 @@ export const GoalDetailsDrawer: React.FC<GoalDetailsDrawerProps> = ({ goal, onCl
               )}
               <div className="flex items-center gap-2">
                 <span className="min-w-0 truncate text-xs font-semibold text-gray-700">{getKpiDefinition(g.definition.kpi).name}</span>
-                <GoalStatusChip state={g.state} info={g.state === 'unableToEvaluate' ? getUnableToEvaluateNote(g) : null} />
+                <GoalStatusChip state={g.state} info={g.state === 'unableToEvaluate' ? getUnableToEvaluateNote(g) : null} evaluating={isEvaluatingEndedGoal(g)} />
                 {revisionNote && <RevisedBadge note={revisionNote} />}
                 <div className="ml-auto flex shrink-0 items-center gap-1.5">
                   {actions.map(({ action, label, icon: Icon }) => (

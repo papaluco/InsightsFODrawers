@@ -42,26 +42,23 @@ export interface SetupStep {
   number: number;
   title: string;
   question: string;
-  /** Built in a later phase. */
-  placeholder: boolean;
 }
 
 export const SETUP_STEPS: readonly SetupStep[] = [
-  { id: 'measure', number: 1, title: 'Measure', question: 'What do you want to measure?', placeholder: false },
-  { id: 'sites', number: 2, title: 'Sites', question: 'Which sites does this goal cover?', placeholder: false },
+  { id: 'measure', number: 1, title: 'Measure', question: 'What do you want to measure?' },
+  { id: 'sites', number: 2, title: 'Sites', question: 'Which sites does this goal cover?' },
   {
     id: 'scope',
     number: 3,
     title: 'Site scope',
     // BRD §5.4 wording, with sites instead of schools.
     question: 'Should each site meet the target individually, or should the selected sites meet it together?',
-    placeholder: false,
   },
-  { id: 'dates', number: 4, title: 'Dates', question: 'When does this goal run?', placeholder: false },
-  { id: 'pattern', number: 5, title: "How it's measured", question: 'How should success be measured?', placeholder: false },
-  { id: 'target', number: 6, title: 'Baseline & target', question: "Where are you starting, and what's the target?", placeholder: false },
-  { id: 'requirement', number: 7, title: 'Success requirement', question: 'How often must the target be met?', placeholder: false },
-  { id: 'review', number: 8, title: 'Purpose & review', question: 'Why is this goal important?', placeholder: false },
+  { id: 'dates', number: 4, title: 'Dates', question: 'When does this goal run?' },
+  { id: 'pattern', number: 5, title: "How it's measured", question: 'How should success be measured?' },
+  { id: 'target', number: 6, title: 'Baseline & target', question: "Where are you starting, and what's the target?" },
+  { id: 'requirement', number: 7, title: 'Success requirement', question: 'How often must the target be met?' },
+  { id: 'review', number: 8, title: 'Purpose & review', question: 'Why is this goal important?' },
 ];
 
 // ─── Answers ──────────────────────────────────────────────────────────────────
@@ -403,19 +400,26 @@ const HINTS: Partial<Record<SetupStepId, string>> = {
   review: '…add why it matters next',
 };
 
-/** Faint hint after the statement for the next missing piece. */
-export function getStatementHint(a: SetupAnswers): string | null {
-  const next = getVisibleSteps(a).find(s => !isStepComplete(s.id, a));
+/**
+ * Faint hint after the statement: the next missing piece after the step on screen (Phase 9 review). Hidden when
+ * the only thing missing is the current step, since its question is already on screen.
+ */
+export function getStatementHint(a: SetupAnswers, current: SetupStepId | null = null): string | null {
+  const steps = getVisibleSteps(a);
+  const from = current ? steps.findIndex(s => s.id === current) + 1 : 0;
+  const next = steps.slice(from).find(s => !isStepComplete(s.id, a));
   return next ? (HINTS[next.id] ?? null) : null;
 }
 
 // ─── Reducer ──────────────────────────────────────────────────────────────────
 
-export type SetupMode = 'new' | 'continue' | 'edit';
+export type SetupMode = 'new' | 'continue' | 'edit' | 'clone';
 
 export interface SetupState {
-  /** new goal · a Draft's Continue setup · Edit of a Scheduled or Active goal (saves a revision, §8.3). */
+  /** new goal · a Draft's Continue setup · Edit of a Scheduled or Active goal (saves a revision, §8.3) · a copy (Clone, §12). */
   mode: SetupMode;
+  /** Clone: the goal copied from (banner, "Cloned from" history). */
+  source: Goal | null;
   /** The goal being continued or edited. */
   goalId: string | null;
   /** Edit: the goal as saved, to show Original → New and detect revisions. */
@@ -463,6 +467,7 @@ export function createSetupState(goal: Goal | null = null, schoolYear: SchoolYea
   const mode: SetupMode = !goal ? 'new' : goal.state === 'draft' ? 'continue' : 'edit';
   return {
     mode,
+    source: null,
     goalId: goal?.id ?? null,
     original: mode === 'edit' ? goal : null,
     answers,
@@ -471,6 +476,14 @@ export function createSetupState(goal: Goal | null = null, schoolYear: SchoolYea
     errors: {},
     review: {},
   };
+}
+
+/**
+ * Clone (NXT-78518, §12.1): the copy's answers (see setup/setupClone.ts), opened at Review with every copied step
+ * complete. Steps the copy couldn't carry over (custom dates in another year) come flagged for review.
+ */
+export function createCloneSetupState(source: Goal, answers: SetupAnswers, review: Partial<Record<SetupStepId, string>> = {}): SetupState {
+  return { mode: 'clone', source, goalId: null, original: null, answers, initial: answers, current: 'review', errors: {}, review };
 }
 
 /** Prefills a Draft's saved answers (Continue setup). */
@@ -580,12 +593,15 @@ export function invalidate(prev: SetupAnswers, next: SetupAnswers): { answers: S
   if (kpiChanged && !a.targetValue && !a.targetMin && !a.targetMax) a.targetKind = defaultTargetKind(a.kpi);
   // §6.2: a saved baseline belongs to the measure, sites and scope it was taken for.
   const sitesChanged = JSON.stringify(resolveSiteScope(a.sites)) !== JSON.stringify(resolveSiteScope(prev.sites));
-  const baselineBasisChanged = kpiChanged || a.wasteUnit !== prev.wasteUnit || sitesChanged || a.scope !== prev.scope;
+  // The school year too: the baseline periods are relative to it (Clone, Phase 9).
+  const yearChanged = a.schoolYear !== prev.schoolYear;
+  const baselineBasisChanged = kpiChanged || a.wasteUnit !== prev.wasteUnit || sitesChanged || a.scope !== prev.scope || yearChanged;
+  const what = yearChanged && !kpiChanged && !sitesChanged ? 'The school year changed' : 'The measure or sites changed';
   if (baselineBasisChanged && a.baselineSaved) {
     a.baselineSaved = null;
-    if (!review.target) review.target = 'The measure or sites changed, so the baseline was recalculated. Review the baseline and target.';
+    if (!review.target) review.target = `${what}, so the baseline was recalculated. Review the baseline and target.`;
   } else if (baselineBasisChanged && hadTarget && !review.target) {
-    review.target = 'The measure or sites changed, so the baseline was recalculated. Review the target.';
+    review.target = `${what}, so the baseline was recalculated. Review the target.`;
   }
 
   // Sites: one site means the scope question no longer applies.

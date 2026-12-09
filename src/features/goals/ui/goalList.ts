@@ -90,19 +90,7 @@ export function getAchievementSummary(goals: readonly Goal[]): { achieved: numbe
   };
 }
 
-export type BulkUpdateEligibility = { eligible: true } | { eligible: false; reason: string };
-
-/**
- * Bulk Update (NXT-78519, §13): Draft, Scheduled and Active goals only, and never range targets.
- * Measure compatibility across the selection is checked in the Bulk Update flow itself.
- */
-export function getBulkUpdateEligibility(goal: Goal): BulkUpdateEligibility {
-  if (goal.state !== 'draft' && goal.state !== 'scheduled' && goal.state !== 'active') {
-    return { eligible: false, reason: `${GOAL_STATE_LABELS[goal.state]} goals can't be updated` };
-  }
-  if (goal.definition.target?.kind === 'range') return { eligible: false, reason: 'range targets can’t be bulk updated' };
-  return { eligible: true };
-}
+// Bulk Update eligibility (NXT-78519) lives in actions/bulkUpdate.ts.
 
 /** Short name for a goal in lists and tooltips: "Lunch participation, All Sites". */
 export function getGoalShortName(goal: Goal): string {

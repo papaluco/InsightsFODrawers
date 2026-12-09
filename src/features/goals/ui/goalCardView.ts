@@ -33,7 +33,8 @@ export type CardVariant =
   | 'range'
   | 'recurringIndividual'
   | 'draft'
-  | 'noResults';
+  | 'noResults'
+  | 'evaluating';
 
 /** Names for the prototype's Card variants review page. Letters follow the Phase 4 brief. */
 export const CARD_VARIANT_LABELS: Record<CardVariant, string> = {
@@ -46,6 +47,7 @@ export const CARD_VARIANT_LABELS: Record<CardVariant, string> = {
   recurringIndividual: 'g. Recurring, individual',
   draft: 'h. Draft',
   noResults: 'k. No results yet (new goal)',
+  evaluating: 'l. Evaluating results (activated after its dates began or ended)',
 };
 
 /** A final-result goal whose measurement window hasn't started yet. */
@@ -56,11 +58,19 @@ export function isBeforeMeasurement(goal: Goal, today: IsoDate = DEMO_TODAY): bo
   return today < start && (goal.state === 'scheduled' || goal.state === 'active' || goal.state === 'draft');
 }
 
+/** Activated after its dates ended: the chip reads "Evaluating" until the engine sets the outcome (Phase 9 review). */
+export function isEvaluatingEndedGoal(goal: Goal): boolean {
+  const p = goal.results.progress;
+  return goal.state === 'active' && p.variant === 'evaluating' && p.ended;
+}
+
 /** Picks the card variant from the goal's definition and state (§2.3). */
 export function getCardVariant(goal: Goal, today: IsoDate = DEMO_TODAY): CardVariant {
   const { definition: d, state } = goal;
   // A goal just activated in setup has nothing recorded yet.
   if (goal.results.progress.variant === 'noResults') return 'noResults';
+  // Activated after its first interval or window had already finished (Phase 9 review).
+  if (goal.results.progress.variant === 'evaluating') return 'evaluating';
   if (state === 'draft' || !d.pattern || !d.target) return 'draft';
   if (d.target.kind === 'range') return 'range';
   if (d.pattern.kind === 'recurring') return d.scope === 'individual' ? 'recurringIndividual' : 'recurring';
@@ -80,6 +90,7 @@ export const PROGRESS_FOR_VARIANT: Record<CardVariant, GoalProgress['variant']> 
   recurringIndividual: 'recurringIndividual',
   draft: 'draft',
   noResults: 'noResults',
+  evaluating: 'evaluating',
 };
 
 // ─── Outcome (completed and cancelled) ────────────────────────────────────────

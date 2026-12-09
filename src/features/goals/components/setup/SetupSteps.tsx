@@ -169,10 +169,14 @@ export const SitesStep: React.FC<StepProps> = ({ state, dispatch }) => {
         <InfoTip label="About saved sites" text="The goal saves these exact sites. If a group's membership changes later, this goal won't change." />
       </div>
       <FieldError message={state.errors.sites} />
-      {sites && (
+      {sites && sites.siteIds.length === 1 && (
+        // One site: a single line, not the name twice (Phase 9 review).
+        <p className="rounded-lg border border-gray-200 bg-gray-50/60 px-4 py-3 text-sm font-semibold text-gray-900">1 site · {sites.label}</p>
+      )}
+      {sites && sites.siteIds.length > 1 && (
         <div className="rounded-lg border border-gray-200 bg-gray-50/60 p-4">
           <p className="text-sm font-semibold text-gray-900">
-            {sites.siteIds.length} {sites.siteIds.length === 1 ? 'site' : 'sites'} · {sites.label}
+            {sites.siteIds.length} sites · {sites.label}
           </p>
           <ul className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-sm text-gray-700 sm:grid-cols-2">
             {shown.map(n => (

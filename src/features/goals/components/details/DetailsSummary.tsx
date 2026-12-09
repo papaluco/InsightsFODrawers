@@ -5,6 +5,7 @@ import { Pill } from '../../../onboarding/components/ui/primitives';
 import { btnSecondary, btnSm } from '../../../onboarding/components/ui/styles';
 import { InfoTip } from '../../../performanceComparison/components/InfoTip';
 import type { Goal } from '../../types';
+import { formatGoalDate } from '../../ui/goalFormat';
 import { CollapsiblePanel } from '../../../../components/Common/CollapsiblePanel';
 import {
   getDataAsOfText,
@@ -76,6 +77,13 @@ export const DetailsSummary: React.FC<{ goal: Goal }> = ({ goal }) => {
           </span>
         ) : goal.state === 'draft' ? (
           <span>No results yet: this goal is a draft.</span>
+        ) : goal.results.progress.variant === 'evaluating' ? (
+          // Phase 9 review (BRD §6.1, §8.2): activated after its dates began or ended.
+          <span className="text-sm text-gray-700">
+            {goal.results.progress.ended
+              ? 'This goal ended before it was activated. Results are being evaluated.'
+              : `This goal started before it was activated. Results since ${formatGoalDate(goal.results.progress.since)} are being evaluated.`}
+          </span>
         ) : null}
       </div>
     </section>

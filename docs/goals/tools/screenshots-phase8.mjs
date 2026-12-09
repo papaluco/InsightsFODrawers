@@ -89,7 +89,8 @@ await step('step 6, G2 scenario: 5 elementary sites, Individual, monthly', async
 await fullShotOf('setup-step6-g2-individual-1440.png', 1440, SCROLLER);
 await step('discard G2 scenario', discard);
 
-await step('A new goal starts in the year the page shows; SY 2027–28 baseline is unavailable', async () => {
+// Phase 9 review: SY 2027–28 now uses SY 2026–27 to date ("Baseline unavailable" only when there's no data at all).
+await step('A new goal starts in the year the page shows; SY 2027–28 baseline uses SY 2026–27 to date', async () => {
   await evalJs(`$setVal($dlg().querySelector('select'), '2027')`);
   await waitFor(`$cards().length === 1`, 'SY 2027–28');
   await openSetup();
@@ -103,7 +104,7 @@ await step('A new goal starts in the year the page shows; SY 2027–28 baseline 
   await click(radioCard('Final result'));
   await click(radioCard('The whole goal period'));
   await next();
-  await waitFor(`${setupText}.includes('Baseline unavailable.') && ${setupText}.includes('You can still set a target.')`, 'unavailable');
+  await waitFor(`${setupText}.includes('SY 2026–27 is still in progress; results through Dec 8 are used.')`, 'to date');
 });
 await fullShotOf('setup-step6-unavailable-sy2027-1440.png', 1440, SCROLLER);
 await step('back to SY 2026–27', async () => {
@@ -147,9 +148,10 @@ await step('Activate: setup closes, the new card appears, toast offers View', as
   await click(btn(SETUP, 'Activate Goal', true));
   await waitFor(`!document.querySelector('${SETUP}')`, 'setup closed', 4000);
   await waitFor(`document.body.innerText.includes('Goal activated')`, 'toast');
-  await waitFor(`$cards().length === 15 && $card('No results yet')`, 'new card');
+  // Phase 9 review: G4's dates began in August, so the new goal is evaluating, not "No results yet".
+  await waitFor(`$cards().length === 15 && $card('Evaluating results since Aug 17')`, 'new card');
   await click(`[...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'View')`);
-  await waitFor(`document.querySelector('${DRAWER}')?.getAttribute('aria-hidden') === 'false' && ${drawerText}.includes('Results will appear as data is recorded.')`, 'drawer');
+  await waitFor(`document.querySelector('${DRAWER}')?.getAttribute('aria-hidden') === 'false' && ${drawerText}.includes('Results since Aug 17, 2026 are being evaluated.')`, 'drawer');
   await sleep(400);
 });
 await fullShotOf('drawer-new-goal-no-results-1440.png', 1440, '[data-goal-details-body]');

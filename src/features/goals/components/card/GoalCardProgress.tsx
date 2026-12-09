@@ -1,7 +1,7 @@
 // NXT-78511 §9 card progress by variant (goals spec §2.3). No generic percent-complete bar.
 // Renders precomputed facts; wording comes from ui/goalCardView.ts.
 import React from 'react';
-import { AlertCircle, CalendarClock, CheckCircle2, Clock, MinusCircle, XCircle, type LucideIcon } from 'lucide-react';
+import { AlertCircle, CalendarClock, CheckCircle2, Clock, Hourglass, MinusCircle, XCircle, type LucideIcon } from 'lucide-react';
 import { Pill } from '../../../onboarding/components/ui/primitives';
 import type { Goal, GoalProgress, SiteAchievement } from '../../types';
 import {
@@ -315,14 +315,17 @@ const Draft: React.FC<{ goal: Goal; onContinueSetup: () => void }> = ({ goal, on
           Missing: {p.missing.join(', ')}
         </p>
       )}
-      <button
-        type="button"
-        data-card-ignore
-        onClick={onContinueSetup}
-        className="self-start rounded text-sm font-semibold text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-      >
-        Continue setup
-      </button>
+      {/* A cancelled Draft keeps its configuration on record but can't be continued (§8.4). */}
+      {goal.state === 'draft' && (
+        <button
+          type="button"
+          data-card-ignore
+          onClick={onContinueSetup}
+          className="self-start rounded text-sm font-semibold text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        >
+          Continue setup
+        </button>
+      )}
     </>
   );
 };
@@ -356,13 +359,34 @@ const NoResults: React.FC<{ goal: Goal }> = ({ goal }) => {
   );
 };
 
+/**
+ * l. Activated after its first interval or window had finished (backdated, BRD §6.1) or after it ended (§8.2):
+ * the engine evaluates the recorded data straight away (Phase 9 review).
+ */
+const Evaluating: React.FC<{ goal: Goal }> = ({ goal }) => {
+  const p = progressAs(goal, 'evaluating');
+  return (
+    <p className="flex items-center gap-1.5 text-base font-semibold text-gray-800">
+      <Hourglass className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+      {p.ended ? 'Evaluating results…' : `Evaluating results since ${formatGoalMonthDay(p.since)}…`}
+    </p>
+  );
+};
+
 export const GoalCardProgress: React.FC<GoalCardProgressProps> = ({ goal, variant, beforeWindow, onContinueSetup }) => {
-  if (variant === 'draft') return <Draft goal={goal} onContinueSetup={onContinueSetup} />;
-  if (variant === 'noResults') {
+  if (variant === 'draft') {
+    return (
+      <>
+        {goal.state === 'cancelled' && <CancelReason goal={goal} />}
+        <Draft goal={goal} onContinueSetup={onContinueSetup} />
+      </>
+    );
+  }
+  if (variant === 'noResults' || variant === 'evaluating') {
     return (
       <>
         <div className="flex flex-col gap-2">
-          <NoResults goal={goal} />
+          {variant === 'noResults' ? <NoResults goal={goal} /> : <Evaluating goal={goal} />}
         </div>
         <TargetAndBaseline goal={goal} />
       </>

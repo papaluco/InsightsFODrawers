@@ -240,7 +240,12 @@ export type GoalProgress =
   /** Draft: configuration only, no achievement. */
   | { variant: 'draft'; missing: string[] }
   /** Activated or scheduled, but nothing recorded yet (a goal just created in setup). */
-  | { variant: 'noResults'; expectedAfter: IsoDate | null };
+  | { variant: 'noResults'; expectedAfter: IsoDate | null }
+  /**
+   * Activated with dates already under way (§6.1 backdated) or already over (§8.2): the engine evaluates the
+   * recorded data straight away. `ended` = the goal ended before it was activated.
+   */
+  | { variant: 'evaluating'; since: IsoDate; ended: boolean };
 
 /**
  * Interval result labels (§7.2–7.4):

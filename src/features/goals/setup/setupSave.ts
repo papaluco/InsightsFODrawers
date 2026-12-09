@@ -6,8 +6,9 @@
 
 import { addDays, getWeekday, type IsoDate } from '../../../utils/dateOnly';
 import { DEMO_TODAY } from '../data/goalsCalendar';
-import type { Goal, GoalDefinition, GoalResults, GoalState, HistoryEntry } from '../types';
+import type { Goal, GoalDefinition, GoalProgress, GoalResults, GoalState, HistoryEntry } from '../types';
 import { GOAL_STATE_LABELS } from '../ui/goalList';
+import { buildGoalStatement } from '../ui/goalStatement';
 import { getCalendarIntervals } from './setupCalendar';
 import { buildDefinition, classifyEdit, getDraftMissingLabels, type AnswerChange } from './setupReview';
 import type { SetupAnswers } from './setupState';
@@ -33,20 +34,52 @@ export function getFirstResultsExpected(d: GoalDefinition, today: IsoDate = DEMO
   return first ? lastWeekday(first.end) : null;
 }
 
-/** Activated goals: Scheduled before the start date, otherwise Active (a goal that already ended is evaluated as Active). */
+/**
+ * Activated goals: Scheduled before the start date, otherwise Active. A goal that already ended stays Active
+ * while its results are evaluated (the engine then sets the outcome; see feature-notes "Known prototype gaps").
+ */
 export function stateOnActivation(d: GoalDefinition, today: IsoDate = DEMO_TODAY): GoalState {
   return d.dates && d.dates.start > today ? 'scheduled' : 'active';
 }
 
+/** The end of the goal's first interval, or of its measurement window (or the endpoint date). */
+function firstResultDate(d: GoalDefinition): IsoDate | null {
+  if (!d.dates || !d.pattern) return null;
+  if (d.pattern.kind === 'final') return d.pattern.timing.kind === 'endpoint' ? d.pattern.timing.date : d.pattern.timing.end;
+  return getCalendarIntervals(d.pattern.cadence, d.dates.start, d.dates.end, d.schoolYear)[0]?.end ?? null;
+}
+
+/**
+ * What an activated goal shows before the engine has run (Phase 9 review, BRD §6.1, §8.2):
+ *  - "No results yet · First results expected after …" while the first interval or window hasn't finished;
+ *  - "Evaluating results since <start>…" for a backdated goal whose first interval or window has finished;
+ *  - "Evaluating results…" for a goal that ended before it was activated.
+ */
+export function getActivatedProgress(d: GoalDefinition, today: IsoDate = DEMO_TODAY): GoalProgress {
+  const first = firstResultDate(d);
+  if (d.dates && first && first < today) return { variant: 'evaluating', since: d.dates.start, ended: d.dates.end < today };
+  return { variant: 'noResults', expectedAfter: getFirstResultsExpected(d, today) };
+}
+
+/**
+ * The neutral observation and trend sentence that go with an activated goal's first state. Evaluating goals explain
+ * why in the drawer's Summary, so these don't repeat it.
+ */
+function activatedNote(p: GoalProgress): string {
+  return p.variant === 'evaluating' ? "Results will appear once they're evaluated." : 'Results will appear as data is recorded.';
+}
+
 function emptyResults(d: GoalDefinition, activated: boolean, missing: string[], history: HistoryEntry[]): GoalResults {
   const multiSite = d.sites.siteIds.length > 1;
+  const progress: GoalProgress = activated ? getActivatedProgress(d) : { variant: 'draft', missing };
+  const note = activatedNote(progress);
   return {
-    progress: activated ? { variant: 'noResults', expectedAfter: getFirstResultsExpected(d) } : { variant: 'draft', missing },
+    progress,
     intervals: null,
     siteSeries: null,
     siteBreakdown: multiSite ? { kind: 'notYetAvailable', reason: activated ? 'Available once results are recorded.' : 'Available once the goal is active.' } : null,
-    trend: activated ? { points: [], label: 'notEnoughData', direction: null, sentence: 'Results will appear as data is recorded.', isContextOnly: false } : null,
-    observations: activated ? [{ tone: 'neutral', text: 'Results will appear as data is recorded.' }] : [],
+    trend: activated ? { points: [], label: 'notEnoughData', direction: null, sentence: note, isContextOnly: false } : null,
+    observations: activated ? [{ tone: 'neutral', text: note }] : [],
     history,
     dataRefreshedAt: null,
   };
@@ -78,6 +111,17 @@ export function buildNewGoal(a: SetupAnswers, activate: boolean, now: string): G
     clonedFromGoalId: null,
     results: emptyResults(definition, activate, getDraftMissingLabels(a), history),
   };
+}
+
+/**
+ * A copy (Clone, NXT-78518 §12): a new goal whose history starts with "Cloned from <source>" (linking to it), plus
+ * Activated when activated. Results, Revised, history and cancellation are never copied.
+ */
+export function buildClonedGoal(source: Goal, a: SetupAnswers, activate: boolean, now: string): Goal {
+  const goal = buildNewGoal(a, activate, now);
+  const cloned: HistoryEntry = { ...entry(now, 'Cloned from', [], buildGoalStatement(source.definition)), relatedGoalId: source.id };
+  const history = goal.results.history.map(h => (h.action === 'Created' ? cloned : h));
+  return { ...goal, clonedFromGoalId: source.id, results: { ...goal.results, history } };
 }
 
 /** A Draft saved again (Edited) or activated from Continue setup. */

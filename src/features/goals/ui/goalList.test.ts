@@ -6,7 +6,6 @@ import {
   countGoalsByState,
   filterGoals,
   getAchievementSummary,
-  getBulkUpdateEligibility,
   getKpiFilterOptions,
   hasActiveFilters,
   NO_GOAL_FILTERS,
@@ -14,7 +13,6 @@ import {
 } from './goalList';
 
 const sy2627 = MOCK_GOALS.filter(g => g.definition.schoolYear === 2026);
-const byId = (id: string) => MOCK_GOALS.find(g => g.id === id) as Goal;
 const ids = (goals: Goal[]) => goals.map(g => g.id);
 
 describe('goal list helpers', () => {
@@ -52,15 +50,6 @@ describe('goal list helpers', () => {
     expect(ids(filterGoals(sy2627, { statuses: ['active'], kpis: ['Lunch'], sites: [5] }))).toEqual(['G1', 'G2', 'G3']);
     // ignoreStatus keeps the other filters.
     expect(ids(filterGoals(sy2627, { statuses: ['draft'], kpis: ['Lunch'], sites: [] }, { ignoreStatus: true }))).toEqual(['G1', 'G2', 'G3']);
-  });
-
-  it('Bulk Update: Draft, Scheduled and Active only, never range targets', () => {
-    expect(getBulkUpdateEligibility(byId('G4')).eligible).toBe(true);
-    expect(getBulkUpdateEligibility(byId('G9')).eligible).toBe(true);
-    expect(getBulkUpdateEligibility(byId('G12')).eligible).toBe(true);
-    expect(getBulkUpdateEligibility(byId('G11'))).toEqual({ eligible: false, reason: 'range targets can’t be bulk updated' });
-    expect(getBulkUpdateEligibility(byId('G6'))).toEqual({ eligible: false, reason: "Achieved goals can't be updated" });
-    expect(getBulkUpdateEligibility(byId('G13')).eligible).toBe(false);
   });
 
   it('lists KPIs with goals first, with counts, then the rest', () => {

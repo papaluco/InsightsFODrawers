@@ -60,6 +60,8 @@ const MISSING_LABELS: Record<SetupStepId, string> = {
 /** What must be answered before activating, in step order, with the step to jump to (§8.2). */
 export function getMissingForActivation(a: SetupAnswers): Array<{ step: SetupStepId; label: string }> {
   return getVisibleSteps(a)
+    // The success requirement follows from the pattern: until one is chosen, "How success is measured" covers it.
+    .filter(s => !(s.id === 'requirement' && a.patternKind === null))
     .filter(s => !isStepComplete(s.id, a))
     .map(s => ({ step: s.id, label: MISSING_LABELS[s.id] }));
 }

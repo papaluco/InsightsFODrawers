@@ -2,7 +2,7 @@
 // Outcomes use the insights* tokens (user-configurable colors). Not the Onboarding StatusChip,
 // because its tones are raw emerald/red.
 import React from 'react';
-import { Activity, Ban, CalendarClock, CheckCircle2, HelpCircle, PencilLine, XCircle, type LucideIcon } from 'lucide-react';
+import { Activity, Ban, CalendarClock, CheckCircle2, HelpCircle, Hourglass, PencilLine, XCircle, type LucideIcon } from 'lucide-react';
 import { InfoTip } from '../../performanceComparison/components/InfoTip';
 import type { GoalState } from '../types';
 import { GOAL_STATE_LABELS } from '../ui/goalList';
@@ -21,14 +21,21 @@ interface GoalStatusChipProps {
   state: GoalState;
   /** Explanation behind an info icon next to the chip, e.g. why a goal is Unable to Evaluate. */
   info?: string | null;
+  /**
+   * A goal activated after its dates ended (BRD §8.2) is Active in the data until the engine sets its outcome,
+   * but reads "Evaluating" so it isn't mistaken for a running goal (Phase 9 review).
+   */
+  evaluating?: boolean;
 }
 
-export const GoalStatusChip: React.FC<GoalStatusChipProps> = ({ state, info }) => {
-  const { icon: Icon, className } = STATE_STYLE[state];
+const EVALUATING_STYLE = { icon: Hourglass, className: 'border-slate-200 bg-slate-100 text-slate-700', label: 'Evaluating' };
+
+export const GoalStatusChip: React.FC<GoalStatusChipProps> = ({ state, info, evaluating = false }) => {
+  const { icon: Icon, className, label } = evaluating ? EVALUATING_STYLE : { ...STATE_STYLE[state], label: GOAL_STATE_LABELS[state] };
   const chip = (
     <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${className}`}>
       <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-      {GOAL_STATE_LABELS[state]}
+      {label}
     </span>
   );
   if (!info) return chip;

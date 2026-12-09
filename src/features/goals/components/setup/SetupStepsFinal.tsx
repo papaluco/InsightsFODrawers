@@ -32,8 +32,10 @@ import {
 import {
   BASELINE_PERIOD_LABELS,
   getRequirementCount,
+  getSiteStartHelper,
   getTargetDirectionNote,
   getTargetHelper,
+  validateRequirementPercent,
   type BaselinePeriodKind,
   type BaselineResult,
 } from '../../setup/setupTarget';
@@ -92,30 +94,73 @@ const NumberInput: React.FC<{ id: string; value: string; unit: MeasureUnit; onCh
   );
 };
 
-/** Compact monthly history (last school year and this year to date), with the baseline period shaded. */
+const SUMMER_KEYS = ['summer-a', 'summer-b'];
+
+/**
+ * X-axis tick: the month, with the year under the first month of each calendar year shown (Aug and Jan), so the
+ * labels sit evenly within each school year (Phase 9 review).
+ */
+const MonthTick: React.FC<{ x?: number; y?: number; payload?: { value: string } }> = ({ x = 0, y = 0, payload }) => {
+  const key = payload?.value ?? '';
+  if (SUMMER_KEYS.includes(key)) return null;
+  const month = Number(key.slice(5, 7));
+  const showYear = month === 8 || month === 1;
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text textAnchor="middle" fontSize={10} fill="#6b7280" dy={10}>
+        {MONTH_SHORT[month - 1]}
+      </text>
+      {showYear && (
+        <text textAnchor="middle" fontSize={10} fill="#9ca3af" dy={22}>
+          {key.slice(0, 4)}
+        </text>
+      )}
+    </g>
+  );
+};
+
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * Compact monthly history (last school year and this one), with the baseline period shaded and the summer shown as
+ * a labeled gap between the two school years.
+ */
 const HistoryChart: React.FC<{ state: StepProps['state']; baseline: BaselineResult | null; grey: boolean }> = ({ state, baseline, grey }) => {
   const a = state.answers;
   const measure = getMeasureFor(a.kpi, a.wasteUnit);
   const sites = getGoalSites(a.sites);
   if (!a.kpi || !measure || !sites) return null;
-  const points = getHistory(a.kpi, measure, sites.siteIds, a.schoolYear);
-  if (!points.some(p => p.value !== null)) return null;
-  const inPeriod = baseline?.start && baseline.end ? points.filter(p => p.key >= baseline.start!.slice(0, 7) && p.key <= baseline.end!.slice(0, 7)) : [];
+  const history = getHistory(a.kpi, measure, sites.siteIds, a.schoolYear);
+  if (!history.some(p => p.value !== null)) return null;
+  const firstYear = history[0].schoolYear;
+  const points = [
+    ...history.filter(p => p.schoolYear === firstYear),
+    ...SUMMER_KEYS.map(key => ({ key, label: 'Summer', value: null, schoolYear: firstYear })),
+    ...history.filter(p => p.schoolYear !== firstYear),
+  ];
+  const inPeriod = baseline?.start && baseline.end ? history.filter(p => p.key >= baseline.start!.slice(0, 7) && p.key <= baseline.end!.slice(0, 7)) : [];
   const target = getTarget(a);
   const targetValue = target && target.kind !== 'range' ? target.value : null;
   // Same rounded ticks as the drawer's trend charts (Phase 7 review), with the target inside the range.
-  const values = points.map(p => p.value).filter((v): v is number => v !== null);
+  const values = history.map(p => p.value).filter((v): v is number => v !== null);
   if (targetValue !== null && measure.aggregation !== 'total') values.push(targetValue);
   const axis = getNiceAxis(values, measure.unit, false);
   return (
-    <div className="h-[180px] w-full" role="img" aria-label={`Monthly ${getGoalKpiSubject(a.kpi)} history for the selected sites`}>
+    <div className="h-[200px] w-full" role="img" aria-label={`Monthly ${getGoalKpiSubject(a.kpi)} history for the selected sites`}>
       <ResponsiveContainer width="100%" height="100%" debounce={1} initialDimension={{ width: 1, height: 1 }}>
         <LineChart data={points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid {...TREND_GRID_PROPS} />
-          {inPeriod.length > 0 && <ReferenceArea x1={inPeriod[0].label} x2={inPeriod[inPeriod.length - 1].label} fill="#eef2ff" fillOpacity={0.9} label={{ value: 'Baseline period', position: 'insideTop', fontSize: 10, fill: '#6366f1' }} />}
-          <XAxis dataKey="label" tick={TREND_AXIS_TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={24} />
+          <ReferenceArea x1={SUMMER_KEYS[0]} x2={SUMMER_KEYS[1]} fill="#f3f4f6" fillOpacity={1} label={{ value: 'Summer', position: 'insideBottom', fontSize: 10, fill: '#6b7280' }} />
+          {inPeriod.length > 0 && (
+            <ReferenceArea x1={inPeriod[0].key} x2={inPeriod[inPeriod.length - 1].key} fill="#eef2ff" fillOpacity={0.9} label={{ value: 'Baseline period', position: 'insideTop', fontSize: 10, fill: '#6366f1' }} />
+          )}
+          <XAxis dataKey="key" tick={<MonthTick />} axisLine={false} tickLine={false} interval={0} height={30} />
           <YAxis tick={TREND_AXIS_TICK} axisLine={false} tickLine={false} width={64} domain={axis.domain} ticks={axis.ticks} interval={0} tickFormatter={(v: number) => formatGoalValue(v, measure.unit)} />
-          <Tooltip contentStyle={TREND_TOOLTIP_CONTENT_STYLE} formatter={v => [formatGoalValue(Number(v), measure.unit), grey ? 'All selected sites' : 'Actual']} />
+          <Tooltip
+            contentStyle={TREND_TOOLTIP_CONTENT_STYLE}
+            labelFormatter={key => points.find(p => p.key === key)?.label ?? String(key)}
+            formatter={v => [formatGoalValue(Number(v), measure.unit), grey ? 'All selected sites' : 'Actual']}
+          />
           {targetValue !== null && measure.aggregation !== 'total' && <ReferenceLine y={targetValue} stroke={TREND_TARGET_LINE_COLOR} strokeDasharray="5 3" />}
           <Line dataKey="value" stroke={grey ? '#9ca3af' : '#4f46e5'} strokeWidth={2} dot={{ r: 2.5 }} connectNulls={false} isAnimationActive={false} />
         </LineChart>
@@ -142,6 +187,9 @@ export const TargetStep: React.FC<StepProps> = ({ state, dispatch }) => {
   const groupBaseline = saved?.status === 'available' ? (saved.values.find(v => v.siteId === null)?.value ?? null) : (baseline?.value ?? null);
   const helper = getTargetHelper(groupBaseline, target, measure.unit, perIntervalLabel);
   const directionNote = getTargetDirectionNote(a.kpi, groupBaseline, target);
+  // Individual goals: where the sites start against the target (Phase 9 review).
+  const siteValues = saved?.status === 'available' ? saved.values.filter(v => v.siteId !== null).map(v => v.value) : (baseline?.siteValues.map(v => v.value) ?? []);
+  const siteHelper = individual ? getSiteStartHelper(siteValues, target, measure.unit) : null;
   const lastYear = getSchoolYearRange(a.schoolYear - 1);
   const errors = state.errors;
 
@@ -280,8 +328,9 @@ export const TargetStep: React.FC<StepProps> = ({ state, dispatch }) => {
         ) : (
           a.targetKind && (
             <div className="flex flex-col gap-1">
+              {/* "Value": the section is already titled Target (Phase 9 review). */}
               <label htmlFor={ids.value} className="text-sm font-medium text-gray-700">
-                Target{perIntervalLabel}
+                Value{perIntervalLabel}
               </label>
               <NumberInput id={ids.value} value={a.targetValue} unit={measure.unit} onChange={t => dispatch({ type: 'setTargetText', field: 'targetValue', text: t })} invalid={!!errors.targetValue} />
               <FieldError message={errors.targetValue} />
@@ -289,6 +338,7 @@ export const TargetStep: React.FC<StepProps> = ({ state, dispatch }) => {
           )
         )}
         {helper && <p className="text-sm font-medium text-gray-700">{helper}</p>}
+        {siteHelper && <p className="text-sm text-gray-700">{siteHelper}</p>}
         {directionNote && <InfoLine>{directionNote}</InfoLine>}
         {recurring && measure.aggregation === 'total' && <InfoLine>Short {cadenceNoun(a.cadence!)}s will use prorated targets based on operating days.</InfoLine>}
       </section>
@@ -304,8 +354,14 @@ export const RequirementStep: React.FC<StepProps> = ({ state, dispatch }) => {
   const dates = resolveDates(a);
   if (a.patternKind !== 'recurring' || !a.cadence || !dates) return <InfoLine>This step applies to recurring goals.</InfoLine>;
   const noun = cadenceNoun(a.cadence);
-  const pct = a.requirementKind === 'percent' && /^\d+$/.test(a.requirementPercent) ? Number(a.requirementPercent) : null;
-  const count = getRequirementCount(a.cadence, dates.start, dates.end, a.schoolYear, a.requirementKind === 'percent' ? pct : null);
+  const pct = /^\d+$/.test(a.requirementPercent) && !validateRequirementPercent(a.requirementPercent) ? Number(a.requirementPercent) : null;
+  // Both options show their count (Phase 9 review): "= 18 of 18 eligible weeks", "= 15 of 18 eligible weeks".
+  const every = getRequirementCount(a.cadence, dates.start, dates.end, a.schoolYear, null);
+  const some = pct === null ? null : getRequirementCount(a.cadence, dates.start, dates.end, a.schoolYear, pct);
+  const eligibleTip = (
+    <InfoTip label="About eligible intervals" text={`${noun.charAt(0).toUpperCase()}${noun.slice(1)}s with no operating days (such as winter break) aren't eligible and don't count either way.`} />
+  );
+  const countText = (c: { required: number; eligible: number }) => `= ${c.required} of ${c.eligible} eligible ${c.eligible === 1 ? noun : `${noun}s`}`;
   return (
     <div className="flex flex-col gap-3">
       <fieldset className="flex flex-col gap-2">
@@ -313,6 +369,8 @@ export const RequirementStep: React.FC<StepProps> = ({ state, dispatch }) => {
         <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3">
           <input type="radio" name="requirement" checked={a.requirementKind === 'every'} onChange={() => dispatch({ type: 'setRequirementKind', kind: 'every' })} className="h-4 w-4 accent-primary" />
           <span className="text-sm font-semibold text-gray-900">Every {noun}</span>
+          <span className="text-sm text-gray-600">{countText(every)}</span>
+          {eligibleTip}
         </label>
         <label className="flex cursor-pointer flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3">
           <input type="radio" name="requirement" checked={a.requirementKind === 'percent'} onChange={() => dispatch({ type: 'setRequirementKind', kind: 'percent' })} className="h-4 w-4 accent-primary" />
@@ -327,13 +385,12 @@ export const RequirementStep: React.FC<StepProps> = ({ state, dispatch }) => {
             className={`${inputCls} !w-20 !py-1.5 text-center`}
           />
           <span className="text-sm font-semibold text-gray-900">% of {noun}s</span>
+          {some && <span className="text-sm text-gray-600">{countText(some)}</span>}
+          {some && eligibleTip}
         </label>
       </fieldset>
       <FieldError message={state.errors.requirementPercent} />
-      <p className="flex items-center gap-1.5 text-sm font-medium text-gray-800">
-        = {count.required} of {count.eligible} eligible {noun}s
-        <InfoTip label="About eligible intervals" text={`${noun.charAt(0).toUpperCase()}${noun.slice(1)}s with no operating days (such as winter break) aren't eligible and don't count either way.`} />
-      </p>
+
       {siteCount(a) > 1 && a.scope === 'individual' && <InfoLine>Each site must meet this on its own.</InfoLine>}
     </div>
   );
@@ -396,13 +453,14 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({ state, dispatch, missing
 
       <section aria-label="Review" className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-5">
         <p className="text-lg font-semibold leading-snug text-gray-900">{buildGoalStatement(toStatementInput(a)) || 'Your goal statement will appear here.'}</p>
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-[minmax(0,14rem)_1fr]">
+        {/* Three columns so every Change link lines up on the right, long answers included (Phase 9 review). */}
+        <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2.5 text-sm sm:grid-cols-[minmax(0,14rem)_1fr_auto]">
           {answers.map(ans => {
             const change = changeFor(ans.question);
             return (
               <React.Fragment key={ans.question}>
-                <dt className="text-gray-500">{ans.question}</dt>
-                <dd className="flex flex-wrap items-start justify-between gap-2">
+                <dt className="col-span-2 text-gray-500 sm:col-span-1">{ans.question}</dt>
+                <dd className="contents">
                   <span className={ans.missing ? 'italic text-gray-400' : 'text-gray-900'}>
                     {change ? (
                       // Edit: Original → New.
@@ -418,7 +476,8 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({ state, dispatch, missing
                   <button
                     type="button"
                     onClick={() => dispatch({ type: 'goToStep', step: STEP_FOR_QUESTION[ans.question] })}
-                    className="rounded text-sm font-medium text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    aria-label={`Change: ${ans.question}`}
+                    className="self-start justify-self-end rounded text-sm font-medium text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                   >
                     Change
                   </button>

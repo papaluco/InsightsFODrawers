@@ -6,29 +6,32 @@ import { ToastProvider } from '../../../components/Common/Toast';
 import { useToast } from '../../../components/Common/toastContext';
 import { EmptyState } from '../../onboarding/components/ui/primitives';
 import { btnPrimary, btnSecondary } from '../../onboarding/components/ui/styles';
+import { splitBulkSelection } from '../actions/bulkUpdate';
 import { CURRENT_SCHOOL_YEAR, getGoalsSchoolYear } from '../data/goalsCalendar';
-import { getGoal } from '../goalsMockService';
+import { cancelGoal, getGoal } from '../goalsMockService';
+import { nowStamp } from '../setup/setupSave';
 import { useGoals, type DemoPageState } from '../hooks/useGoals';
 import type { Goal, GoalState, SchoolYear } from '../types';
 import {
   countGoalsByState,
   filterGoals,
   getAchievementSummary,
-  getBulkUpdateEligibility,
   getGoalShortName,
   NO_GOAL_FILTERS,
   sortGoals,
   type GoalFilters,
 } from '../ui/goalList';
 import { CARD_VARIANT_LABELS, getCardOutcome, getCardVariant, type GoalCardAction } from '../ui/goalCardView';
+import { CancelGoalDialog } from './actions/CancelGoalDialog';
+import { BulkUpdateLayer } from './bulk/BulkUpdateLayer';
 import { GoalCard, GoalCardSkeleton } from './card/GoalCard';
+import { CloneGoalsLayer } from './clone/CloneGoalsLayer';
 import { GoalDetailsDrawer } from './details/GoalDetailsDrawer';
-import { GoalSetup, type SetupSaved } from './setup/GoalSetup';
+import { GoalSetup, type SetupRequest, type SetupSaved } from './setup/GoalSetup';
 import { GoalsSelectionBar } from './GoalsSelectionBar';
 import { GoalsStatusSummary } from './GoalsStatusSummary';
 import { GoalsToolbar } from './GoalsToolbar';
 
-const LATER_PHASE = 'Coming in a later phase';
 const GRID = 'grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3';
 const SKELETON_COUNT = 6;
 
@@ -102,8 +105,14 @@ const GoalsPageContent: React.FC<{ registerOpenSetup: (open: OpenSetup | null) =
   /** Selected goal ids. Kept while filters change, including goals the filters hide. */
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const { state, retry, upsertGoal } = useGoals(schoolYear, demoState);
-  /** Guided setup: null = closed; goal = a Draft to continue or a goal to edit, null for a new goal. */
-  const [setupRequest, setSetupRequest] = useState<{ goal: Goal | null } | null>(null);
+  /** Guided setup: null = closed; goal = a Draft to continue or a goal to edit, null for a new goal; clone = a copy. */
+  const [setupRequest, setSetupRequest] = useState<SetupRequest | null>(null);
+  /** Cancel Goal (NXT-78520): the goal being confirmed, and the save in flight (guards double submission). */
+  const [cancelTarget, setCancelTarget] = useState<Goal | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  /** Batch clone (NXT-78518 §12.2) and Bulk Update (NXT-78519): full-screen layers over the page. */
+  const [cloneBatch, setCloneBatch] = useState<{ sources: Goal[]; defaultYear: SchoolYear } | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const onOpenSetup = useCallback<OpenSetup>(goal => setSetupRequest({ goal }), []);
   useEffect(() => {
     registerOpenSetup(onOpenSetup);
@@ -120,14 +129,8 @@ const GoalsPageContent: React.FC<{ registerOpenSetup: (open: OpenSetup | null) =
   const yearLabel = getGoalsSchoolYear(schoolYear)?.label ?? `SY ${schoolYear}`;
 
   const bulk = useMemo(() => {
-    const reasons: string[] = [];
-    let eligible = 0;
-    for (const g of selectedGoals) {
-      const result = getBulkUpdateEligibility(g);
-      if (result.eligible) eligible += 1;
-      else reasons.push(`${getGoalShortName(g)} (${result.reason})`);
-    }
-    return { eligible, reasons };
+    const { eligible, ineligible } = splitBulkSelection(selectedGoals);
+    return { eligible: eligible.length, reasons: ineligible.map(x => `${getGoalShortName(x.goal)} (${x.reason})`) };
   }, [selectedGoals]);
 
   const visibleIds = new Set(visibleGoals.map(g => g.id));
@@ -178,17 +181,47 @@ const GoalsPageContent: React.FC<{ registerOpenSetup: (open: OpenSetup | null) =
   const backToPreviousGoal = () => {
     if (details?.previous) showLinkedGoal(details.previous, null);
   };
-  // Actions menu (NXT-78511) and drawer header: View details opens the drawer; the rest come in later phases.
+  // Actions menu (NXT-78511) and drawer header. The menus only offer actions the goal's state allows (§8, §12).
   const handleAction = useCallback(
     (goal: Goal, action: GoalCardAction) => {
       if (action === 'view') openGoal(goal);
-      // Edit on a Draft continues its setup; editing active goals (with revision warnings) comes next phase.
       // Edit: Drafts continue their setup; Scheduled and Active goals are edited (revisions, §8.3).
-      else if (action === 'edit' && (goal.state === 'draft' || goal.state === 'scheduled' || goal.state === 'active')) onOpenSetup(goal);
-      else showToast(LATER_PHASE);
+      else if (action === 'edit') onOpenSetup(goal);
+      // Clone (NXT-78518 §12.1): any state; the copy opens in the setup at Review.
+      else if (action === 'clone') setSetupRequest({ goal: null, clone: { source: goal } });
+      // Cancel Goal (NXT-78520 §8.4): Draft, Scheduled and Active.
+      else if (action === 'cancel') setCancelTarget(goal);
     },
-    [openGoal, showToast, onOpenSetup],
+    [openGoal, onOpenSetup],
   );
+
+  /** Confirming the Cancel dialog: the card and an open drawer update in place. One request at a time. */
+  const confirmCancel = async (reason: string) => {
+    if (!cancelTarget || cancelling) return;
+    setCancelling(true);
+    try {
+      const saved = await cancelGoal(cancelTarget.id, reason, nowStamp());
+      upsertGoal(saved);
+      setDetails(d => (d && d.goal.id === saved.id ? { ...d, goal: saved } : d));
+      setCancelTarget(null);
+      showToast('Goal cancelled.', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'The goal could not be cancelled.');
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  /** Clone All (§12.2): every goal in the page's year, into next year by default (when the prototype has it). */
+  const openCloneAll = () => {
+    const next = getGoalsSchoolYear(schoolYear + 1) ? schoolYear + 1 : schoolYear;
+    setCloneBatch({ sources: sortGoals(goals), defaultYear: next });
+  };
+  /** Closing the batch clone after saving shows the destination year (§12.2). */
+  const closeCloneBatch = (shownYear: SchoolYear | null) => {
+    setCloneBatch(null);
+    if (shownYear !== null && shownYear !== schoolYear) changeSchoolYear(shownYear);
+  };
   const continueSetup = useCallback((goal: Goal) => onOpenSetup(goal), [onOpenSetup]);
   /** After the setup saves: show the card in its status group, refresh an open drawer, and confirm with a toast. */
   const handleSaved = useCallback(
@@ -298,7 +331,7 @@ const GoalsPageContent: React.FC<{ registerOpenSetup: (open: OpenSetup | null) =
               onFiltersChange={setFilters}
               selectionMode={selectionMode}
               onToggleSelectionMode={() => (selectionMode ? exitSelectionMode() : setSelectionMode(true))}
-              onCloneAll={() => showToast(LATER_PHASE)}
+              onCloneAll={openCloneAll}
             />
           )}
           {state.status === 'ready' && !isVariantsReview && (
@@ -320,8 +353,8 @@ const GoalsPageContent: React.FC<{ registerOpenSetup: (open: OpenSetup | null) =
           bulkEligibleCount={bulk.eligible}
           ineligibleReasons={bulk.reasons}
           visibleCount={visibleGoals.length}
-          onClone={() => showToast(LATER_PHASE)}
-          onBulkUpdate={() => showToast(LATER_PHASE)}
+          onClone={() => setCloneBatch({ sources: sortGoals(selectedGoals), defaultYear: schoolYear })}
+          onBulkUpdate={() => setBulkOpen(true)}
           onSelectAll={() => setSelectedIds(ids => Array.from(new Set([...ids, ...visibleGoals.map(g => g.id)])))}
           onClear={() => setSelectedIds([])}
           onDone={exitSelectionMode}
@@ -339,8 +372,37 @@ const GoalsPageContent: React.FC<{ registerOpenSetup: (open: OpenSetup | null) =
         onBack={backToPreviousGoal}
       />
 
-      {/* New goals start in the school year the page shows (Phase 8 review). */}
+      {cloneBatch && (
+        <CloneGoalsLayer
+          sources={cloneBatch.sources}
+          defaultYear={cloneBatch.defaultYear}
+          onReviewRow={setSetupRequest}
+          onCreated={created => created.forEach(upsertGoal)}
+          onClose={closeCloneBatch}
+          onView={goal => {
+            closeCloneBatch(goal.definition.schoolYear);
+            setDetails({ goal, previous: null });
+          }}
+        />
+      )}
+
+      {bulkOpen && (
+        <BulkUpdateLayer
+          selected={selectedGoals}
+          onChangeSelection={() => setBulkOpen(false)}
+          onUpdated={updated => updated.forEach(upsertGoal)}
+          onDone={failedIds => {
+            // Selection mode stays on, with the failed goals still selected (§13.5).
+            setBulkOpen(false);
+            setSelectedIds(failedIds);
+          }}
+        />
+      )}
+
+      {/* New goals start in the school year the page shows (Phase 8 review). Above the clone layer when reviewing a copy. */}
       <GoalSetup request={setupRequest} schoolYear={schoolYear} onClose={() => setSetupRequest(null)} onSaved={handleSaved} />
+
+      {cancelTarget && <CancelGoalDialog goal={cancelTarget} busy={cancelling} onConfirm={reason => void confirmCancel(reason)} onClose={() => setCancelTarget(null)} />}
     </>
   );
 };

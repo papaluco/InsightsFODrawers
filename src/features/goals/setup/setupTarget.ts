@@ -9,7 +9,7 @@ import type { ComparisonKpiKey } from '../../../types/kpiTypes';
 import { DEMO_TODAY } from '../data/goalsCalendar';
 import { getHistoricalValue, getSchoolYearRange, isRecorded, monthsOfSchoolYear } from '../data/goalHistory';
 import type { BaselineValue, Cadence, GoalBaseline, GoalMeasure, GoalScope, MeasureUnit, SchoolYear, TargetCondition } from '../types';
-import { formatGoalAmount, formatGoalDateRange, formatGoalTarget, formatGoalValue } from '../ui/goalFormat';
+import { formatGoalAmount, formatGoalDateRange, formatGoalMonthDay, formatGoalTarget, formatGoalValue } from '../ui/goalFormat';
 import { getCalendarIntervals, countOperatingDays } from './setupCalendar';
 
 // ─── Target ───────────────────────────────────────────────────────────────────
@@ -108,6 +108,30 @@ export function getTargetHelper(baseline: number | null, target: TargetCondition
   return `${signed(diff, formatGoalAmount(diff, unit))} from ${formatGoalValue(baseline, unit)} to ${formatGoalTarget(target.value, unit)}`;
 }
 
+/**
+ * Individual goals (Phase 9 review): where the sites start against the target, under the value input.
+ * "Sites start between 57.2% and 63.1%; 2 sites start below 60%."
+ */
+export function getSiteStartHelper(values: ReadonlyArray<number | null>, target: TargetCondition | null, unit: MeasureUnit): string | null {
+  const known = values.filter((v): v is number => v !== null);
+  if (known.length < 2) return null;
+  const lo = Math.min(...known);
+  const hi = Math.max(...known);
+  const start = `Sites start between ${formatGoalValue(lo, unit)} and ${formatGoalValue(hi, unit)}`;
+  const sites = (n: number) => `${n} ${n === 1 ? 'site starts' : 'sites start'}`;
+  if (!target) return `${start}.`;
+  if (target.kind === 'range') {
+    if (target.min === null || target.max === null) return `${start}.`;
+    const outside = known.filter(v => v < (target.min as number) || v > (target.max as number)).length;
+    return outside ? `${start}; ${sites(outside)} outside the band.` : `${start}; all start inside the band.`;
+  }
+  if (target.value === null) return `${start}.`;
+  const t = formatGoalTarget(target.value, unit);
+  const short = target.kind === 'atLeast' ? known.filter(v => v < (target.value as number)).length : known.filter(v => v > (target.value as number)).length;
+  const side = target.kind === 'atLeast' ? 'below' : 'above';
+  return short ? `${start}; ${sites(short)} ${side} ${t}.` : `${start}; none start ${side} ${t}.`;
+}
+
 /** Soft note (not an error) when the target is worse than the baseline in the KPI's direction. */
 export function getTargetDirectionNote(kpi: ComparisonKpiKey | null, baseline: number | null, target: TargetCondition | null): string | null {
   if (!kpi || baseline === null || !target || target.kind === 'range' || target.value === null) return null;
@@ -175,10 +199,23 @@ export interface BaselineResult {
 }
 
 /** The dates a baseline period covers, or null when there is nothing recorded for it yet. */
-export function resolveBaselinePeriod(r: BaselineRequest, kind: BaselinePeriodKind, today: IsoDate = DEMO_TODAY): { start: IsoDate; end: IsoDate; label: string } | null {
+export function resolveBaselinePeriod(
+  r: BaselineRequest,
+  kind: BaselinePeriodKind,
+  today: IsoDate = DEMO_TODAY,
+): { start: IsoDate; end: IsoDate; label: string; note?: string } | null {
   if (kind === 'lastYear') {
     const sy = getSchoolYearRange(r.goalYear - 1);
-    return sy && sy.end < today ? { start: sy.start, end: sy.end, label: sy.label } : null;
+    if (!sy || sy.start >= today) return null;
+    if (sy.end < today) return { start: sy.start, end: sy.end, label: sy.label };
+    // A future-year goal (Phase 9 review): last school year is still running, so it's used to date.
+    const through = addDays(today, -1);
+    return {
+      start: sy.start,
+      end: through,
+      label: `${sy.label} to date`,
+      note: `${sy.label} is still in progress; results through ${formatGoalMonthDay(through)} are used.`,
+    };
   }
   if (kind === 'sameDates') {
     if (!r.goalDates) return null;
@@ -214,7 +251,7 @@ export function computeBaseline(r: BaselineRequest, today: IsoDate = DEMO_TODAY)
   const perInterval = r.cadence !== null && r.measure.aggregation === 'total' ? ` per ${r.cadence === 'weekly' ? 'week' : r.cadence === 'daily' ? 'day' : r.cadence === 'monthly' ? 'month' : r.cadence === 'quarterly' ? 'quarter' : 'semester'}` : '';
   let kind = r.period;
   let range = resolveBaselinePeriod(r, kind, today);
-  let note: string | null = null;
+  let note: string | null = range?.note ?? null;
   if (!range && kind === 'lastYear') {
     range = resolveBaselinePeriod(r, 'thisYearToDate', today);
     if (range) {

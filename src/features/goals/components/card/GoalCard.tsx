@@ -6,7 +6,7 @@ import { History, MapPin } from 'lucide-react';
 import { getKpiDefinition } from '../../../../constants/kpiDefinitions';
 import type { Goal } from '../../types';
 import { getGoalShortName } from '../../ui/goalList';
-import { getCardActions, getCardVariant, getRevisionNote, getScopeLine, getUnableToEvaluateNote, isBeforeMeasurement, type GoalCardAction } from '../../ui/goalCardView';
+import { getCardActions, getCardVariant, getRevisionNote, getScopeLine, getUnableToEvaluateNote, isBeforeMeasurement, isEvaluatingEndedGoal, type GoalCardAction } from '../../ui/goalCardView';
 import { formatGoalDateRange } from '../../ui/goalFormat';
 import { buildGoalStatement } from '../../ui/goalStatement';
 import { getGoalTimingLabel } from '../../ui/goalTiming';
@@ -73,7 +73,7 @@ export const GoalCard: React.FC<GoalCardProps> = ({ goal, selectionMode, isSelec
         <span className="min-w-0 flex-1 truncate text-xs font-semibold text-gray-700" title={kpi.name}>
           {kpi.name}
         </span>
-        <GoalStatusChip state={goal.state} info={goal.state === 'unableToEvaluate' ? getUnableToEvaluateNote(goal) : null} />
+        <GoalStatusChip state={goal.state} info={goal.state === 'unableToEvaluate' ? getUnableToEvaluateNote(goal) : null} evaluating={isEvaluatingEndedGoal(goal)} />
         {revisionNote && <RevisedBadge note={revisionNote} />}
         <GoalActionsMenu actions={getCardActions(goal.state)} goalName={getGoalShortName(goal)} onAction={action => onAction(goal, action)} />
       </div>

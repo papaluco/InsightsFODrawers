@@ -6,6 +6,7 @@
  * show its loading state.
  */
 
+import { buildCancelledGoal } from './actions/goalCancel';
 import { MOCK_GOALS } from './data/mockGoals';
 import type { Goal, SchoolYear } from './types';
 
@@ -97,8 +98,58 @@ export async function updateGoal(goal: Goal, options: GoalsRequestOptions = {}):
 }
 
 /**
- * PROTOTYPE ONLY: extra cards for the Card variants review page: a newly activated goal with no results yet
- * (G4's definition, starting this week).
+ * Cancels a goal (NXT-78520, §8.4) with an optional reason. Cancelling a goal that is already cancelled changes
+ * nothing, so a repeated request never adds a second history entry. PROTOTYPE: in memory only.
+ */
+export async function cancelGoal(goalId: string, reason: string, now: string, options: GoalsRequestOptions = {}): Promise<Goal> {
+  await wait(options.delayMs ?? SAVE_DELAY_MS);
+  const goals = store();
+  const i = goals.findIndex(g => g.id === goalId);
+  if (i < 0) throw new GoalsServiceError(`Goal ${goalId} doesn't exist.`);
+  goals[i] = buildCancelledGoal(goals[i], reason, now);
+  return copy(goals[i]);
+}
+
+/** Batch clone (NXT-78518, §12.2): saves the copies in order and returns them with their ids. */
+export async function createGoals(newGoals: Goal[], options: GoalsRequestOptions = {}): Promise<Goal[]> {
+  await wait(options.delayMs ?? SAVE_DELAY_MS);
+  return newGoals.map(goal => {
+    const saved = { ...copy(goal), id: nextId() };
+    store().push(saved);
+    return copy(saved);
+  });
+}
+
+/** PROTOTYPE ONLY: Bulk Update's "Simulate a bulk failure" control fails this goal (the second of the batch). */
+export interface BulkUpdateOptions extends GoalsRequestOptions {
+  simulateFailure?: boolean;
+}
+
+export const STALE_PREVIEW_REASON = 'This goal changed after you previewed it. Review it again.';
+
+/**
+ * Bulk Update (NXT-78519, §13.5): saves each updated goal and reports each one as updated or failed. A goal whose
+ * saved version changed since the preview fails rather than being overwritten. PROTOTYPE: in memory only.
+ */
+export async function bulkUpdateGoals(
+  updates: Array<{ before: Goal; after: Goal }>,
+  options: BulkUpdateOptions = {},
+): Promise<Array<{ goal: Goal; ok: true } | { goal: Goal; ok: false; reason: string }>> {
+  await wait(options.delayMs ?? SAVE_DELAY_MS);
+  const goals = store();
+  const failIndex = options.simulateFailure ? Math.min(1, updates.length - 1) : -1;
+  return updates.map(({ before, after }, n) => {
+    const i = goals.findIndex(g => g.id === before.id);
+    const stale = i < 0 || n === failIndex || JSON.stringify(goals[i]) !== JSON.stringify(before);
+    if (stale) return { goal: copy(i < 0 ? before : goals[i]), ok: false as const, reason: STALE_PREVIEW_REASON };
+    goals[i] = copy(after);
+    return { goal: copy(after), ok: true as const };
+  });
+}
+
+/**
+ * PROTOTYPE ONLY: extra cards for the Card variants review page, both with G4's definition: a newly activated goal
+ * with no results yet (starting this week), and one activated after its dates ended (evaluating).
  */
 export function getVariantExamples(): Goal[] {
   const g4 = MOCK_GOALS.find(g => g.id === 'G4');
@@ -119,5 +170,16 @@ export function getVariantExamples(): Goal[] {
     ],
     dataRefreshedAt: null,
   };
-  return [example];
+  // Activated on Dec 9 after its dates ended (Phase 9 review, BRD §8.2): evaluating, chip "Evaluating".
+  const ended = copy(example);
+  ended.id = 'NEW-ENDED';
+  ended.definition.dates = { smartDateLabel: 'Custom', start: '2026-10-05', end: '2026-11-20' };
+  const note = "Results will appear once they're evaluated.";
+  ended.results = {
+    ...ended.results,
+    progress: { variant: 'evaluating', since: '2026-10-05', ended: true },
+    trend: { points: [], label: 'notEnoughData', direction: null, sentence: note, isContextOnly: false },
+    observations: [{ tone: 'neutral', text: note }],
+  };
+  return [example, ended];
 }

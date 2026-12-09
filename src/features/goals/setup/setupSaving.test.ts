@@ -4,7 +4,7 @@ import { getHistory } from '../data/goalHistory';
 import { createGoal, getGoal, getGoals, resetGoalsStore, updateGoal } from '../goalsMockService';
 import { buildGoalStatement } from '../ui/goalStatement';
 import { getMeasureFor } from './setupMeasures';
-import { buildEditedGoal, buildNewGoal, getFirstResultsExpected } from './setupSave';
+import { buildEditedGoal, buildNewGoal, getActivatedProgress, getFirstResultsExpected } from './setupSave';
 import { buildDefinition, classifyEdit, getActivationOutcome, getEvaluationBullets, getMissingForActivation } from './setupReview';
 import { createSetupState, setupReducer, toStatementInput, type SetupAction, type SetupState } from './setupState';
 import { computeBaseline, getRequirementCount, getTargetDirectionNote, getTargetHelper, validateRequirementPercent, validateTarget } from './setupTarget';
@@ -93,8 +93,14 @@ describe('baseline from history (spec scenarios reproduce their baselines)', () 
     const r = computeBaseline({ ...base, kpi: 'Lunch', measure: lunch, siteIds: [1, 2, 3, 4, 5], scope: 'individual', period: 'lastYear' });
     expect(r.siteValues.map(v => v.value)).toEqual([61.8, 60.9, 57.2, 63.1, 58.4]);
   });
-  it('SY 2027–28: last year not finished and nothing to date, so unavailable (never 0)', () => {
+  it('SY 2027–28: last school year is still running, so it is used to date, with a note (Phase 9 review)', () => {
     const r = computeBaseline({ ...base, kpi: 'Lunch', measure: lunch, siteIds: [1], goalYear: 2027, goalDates: null, period: 'lastYear' });
+    expect(r).toMatchObject({ status: 'available', periodLabel: 'SY 2026–27 to date', start: '2026-08-17', end: '2026-12-08' });
+    expect(r.note).toBe('SY 2026–27 is still in progress; results through Dec 8 are used.');
+    expect(r.value).not.toBeNull();
+  });
+  it('unavailable only when there is no data at all (never 0)', () => {
+    const r = computeBaseline({ ...base, kpi: 'Lunch', measure: lunch, siteIds: [1], goalYear: 2027, goalDates: null, period: 'thisYearToDate' });
     expect(r).toMatchObject({ status: 'unavailable', value: null });
   });
   it('history is deterministic', () => {
@@ -119,7 +125,7 @@ describe('success requirement count', () => {
 describe('review: missing items, evaluation, activation', () => {
   it('Activate lists what is missing, with steps to jump to', () => {
     const s = run(createSetupState(), { type: 'setKpi', kpi: 'Revenue' });
-    expect(getMissingForActivation(s.answers).map(m => m.step)).toEqual(['sites', 'dates', 'pattern', 'target', 'requirement', 'review']);
+    expect(getMissingForActivation(s.answers).map(m => m.step)).toEqual(['sites', 'dates', 'pattern', 'target', 'review']);
     const g4 = g4Answers();
     expect(getMissingForActivation(g4.answers)).toEqual([{ step: 'review', label: 'Purpose (required to activate)' }]);
     expect(getMissingForActivation(run(g4, { type: 'setPurpose', text: 'Keep weekly revenue steady.' }).answers)).toEqual([]);
@@ -168,10 +174,10 @@ describe('edits: revision vs purpose-only (§8.3)', () => {
 
 describe('createGoal / updateGoal (in memory)', () => {
   beforeEach(() => resetGoalsStore());
-  it('creates an activated goal with no results yet, then lists it', async () => {
+  it('creates an activated goal, then lists it; backdated, so it is evaluating since its start (§6.1)', async () => {
     const built = buildNewGoal(run(g4Answers(), { type: 'setPurpose', text: 'Test' }).answers, true, NOW);
     expect(built.state).toBe('active');
-    expect(built.results.progress).toEqual({ variant: 'noResults', expectedAfter: '2026-12-11' });
+    expect(built.results.progress).toEqual({ variant: 'evaluating', since: '2026-08-17', ended: false });
     expect(built.results.history.map(h => h.action)).toEqual(['Activated', 'Created']);
     const saved = await createGoal(built, { delayMs: 0 });
     expect(saved.id).toBe('G18');
@@ -183,6 +189,16 @@ describe('createGoal / updateGoal (in memory)', () => {
     expect(draft.results.progress).toMatchObject({ variant: 'draft' });
     await updateGoal({ ...draft, definition: { ...draft.definition, purpose: 'x' } }, { delayMs: 0 });
     expect((await getGoal(draft.id, { delayMs: 0 }))?.definition.purpose).toBe('x');
+  });
+  it('activated progress: no results yet until the first interval or window finishes; evaluating after (§6.1, §8.2)', () => {
+    const d = goal('G4').definition;
+    const thisWeek = { ...d, dates: { smartDateLabel: 'Custom', start: '2026-12-07', end: '2027-03-26' } };
+    expect(getActivatedProgress(thisWeek)).toEqual({ variant: 'noResults', expectedAfter: '2026-12-11' });
+    expect(getActivatedProgress(d)).toEqual({ variant: 'evaluating', since: '2026-08-17', ended: false });
+    const ended = { ...d, dates: { smartDateLabel: 'Custom', start: '2026-10-05', end: '2026-11-20' } };
+    expect(getActivatedProgress(ended)).toEqual({ variant: 'evaluating', since: '2026-10-05', ended: true });
+    // G1: started in August, but its window is in May, so nothing has finished yet.
+    expect(getActivatedProgress(goal('G1').definition)).toEqual({ variant: 'noResults', expectedAfter: '2027-05-28' });
   });
   it('first results: weekly after the current week, final after the window', () => {
     expect(getFirstResultsExpected(goal('G1').definition)).toBe('2027-05-28');

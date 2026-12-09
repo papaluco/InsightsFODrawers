@@ -1,14 +1,17 @@
 // NXT-78516 guided setup (BRD §4.3): a full-screen layer over the Goals page (above the details drawer) with a
-// growing goal statement, the step rail, and one question at a time. Part 1 builds steps 1–5; steps 6–8 are
-// placeholders. State lives in setup/setupState.ts (a pure reducer).
+// growing goal statement, the step rail, and one question at a time. State lives in setup/setupState.ts (a pure
+// reducer). Also hosts Clone (NXT-78518 §12.1): a copy opened at Review, saved as a new goal, or (from the batch
+// clone table) applied back to its row.
 import React, { useEffect, useId, useReducer, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Copy, Minus } from 'lucide-react';
 import { useToast } from '../../../../components/Common/toastContext';
 import { ConfirmDialog, Notice } from '../../../onboarding/components/ui/primitives';
 import { btnPrimary, btnSecondary, inputCls } from '../../../onboarding/components/ui/styles';
 import type { Goal, SchoolYear } from '../../types';
 import { buildGoalStatement } from '../../ui/goalStatement';
 import {
+  createCloneSetupState,
   createSetupState,
   getStatementHint,
   getStepStatus,
@@ -19,6 +22,7 @@ import {
   SETUP_STEPS,
   setupReducer,
   toStatementInput,
+  type SetupAnswers,
   type SetupState,
   type SetupStepId,
   type StepStatus,
@@ -28,12 +32,21 @@ import { RequirementStep, ReviewStep, TargetStep } from './SetupStepsFinal';
 import { createGoal, updateGoal } from '../../goalsMockService';
 import { DEMO_TODAY } from '../../data/goalsCalendar';
 import { buildDefinition, classifyEdit, getMissingForActivation, type AnswerChange } from '../../setup/setupReview';
-import { buildEditedGoal, buildNewGoal, buildUpdatedDraft, nowStamp } from '../../setup/setupSave';
+import { buildClonedGoal, buildEditedGoal, buildNewGoal, buildUpdatedDraft, nowStamp } from '../../setup/setupSave';
+import { cloneAnswers, getSourceStatement } from '../../setup/setupClone';
 
 /** Completed and flagged steps (and the current one) can be revisited from the rail. */
 const isClickable = (status: StepStatus) => status === 'complete' || status === 'review' || status === 'current';
 
 const StepIcon: React.FC<{ status: StepStatus; number: number }> = ({ status, number }) => {
+  // Steps that don't apply (one site, a final result): a dash, never a check (Phase 9 review).
+  if (status === 'skipped') {
+    return (
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-dashed border-gray-300 text-gray-400" aria-label="Not needed">
+        <Minus className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
+      </span>
+    );
+  }
   if (status === 'review') return <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" aria-label="Needs review" />;
   if (status === 'complete') {
     return (
@@ -72,10 +85,9 @@ const StepRail: React.FC<{ state: SetupState; onGoTo: (step: SetupStepId) => voi
         >
           <StepIcon status={status} number={step.number} />
           <span className="flex min-w-0 flex-col">
-            <span className={`text-sm font-semibold ${status === 'skipped' || status === 'todo' ? 'text-gray-500' : 'text-gray-900'}`}>{step.title}</span>
-            {summary && <span className="line-clamp-2 text-xs text-gray-500">{summary}</span>}
+            <span className={`text-sm font-semibold ${status === 'skipped' ? 'text-gray-400' : status === 'todo' ? 'text-gray-500' : 'text-gray-900'}`}>{step.title}</span>
+            {summary && <span className={`line-clamp-2 text-xs ${status === 'skipped' ? 'text-gray-400' : 'text-gray-500'}`}>{summary}</span>}
             {status === 'review' && <span className="text-xs font-medium text-amber-700">Needs review</span>}
-            {step.placeholder && !summary && <span className="text-xs text-gray-400">Next phase</span>}
           </span>
         </button>
       );
@@ -115,21 +127,49 @@ export interface SetupSaved {
   view: boolean;
 }
 
+/**
+ * What the setup opens for: a new goal (goal null), a Draft's Continue setup or an edit (goal), or a copy (clone).
+ * A clone with `apply` comes from the batch clone table: it starts from the row's answers and hands them back
+ * instead of saving.
+ */
+export interface SetupRequest {
+  goal: Goal | null;
+  clone?: {
+    source: Goal;
+    answers?: SetupAnswers;
+    review?: Partial<Record<SetupStepId, string>>;
+    apply?: (answers: SetupAnswers) => void;
+  };
+}
+
 interface GoalSetupProps {
-  /** null = closed. A Draft continues its setup, a Scheduled or Active goal is edited, null starts a new one. */
-  request: { goal: Goal | null } | null;
+  /** null = closed. */
+  request: SetupRequest | null;
   /** New goals start in the school year the page shows. */
   schoolYear: SchoolYear;
   onClose: () => void;
   onSaved: (saved: SetupSaved) => void;
 }
 
-const TITLES = { new: 'New goal', continue: 'Continue setup', edit: 'Edit goal' } as const;
+const TITLES = { new: 'New goal', continue: 'Continue setup', edit: 'Edit goal', clone: 'Clone goal' } as const;
+
+function initialState(request: SetupRequest, schoolYear: SchoolYear): SetupState {
+  const c = request.clone;
+  if (!c) return createSetupState(request.goal, schoolYear);
+  // §12.1: the copy starts in the source goal's school year; the user can change it in step 4.
+  if (c.answers) return createCloneSetupState(c.source, c.answers, c.review ?? {});
+  const copy = cloneAnswers(c.source);
+  return createCloneSetupState(c.source, copy.answers, copy.review);
+}
 
 /** The open setup layer; mounted per request so each opening starts from fresh state. */
-const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onClose: () => void; onSaved: (saved: SetupSaved) => void }> = ({ goal, schoolYear, onClose, onSaved }) => {
+const GoalSetupLayer: React.FC<{ request: SetupRequest; schoolYear: SchoolYear; onClose: () => void; onSaved: (saved: SetupSaved) => void }> = ({ request, schoolYear, onClose, onSaved }) => {
   const { showToast } = useToast();
-  const [state, dispatch] = useReducer(setupReducer, undefined, () => createSetupState(goal, schoolYear));
+  const goal = request.goal;
+  const clone = request.clone ?? null;
+  /** Batch clone row: hand the answers back instead of saving. */
+  const apply = clone?.apply ?? null;
+  const [state, dispatch] = useReducer(setupReducer, undefined, () => initialState(request, schoolYear));
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   /** Activate (or Save changes) was tried with answers missing: list them live until they're answered. */
   const [activateTried, setActivateTried] = useState(false);
@@ -145,7 +185,7 @@ const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onCl
   const visible = getVisibleSteps(a);
   const index = visible.findIndex(s => s.id === state.current);
   const statement = buildGoalStatement(toStatementInput(a));
-  const hint = getStatementHint(a);
+  const hint = getStatementHint(a, state.current);
   const reviewMessage = state.review[state.current];
   const missing = activateTried ? getMissingForActivation(a) : [];
   const isEdit = state.mode === 'edit';
@@ -196,6 +236,7 @@ const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onCl
       return;
     }
     if (state.mode === 'continue' && goal) void persist(() => buildUpdatedDraft(goal, a, false, nowStamp()), false, 'Draft saved', false);
+    else if (clone) void persist(() => buildClonedGoal(clone.source, a, false, nowStamp()), true, 'Draft saved', false);
     else void persist(() => buildNewGoal(a, false, nowStamp()), true, 'Draft saved', false);
   };
 
@@ -207,9 +248,18 @@ const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onCl
       return;
     }
     const dates = resolveDates(a);
-    const message = dates && dates.start > DEMO_TODAY ? 'Goal scheduled' : 'Goal activated';
+    // §8.2: a goal whose dates already ended is evaluated straight away (Phase 9 review).
+    const message = dates && dates.start > DEMO_TODAY ? 'Goal scheduled' : dates && dates.end < DEMO_TODAY ? 'Goal activated. Results are being evaluated.' : 'Goal activated';
     if (state.mode === 'continue' && goal) void persist(() => buildUpdatedDraft(goal, a, true, nowStamp()), false, message, true);
+    else if (clone) void persist(() => buildClonedGoal(clone.source, a, true, nowStamp()), true, message, true);
     else void persist(() => buildNewGoal(a, true, nowStamp()), true, message, true);
+  };
+
+  /** Batch clone row: the reviewed answers go back to the table (nothing is saved yet). */
+  const applyToCopy = () => {
+    if (!apply) return;
+    apply(a);
+    onClose();
   };
 
   /** Edit: a material change is a revision and is confirmed first; a purpose-only change is just logged (§8.3). */
@@ -240,8 +290,11 @@ const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onCl
   const editBanner = isEdit && goal
     ? `This goal is ${goal.state === 'scheduled' ? 'scheduled' : 'active'}. Changing what's measured, sites, scope, dates, baseline, target, pattern or success requirement is a revision: the original commitment is kept, results are recalculated, and the goal shows Revised.`
     : null;
+  const onReview = state.current === 'review';
 
-  return (
+  return createPortal(
+    // Portaled to the body: the Goals overlay (z-50) is its own stacking context, so this layer must sit outside it
+    // to cover the details drawer (z-[55]).
     <div
       role="dialog"
       aria-modal="true"
@@ -252,35 +305,41 @@ const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onCl
     >
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={requestClose}
-            aria-label="Close setup"
-            title="Close"
-            className="-ml-2 rounded-full p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-          >
-            <X size={20} />
-          </button>
-          <h2 id={titleId} className="text-lg font-bold text-gray-900">
-            {TITLES[state.mode]}
-          </h2>
-        </div>
+        {/* No close icon: Cancel does the same (Phase 9 review). */}
+        <h2 id={titleId} className="text-lg font-bold text-gray-900">
+          {TITLES[state.mode]}
+        </h2>
         <div className="flex items-center gap-2">
           <button type="button" onClick={requestClose} disabled={saving} className={btnSecondary}>
             Cancel
           </button>
+          {/* Next (or Activate) stays the page's primary action; Save Draft is secondary and, on Review, only in the footer. */}
           {isEdit ? (
             <button type="button" onClick={saveChanges} disabled={saving} className={btnPrimary}>
               Save changes
             </button>
           ) : (
-            <button type="button" onClick={saveDraft} disabled={saving} className={btnSecondary}>
-              Save Draft
-            </button>
+            !apply &&
+            !onReview && (
+              <button type="button" onClick={saveDraft} disabled={saving} className={btnSecondary}>
+                Save Draft
+              </button>
+            )
           )}
         </div>
       </div>
+
+      {clone && (
+        <div className="shrink-0 border-b border-indigo-100 bg-white px-4 py-2.5 sm:px-6">
+          <p className="flex items-start gap-2 text-sm text-gray-700">
+            <Copy className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+            <span>
+              <span className="font-semibold text-gray-900">Copied from:</span> {getSourceStatement(clone.source)}.{' '}
+              {apply ? 'Review the sites, dates and target, then apply them to the copy.' : 'Review the sites, dates and target, then save or activate.'}
+            </span>
+          </p>
+        </div>
+      )}
 
       {editBanner && (
         <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2.5 sm:px-6">
@@ -344,6 +403,10 @@ const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onCl
                 <button type="button" onClick={saveChanges} disabled={saving} className={btnPrimary}>
                   {saving ? 'Saving…' : 'Save changes'}
                 </button>
+              ) : apply ? (
+                <button type="button" onClick={applyToCopy} className={btnPrimary}>
+                  Apply to copy
+                </button>
               ) : (
                 <span className="flex items-center gap-2">
                   <button type="button" onClick={saveDraft} disabled={saving} className={btnSecondary}>
@@ -367,7 +430,7 @@ const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onCl
       </div>
 
       {confirmDiscard && (
-        <ConfirmDialog title={isEdit ? 'Discard your changes?' : 'Discard this goal?'} confirmLabel="Discard" cancelLabel="Keep editing" destructive onConfirm={onClose} onClose={() => setConfirmDiscard(false)}>
+        <ConfirmDialog title={isEdit ? 'Discard your changes?' : apply ? 'Discard your changes to this copy?' : clone ? 'Discard this copy?' : 'Discard this goal?'} confirmLabel="Discard" cancelLabel="Keep editing" destructive onConfirm={onClose} onClose={() => setConfirmDiscard(false)}>
           Your answers won't be saved.
         </ConfirmDialog>
       )}
@@ -383,9 +446,18 @@ const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onCl
           <p>Results, including completed weeks, will be recalculated using the revised definition. The original commitment stays visible in the goal's details.</p>
         </ConfirmDialog>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 };
 
 export const GoalSetup: React.FC<GoalSetupProps> = ({ request, schoolYear, onClose, onSaved }) =>
-  request ? <GoalSetupLayer key={request.goal?.id ?? 'new'} goal={request.goal} schoolYear={schoolYear} onClose={onClose} onSaved={onSaved} /> : null;
+  request ? (
+    <GoalSetupLayer
+      key={request.clone ? `clone-${request.clone.source.id}` : (request.goal?.id ?? 'new')}
+      request={request}
+      schoolYear={schoolYear}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
+  ) : null;
