@@ -1,13 +1,11 @@
 // NXT-78517 goal details drawer (BRD §4.4, §10). Follows the SiteDriversDrawer pattern: portaled to the body at
-// z-[55] above the Goals overlay (z-50), slides in from the right, Escape closes it before the page sees it
-// (capture phase), focus moves to the drawer. The page underneath keeps its year, filters, selection and scroll.
+// z-[55] above the Goals overlay (z-50), slides in from the right, focus moves to the drawer. The page underneath
+// keeps its year, filters, selection and scroll. Sections follow getDrawerSections (order and default expansion).
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Ban, CalendarDays, Copy, MapPin, Pencil, X } from 'lucide-react';
-import { CollapsiblePanel } from '../../../../components/Common/CollapsiblePanel';
-import { useCloseOnEscape } from '../../../../components/Common/useFloatingDropdown';
+import { ArrowLeft, Ban, CalendarDays, Copy, MapPin, Pencil, X } from 'lucide-react';
 import { getKpiDefinition } from '../../../../constants/kpiDefinitions';
-import { btnSecondary, btnSm } from '../../../onboarding/components/ui/styles';
+import { btnSecondary, btnSm, inputCls } from '../../../onboarding/components/ui/styles';
 import type { Goal } from '../../types';
 import { getCardActions, getRevisionNote, getScopeLine, getUnableToEvaluateNote, type GoalCardAction } from '../../ui/goalCardView';
 import { formatGoalDateRange } from '../../ui/goalFormat';
@@ -15,9 +13,13 @@ import { buildGoalStatement } from '../../ui/goalStatement';
 import { getGoalTimingLabel } from '../../ui/goalTiming';
 import { RevisedBadge } from '../card/GoalCard';
 import { GoalStatusChip } from '../GoalStatusChip';
+import { getDefaultIntervalSiteId } from '../../ui/goalDetailsView';
+import { getDrawerSections, type DrawerSectionId } from '../../ui/goalDrawerView';
+import { HistoryPanel, ObservationsPanel, OriginalVsCurrentPanel } from './DetailsPart2Panels';
 import { DetailsDefinition, DetailsSummary } from './DetailsSummary';
 import { IntervalResultsPanel } from './IntervalResultsPanel';
 import { SitesBreakdownPanel } from './SitesBreakdownPanel';
+import { TrendPanel } from './TrendPanel';
 
 const HEADER_ACTIONS: Array<{ action: Exclude<GoalCardAction, 'view'>; label: string; icon: typeof Pencil }> = [
   { action: 'edit', label: 'Edit', icon: Pencil },
@@ -25,30 +27,64 @@ const HEADER_ACTIONS: Array<{ action: Exclude<GoalCardAction, 'view'>; label: st
   { action: 'cancel', label: 'Cancel Goal', icon: Ban },
 ];
 
-/** Sections that come in the next phase (NXT-78517 §10.4–10.6). */
-const PlaceholderPanel: React.FC<{ title: string; defaultExpanded?: boolean }> = ({ title, defaultExpanded = true }) => {
-  const [expanded, setExpanded] = useState(defaultExpanded);
+/** Individual goals (G2, G15): one site choice under the Summary drives Trend and Interval results (Phase 6 review). */
+const SiteSelector: React.FC<{ goal: Goal; siteId: number | null; onChange: (siteId: number) => void }> = ({ goal, siteId, onChange }) => {
+  const id = useId();
+  const series = goal.results.siteSeries ?? [];
   return (
-    <CollapsiblePanel title={title} isExpanded={expanded} onToggle={() => setExpanded(e => !e)}>
-      <p className="text-sm text-gray-500">Coming in the next phase.</p>
-    </CollapsiblePanel>
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
+      <label htmlFor={id} className="text-sm font-medium text-gray-700">
+        Site
+      </label>
+      <select id={id} value={siteId ?? ''} onChange={e => onChange(Number(e.target.value))} className={`${inputCls} !w-auto !py-1.5`}>
+        {series.map(s => (
+          <option key={s.siteId} value={s.siteId}>
+            {s.siteName}
+          </option>
+        ))}
+      </select>
+      <span className="text-xs text-gray-500">Trend and Interval results show this site.</span>
+    </div>
   );
 };
 
-const DrawerBody: React.FC<{ goal: Goal; onAction: (action: GoalCardAction) => void }> = ({ goal, onAction }) => {
+interface DrawerBodyProps {
+  goal: Goal;
+  onAction: (action: GoalCardAction) => void;
+  onOpenGoal: (goalId: string) => void;
+}
+
+const DrawerBody: React.FC<DrawerBodyProps> = ({ goal, onAction, onOpenGoal }) => {
   const canEdit = getCardActions(goal.state).includes('edit');
-  return (
-    <div className="flex flex-col gap-5">
-      <DetailsSummary goal={goal} />
-      <DetailsDefinition goal={goal} onEdit={canEdit ? () => onAction('edit') : null} />
-      <SitesBreakdownPanel goal={goal} />
-      <IntervalResultsPanel goal={goal} />
-      <PlaceholderPanel title="Trend" />
-      <PlaceholderPanel title="Observations" />
-      {goal.isRevised && <PlaceholderPanel title="Original vs Current" />}
-      <PlaceholderPanel title="History" defaultExpanded={false} />
-    </div>
-  );
+  const [siteId, setSiteId] = useState<number | null>(() => (goal.results.siteSeries ? getDefaultIntervalSiteId(goal) : null));
+  const sections = getDrawerSections(goal);
+  const render = (id: DrawerSectionId, defaultExpanded: boolean): React.ReactNode => {
+    switch (id) {
+      case 'summary':
+        return (
+          <React.Fragment key={id}>
+            <DetailsSummary goal={goal} />
+            {goal.results.siteSeries && <SiteSelector goal={goal} siteId={siteId} onChange={setSiteId} />}
+          </React.Fragment>
+        );
+      case 'observations':
+        return <ObservationsPanel key={id} goal={goal} defaultExpanded={defaultExpanded} />;
+      case 'trend':
+        return <TrendPanel key={id} goal={goal} siteId={siteId} defaultExpanded={defaultExpanded} />;
+      case 'sitesBreakdown':
+        return <SitesBreakdownPanel key={id} goal={goal} defaultExpanded={defaultExpanded} />;
+      case 'intervals':
+        // Keyed by site so its show-earlier / show-pending state starts fresh for each site.
+        return <IntervalResultsPanel key={`${id}-${siteId}`} goal={goal} siteId={siteId} defaultExpanded={defaultExpanded} />;
+      case 'definition':
+        return <DetailsDefinition key={id} goal={goal} defaultExpanded={defaultExpanded} onEdit={canEdit ? () => onAction('edit') : null} />;
+      case 'originalVsCurrent':
+        return <OriginalVsCurrentPanel key={id} goal={goal} defaultExpanded={defaultExpanded} />;
+      case 'history':
+        return <HistoryPanel key={id} goal={goal} defaultExpanded={defaultExpanded} onOpenGoal={onOpenGoal} />;
+    }
+  };
+  return <div className="flex flex-col gap-5">{sections.map(s => render(s.id, s.defaultExpanded))}</div>;
 };
 
 interface GoalDetailsDrawerProps {
@@ -56,9 +92,14 @@ interface GoalDetailsDrawerProps {
   goal: Goal | null;
   onClose: () => void;
   onAction: (goal: Goal, action: GoalCardAction) => void;
+  /** Opens another goal in the drawer (History links, e.g. "Cloned from"). */
+  onOpenGoal: (goalId: string) => void;
+  /** The goal the drawer came from via a link; shows "Back to previous goal". */
+  previousGoal: Goal | null;
+  onBack: () => void;
 }
 
-export const GoalDetailsDrawer: React.FC<GoalDetailsDrawerProps> = ({ goal, onClose, onAction }) => {
+export const GoalDetailsDrawer: React.FC<GoalDetailsDrawerProps> = ({ goal, onClose, onAction, onOpenGoal, previousGoal, onBack }) => {
   const isOpen = goal !== null;
   const titleId = useId();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -69,8 +110,19 @@ export const GoalDetailsDrawer: React.FC<GoalDetailsDrawerProps> = ({ goal, onCl
     if (goal) setShownGoal(goal);
   }, [goal]);
 
-  // Escape closes this drawer before the Goals page sees it (capture phase, like the dropdowns).
-  useCloseOnEscape(isOpen, onClose);
+  // Escape closes this drawer, not the Goals page. Listened to in the bubble phase on the document and stopped
+  // there: open menus inside the drawer (CopyMenu, dropdowns) handle Escape first in the capture phase, and the
+  // page's own listener on window never sees it.
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (isOpen) closeButtonRef.current?.focus();
@@ -103,6 +155,16 @@ export const GoalDetailsDrawer: React.FC<GoalDetailsDrawerProps> = ({ goal, onCl
           <>
             {/* Header (stays put while the body scrolls) */}
             <div className="shrink-0 border-b border-gray-200 px-4 py-4 sm:px-6">
+              {previousGoal && (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="mb-2 inline-flex items-center gap-1 rounded text-xs font-semibold text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  Back to previous goal ({getKpiDefinition(previousGoal.definition.kpi).name}, {previousGoal.definition.sites.label})
+                </button>
+              )}
               <div className="flex items-center gap-2">
                 <span className="min-w-0 truncate text-xs font-semibold text-gray-700">{getKpiDefinition(g.definition.kpi).name}</span>
                 <GoalStatusChip state={g.state} info={g.state === 'unableToEvaluate' ? getUnableToEvaluateNote(g) : null} />
@@ -152,7 +214,7 @@ export const GoalDetailsDrawer: React.FC<GoalDetailsDrawerProps> = ({ goal, onCl
 
             {/* Body. Keyed by goal so sections start expanded and sorted by default for each goal. */}
             <div data-goal-details-body className="flex-1 overflow-y-auto bg-gray-50/30 px-4 py-5 sm:px-6">
-              <DrawerBody key={g.id} goal={g} onAction={action => onAction(g, action)} />
+              <DrawerBody key={g.id} goal={g} onAction={action => onAction(g, action)} onOpenGoal={onOpenGoal} />
             </div>
           </>
         )}

@@ -16,21 +16,53 @@ const SQUARE_STYLE: Record<IntervalResultStatus, { className: string; icon: Luci
   excluded: { className: 'border-gray-200 bg-gray-50 text-gray-400', icon: Slash },
 };
 
+interface IntervalStripProps {
+  intervals: IntervalResult[];
+  unit: MeasureUnit;
+  condition: TargetCondition['kind'];
+  /** 'lg' (about 20px squares) for the details drawer. */
+  size?: 'sm' | 'lg';
+  /** Drawer: squares become buttons that jump to their row in the interval table. */
+  onSelect?: (intervalStart: string) => void;
+}
+
 /** One square per interval in date order (§2.3e). Each square's tooltip has the dates, actual vs target and proration. */
-export const IntervalStrip: React.FC<{ intervals: IntervalResult[]; unit: MeasureUnit; condition: TargetCondition['kind'] }> = ({ intervals, unit, condition }) => (
-  <ul className="flex flex-wrap gap-1" aria-label="Results by interval">
-    {intervals.map(interval => {
-      const { className, icon: Icon } = SQUARE_STYLE[interval.result];
-      const tooltip = getIntervalTooltip(interval, unit, condition);
-      return (
-        <li key={interval.start} title={tooltip} aria-label={tooltip} className={`relative flex h-4 w-4 items-center justify-center rounded-[3px] border bg-white ${className}`}>
-          {Icon && <Icon className="h-3 w-3" strokeWidth={3} aria-hidden="true" />}
-          {interval.result === 'inProgress' && <span className="absolute inset-y-0 left-0 w-1/2 bg-gray-300" aria-hidden="true" />}
-        </li>
-      );
-    })}
-  </ul>
-);
+export const IntervalStrip: React.FC<IntervalStripProps> = ({ intervals, unit, condition, size = 'sm', onSelect }) => {
+  const box = size === 'lg' ? 'h-5 w-5' : 'h-4 w-4';
+  const icon = size === 'lg' ? 'h-3.5 w-3.5' : 'h-3 w-3';
+  return (
+    <ul className="flex flex-wrap gap-1" aria-label="Results by interval">
+      {intervals.map(interval => {
+        const { className, icon: Icon } = SQUARE_STYLE[interval.result];
+        const tooltip = getIntervalTooltip(interval, unit, condition);
+        const content = (
+          <>
+            {Icon && <Icon className={icon} strokeWidth={3} aria-hidden="true" />}
+            {interval.result === 'inProgress' && <span className="absolute inset-y-0 left-0 w-1/2 bg-gray-300" aria-hidden="true" />}
+          </>
+        );
+        const square = `relative flex ${box} items-center justify-center overflow-hidden rounded-[3px] border bg-white ${className}`;
+        return onSelect ? (
+          <li key={interval.start}>
+            <button
+              type="button"
+              title={tooltip}
+              aria-label={`${tooltip}. Show in table`}
+              onClick={() => onSelect(interval.start)}
+              className={`${square} transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50`}
+            >
+              {content}
+            </button>
+          </li>
+        ) : (
+          <li key={interval.start} title={tooltip} aria-label={tooltip} className={square}>
+            {content}
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
 
 const LEGEND_ORDER: Array<[IntervalResultStatus, string]> = [
   ['met', 'Met'],
@@ -65,7 +97,7 @@ export const IntervalLegend: React.FC = () => (
 );
 
 /** The strip with its legend InfoTip first, so the tooltip opens across the card rather than past its edge. */
-export const IntervalStripWithLegend: React.FC<{ intervals: IntervalResult[]; unit: MeasureUnit; condition: TargetCondition['kind'] }> = props => (
+export const IntervalStripWithLegend: React.FC<IntervalStripProps> = props => (
   <div className="flex items-start gap-1.5">
     <span data-card-ignore className="inline-flex pt-px">
       <InfoTip label="What the squares mean">

@@ -6,6 +6,7 @@ import { CollapsiblePanel } from '../../../../components/Common/CollapsiblePanel
 import { SortIcon } from '../../../../components/Common/SortIcon';
 import { inputCls } from '../../../onboarding/components/ui/styles';
 import { InfoTip } from '../../../performanceComparison/components/InfoTip';
+import { GoalsExportMenu } from './GoalsExportMenu';
 import type { CombinedBreakdownPeriod, Goal, SiteAchievement } from '../../types';
 import { formatGoalValue } from '../../ui/goalFormat';
 import {
@@ -14,6 +15,7 @@ import {
   formatSignedAmount,
   getContributionBarWidths,
   getIndividualTableRows,
+  getStillNeededCell,
   isContributionFavorable,
   nextIndividualSort,
   SITE_STATUS_SHORT_LABELS,
@@ -100,7 +102,19 @@ const IndividualTable: React.FC<{ goal: Goal }> = ({ goal }) => {
                 <td className={`${TD} text-gray-700`}>
                   {row.metCount} of {row.evaluatedCount}
                 </td>
-                <td className={`${TD} text-gray-700`}>{row.stillNeededCount === null ? '—' : row.stillNeededCount}</td>
+                <td className={`${TD} text-gray-700`}>
+                  {(() => {
+                    // "Can't reach" when the site can no longer meet it, with the numbers on hover (Phase 6 review).
+                    const cell = getStillNeededCell(row, noun === 'Weeks' ? 'week' : 'month');
+                    return cell.title ? (
+                      <span title={cell.title} aria-label={`Can't reach: ${cell.title}`} className="cursor-help font-medium text-insightsUnfavorable underline decoration-dotted underline-offset-2">
+                        {cell.text}
+                      </span>
+                    ) : (
+                      cell.text
+                    );
+                  })()}
+                </td>
                 <td className={TD}>
                   <span className={`inline-flex items-start gap-1.5 font-medium ${className}`}>
                     <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -213,8 +227,8 @@ const CombinedBreakdown: React.FC<{ goal: Goal; volumeLabel: string; periods: Co
   );
 };
 
-export const SitesBreakdownPanel: React.FC<{ goal: Goal }> = ({ goal }) => {
-  const [expanded, setExpanded] = useState(true);
+export const SitesBreakdownPanel: React.FC<{ goal: Goal; defaultExpanded: boolean }> = ({ goal, defaultExpanded }) => {
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const b = goal.results.siteBreakdown;
   if (!b || goal.definition.sites.siteIds.length < 2) return null;
   return (
@@ -223,6 +237,7 @@ export const SitesBreakdownPanel: React.FC<{ goal: Goal }> = ({ goal }) => {
       isExpanded={expanded}
       onToggle={() => setExpanded(e => !e)}
       titleAddon={b.kind === 'combined' ? <InfoTip label="About contribution" text={CONTRIBUTION_NOTE} /> : undefined}
+      actions={b.kind === 'notYetAvailable' ? undefined : <GoalsExportMenu subject="Sites breakdown" />}
     >
       {b.kind === 'individual' && <IndividualTable goal={goal} />}
       {b.kind === 'combined' && <CombinedBreakdown goal={goal} volumeLabel={b.volumeLabel} periods={b.periods} defaultPeriodId={b.defaultPeriodId} />}

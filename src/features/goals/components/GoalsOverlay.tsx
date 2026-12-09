@@ -7,6 +7,7 @@ import { useToast } from '../../../components/Common/toastContext';
 import { EmptyState } from '../../onboarding/components/ui/primitives';
 import { btnPrimary, btnSecondary } from '../../onboarding/components/ui/styles';
 import { CURRENT_SCHOOL_YEAR, getGoalsSchoolYear } from '../data/goalsCalendar';
+import { getGoal } from '../goalsMockService';
 import { useGoals, type DemoPageState } from '../hooks/useGoals';
 import type { Goal, GoalState, SchoolYear } from '../types';
 import {
@@ -134,16 +135,37 @@ const GoalsPageContent: React.FC = () => {
     setSelectionMode(false);
     setSelectedIds([]);
   };
-  /** Goal open in the details drawer (NXT-78517); null = closed. The page underneath keeps its state. */
-  const [detailsGoalId, setDetailsGoalId] = useState<string | null>(null);
-  const detailsGoal = detailsGoalId ? (goals.find(g => g.id === detailsGoalId) ?? null) : null;
-  const openGoal = useCallback((goal: Goal) => setDetailsGoalId(goal.id), []);
+  /**
+   * The details drawer (NXT-78517): the goal shown, and the goal it was reached from through a History link
+   * (for "Back to previous goal"). null = closed. The page underneath keeps its state.
+   */
+  const [details, setDetails] = useState<{ goal: Goal; previous: Goal | null } | null>(null);
+  const openGoal = useCallback((goal: Goal) => setDetails({ goal, previous: null }), []);
   const closeDetails = useCallback(() => {
-    const id = detailsGoalId;
-    setDetailsGoalId(null);
-    // Return focus to the card the drawer was opened from, without scrolling the page (its position is kept).
+    const id = details?.goal.id;
+    setDetails(null);
+    // Return focus to the card of the goal shown, without scrolling the page (its position is kept).
     if (id) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-goal-statement="${id}"]`)?.focus({ preventScroll: true }));
-  }, [detailsGoalId]);
+  }, [details]);
+  /** Shows a goal in the drawer from a link, switching the page's school year to the goal's when needed. */
+  const showLinkedGoal = (goal: Goal, previous: Goal | null) => {
+    setDetails({ goal, previous });
+    if (!isVariantsReview && goal.definition.schoolYear !== schoolYear) changeSchoolYear(goal.definition.schoolYear);
+  };
+  // History links (e.g. G16 "Cloned from" G1) load the goal through the service; the drawer stays open meanwhile.
+  const openLinkedGoal = useCallback(
+    (goalId: string) => {
+      const from = details?.goal ?? null;
+      getGoal(goalId)
+        .then(goal => (goal ? showLinkedGoal(goal, from) : showToast('That goal could not be found.')))
+        .catch(() => showToast('That goal could not be loaded.'));
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- showLinkedGoal reads the current year and mode each render
+    [details, schoolYear, isVariantsReview, showToast],
+  );
+  const backToPreviousGoal = () => {
+    if (details?.previous) showLinkedGoal(details.previous, null);
+  };
   // Actions menu (NXT-78511) and drawer header: View details opens the drawer; the rest come in later phases.
   const handleAction = useCallback(
     (goal: Goal, action: GoalCardAction) => (action === 'view' ? openGoal(goal) : showToast(LATER_PHASE)),
@@ -280,7 +302,14 @@ const GoalsPageContent: React.FC = () => {
 
       <PrototypeStateControl value={demoState} onChange={setDemoState} raised={showSelection} />
 
-      <GoalDetailsDrawer goal={detailsGoal} onClose={closeDetails} onAction={handleAction} />
+      <GoalDetailsDrawer
+        goal={details?.goal ?? null}
+        previousGoal={details?.previous ?? null}
+        onClose={closeDetails}
+        onAction={handleAction}
+        onOpenGoal={openLinkedGoal}
+        onBack={backToPreviousGoal}
+      />
     </>
   );
 };

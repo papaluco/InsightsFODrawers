@@ -95,12 +95,15 @@ function month(start: IsoDate, end: IsoDate, actual: number | null, target: Inte
 }
 
 /** Trend points from intervals that have an actual. */
-function trendFrom(intervals: IntervalResult[], label: TrendLabel): GoalTrend {
+/** Recurring goals: the chart plots the intervals themselves; points mirror the intervals with data. */
+function trendFrom(intervals: IntervalResult[], label: TrendLabel, direction: GoalTrend['direction'], sentence: string): GoalTrend {
   const points: TrendPoint[] = intervals
     .filter(i => i.actual !== null)
     .map(i => ({ label: i.label.replace('Week of ', ''), actual: i.actual, target: i.target, isPartial: i.isPartial }));
-  return { points, label, isContextOnly: false };
+  return { points, label, direction, sentence, isContextOnly: false };
 }
+
+type SiteTrendFacts = [TrendLabel, GoalTrend['direction'], string];
 
 function recurringSummary(summary: RecurringSummary): RecurringSummary {
   return summary;
@@ -153,8 +156,15 @@ function combinedPeriod(
   };
 }
 
-function entry(at: string, actor: string, action: HistoryEntry['action'], changes: HistoryEntry['changes'] = [], note: string | null = null): HistoryEntry {
-  return { at, actor, action, changes, note };
+function entry(
+  at: string,
+  actor: string,
+  action: HistoryEntry['action'],
+  changes: HistoryEntry['changes'] = [],
+  note: string | null = null,
+  relatedGoalId: string | null = null,
+): HistoryEntry {
+  return { at, actor, action, changes, note, relatedGoalId };
 }
 
 const groupBaseline = (value: number | null): BaselineValue[] => [{ siteId: null, value }];
@@ -279,21 +289,27 @@ const G1: Goal = {
     intervals: null,
     siteSeries: null,
     siteBreakdown: { kind: 'notYetAvailable', reason: 'Available when measurement starts (May 3, 2027).' },
-    // Monthly context Aug–Nov, labeled as context: not part of the result.
+    // Monthly context Aug–Nov, then empty months up to the measurement window (May, shaded on the chart).
     trend: {
       isContextOnly: true,
       label: 'notEnoughData',
+      direction: null,
+      sentence: 'Not enough data to assess a trend: the measurement window starts May 3, 2027. Earlier months are context only.',
       points: [
         { label: 'Aug 2026', actual: 28.9, target: targetValue(30), isPartial: true },
         { label: 'Sep 2026', actual: 29.6, target: targetValue(30), isPartial: false },
         { label: 'Oct 2026', actual: 30.2, target: targetValue(30), isPartial: false },
         { label: 'Nov 2026', actual: 29.8, target: targetValue(30), isPartial: false },
+        { label: 'Dec 2026', actual: null, target: targetValue(30), isPartial: false },
+        { label: 'Jan 2027', actual: null, target: targetValue(30), isPartial: false },
+        { label: 'Feb 2027', actual: null, target: targetValue(30), isPartial: false },
+        { label: 'Mar 2027', actual: null, target: targetValue(30), isPartial: false },
+        { label: 'Apr 2027', actual: null, target: targetValue(30), isPartial: false },
+        { label: 'May 2027', actual: null, target: targetValue(30), isPartial: false, inWindow: true },
       ],
     },
     observations: [
-      'The measurement window starts May 3, 2027, in 145 days. Nothing before then counts toward the result.',
-      'For context, monthly Lunch participation so far ranged from 28.9% to 30.2%; 1 of 4 months reached 30%.',
-      'The target is 0.6 pts above last school year’s 29.4%.',
+      { tone: 'neutral', text: 'Observations will be available once measurement starts.' },
     ],
     history: [
       entry('2026-08-10T09:05:00', DANA, 'Activated', [{ field: 'Status', from: 'Draft', to: 'Scheduled' }]),
@@ -313,7 +329,13 @@ const G2_SITE_MONTHS: Record<number, Array<[number, IntervalResultStatus]>> = {
   4: [[62.6, 'met'], [64.3, 'met'], [62.7, 'met'], [61.5, 'met']],
   5: [[59.4, 'notMet'], [60.9, 'met'], [57.0, 'notMet'], [59.3, 'notMet']],
 };
-const G2_SITE_TRENDS: Record<number, TrendLabel> = { 1: 'stable', 2: 'stable', 3: 'stable', 4: 'stable', 5: 'worsening' };
+const G2_SITE_TRENDS: Record<number, SiteTrendFacts> = {
+  1: ['stable', 'flat', 'Between 61.4% and 63.6% over 4 completed months.'],
+  2: ['stable', 'flat', 'Between 60.6% and 63.0% over 4 completed months.'],
+  3: ['stable', 'flat', 'Back to 60.0% in Nov after 53.5% in Oct.'],
+  4: ['stable', 'flat', 'Between 61.5% and 64.3% over 4 completed months.'],
+  5: ['worsening', 'down', 'Down 1.6 pts from Sep to Nov over 3 completed months.'],
+};
 
 /** G3 site rows for a period: eligible students × operating days (Aug 11, Sep 21, Oct 22, Nov 18; 72 to date), and the sites' actuals in site order 1–5. */
 const G3_STUDENTS: Record<number, number> = { 1: 420, 2: 380, 3: 210, 4: 450, 5: 640 };
@@ -367,7 +389,7 @@ const G2: Goal = {
     intervals: null,
     siteSeries: ELEMENTARY_FIVE.map(siteId => {
       const intervals = sy2627MonthlyRate(60, G2_SITE_MONTHS[siteId]);
-      return { siteId, siteName: siteName(siteId), intervals, trend: trendFrom(intervals, G2_SITE_TRENDS[siteId]) };
+      return { siteId, siteName: siteName(siteId), intervals, trend: trendFrom(intervals, ...G2_SITE_TRENDS[siteId]) };
     }),
     siteBreakdown: {
       kind: 'individual',
@@ -383,11 +405,12 @@ const G2: Goal = {
     },
     trend: null,
     observations: [
-      'Lincoln, Jefferson and Arbutus Elementary have met all 4 evaluated months; each needs 4 more of the 6 remaining.',
-      'Monroe Elementary has met 3 of 4 months (75%), below the 80% requirement so far. Meeting 5 of the 6 remaining months still gets it to 8 of 10.',
-      'Franklin Elementary has met 1 of 4 months. At most 7 of 10 are now possible, so it can no longer meet the requirement.',
+      { tone: 'unfavorable', text: 'Franklin Elementary can no longer reach 8 of 10 months, so the goal can\'t be achieved for all sites.' },
+      { tone: 'neutral', text: 'Monroe Elementary needs 5 of the remaining 6 months.' },
+      { tone: 'favorable', text: 'Lincoln, Jefferson and Arbutus Elementary have met all 4 months so far.' },
     ],
     history: [
+      entry('2026-09-02T13:10:00', DANA, 'Edited', [], 'Updated the purpose.'),
       entry('2026-08-07T11:20:00', DANA, 'Activated', [{ field: 'Status', from: 'Draft', to: 'Scheduled' }]),
       entry('2026-08-04T14:30:00', DANA, 'Created'),
     ],
@@ -456,12 +479,10 @@ const G3: Goal = {
         combinedPeriod('2026-11', 'Nov 2026', 60, 60.8, g3Rows(18, [62.1, 61.5, 60.0, 61.5, 59.3])),
       ],
     },
-    trend: trendFrom(G3_INTERVALS, 'stable'),
+    trend: trendFrom(G3_INTERVALS, 'stable', 'flat', 'Between 59.4% and 62.5% over 4 completed months, close to the 60% target.'),
     observations: [
-      '3 of 4 evaluated months met (75%); 8 of the 10 eligible months (80%) are needed.',
-      '5 more met months are needed from the 6 remaining (Dec through May).',
-      'October fell 0.6 pts short of 60%. Franklin Elementary contributed most to the gap (−0.91 pts): its 57.0% covers 30.5% of eligible student-days.',
-      'Monroe Elementary had the lowest October participation (53.5%) but, with 10% of eligible student-days, contributed less (−0.65 pts).',
+      { tone: 'unfavorable', text: 'Franklin Elementary has the largest negative effect on the group result because it serves 30% of volume.' },
+      { tone: 'neutral', text: '5 more successful months are needed in the remaining 6.' },
     ],
     history: [
       entry('2026-08-07T11:25:00', DANA, 'Activated', [{ field: 'Status', from: 'Draft', to: 'Scheduled' }]),
@@ -534,11 +555,10 @@ const G4: Goal = {
     intervals: G4_INTERVALS,
     siteSeries: null,
     siteBreakdown: null,
-    trend: trendFrom(G4_INTERVALS, 'stable'),
+    trend: trendFrom(G4_INTERVALS, 'stable', 'flat', 'Between $935 and $1,133 in full weeks over 15 evaluated weeks.'),
     observations: [
-      '13 of the 18 eligible weeks are met; 15 are needed to achieve the goal.',
-      '2 more met weeks are needed from the 3 still open (1 awaiting data, 1 in progress, 1 pending).',
-      'Short weeks were prorated: Labor Day week ($800, 4 operating days) and Thanksgiving week ($400, 2 operating days, met with $455).',
+      { tone: 'neutral', text: '2 more successful weeks are needed in the last 3 weeks, including 1 week still awaiting data.' },
+      { tone: 'neutral', text: 'Short weeks were prorated: Labor Day week ($800) and Thanksgiving week ($400, met with $455).' },
     ],
     history: [
       entry('2026-08-05T09:52:00', MARCUS, 'Activated', [{ field: 'Status', from: 'Draft', to: 'Scheduled' }]),
@@ -605,10 +625,9 @@ const G5: Goal = {
     intervals: G5_INTERVALS,
     siteSeries: null,
     siteBreakdown: null,
-    trend: trendFrom(G5_INTERVALS, 'stable'),
+    trend: trendFrom(G5_INTERVALS, 'stable', 'flat', 'Between $476 and $547 in full weeks over 10 evaluated weeks.'),
     observations: [
-      '8 of 10 evaluated weeks met; 10 met weeks (80% of 12) were needed.',
-      'The weeks of Oct 12 and Oct 26 never received data. If both were met the goal would be achieved, so no outcome can be given.',
+      { tone: 'neutral', text: 'Unable to evaluate: 2 weeks are missing data, and 10 met weeks were needed.' },
     ],
     history: [
       entry('2026-11-20T05:30:00', SYSTEM, 'Outcome updated', [{ field: 'Status', from: 'Active', to: 'Unable to Evaluate' }], '2 weeks still awaiting data could change the outcome.'),
@@ -660,17 +679,18 @@ const G6: Goal = {
     trend: {
       isContextOnly: false,
       label: 'improving',
+      direction: 'down',
+      sentence: 'Down 0.8 pts from the week of Oct 1 to the week of Oct 26; lower is better for Waste.',
       points: [
-        { label: 'Oct 1', actual: 7.6, target: { kind: 'value', value: 8 }, isPartial: true },
-        { label: 'Oct 5', actual: 7.3, target: { kind: 'value', value: 8 }, isPartial: false },
-        { label: 'Oct 12', actual: 7.0, target: { kind: 'value', value: 8 }, isPartial: false },
-        { label: 'Oct 19', actual: 6.9, target: { kind: 'value', value: 8 }, isPartial: false },
-        { label: 'Oct 26', actual: 6.8, target: { kind: 'value', value: 8 }, isPartial: false },
+        { label: 'Oct 1', actual: 7.6, target: { kind: 'value', value: 8 }, isPartial: true, inWindow: true },
+        { label: 'Oct 5', actual: 7.3, target: { kind: 'value', value: 8 }, isPartial: false, inWindow: true },
+        { label: 'Oct 12', actual: 7.0, target: { kind: 'value', value: 8 }, isPartial: false, inWindow: true },
+        { label: 'Oct 19', actual: 6.9, target: { kind: 'value', value: 8 }, isPartial: false, inWindow: true },
+        { label: 'Oct 26', actual: 6.8, target: { kind: 'value', value: 8 }, isPartial: false, inWindow: true },
       ],
     },
     observations: [
-      'Finished at 7.1%, 0.9 pts under the 8% limit and 1.5 pts below last October’s 8.6%.',
-      'Jackson Middle (6.4%) and Washington Middle (6.8%) did the most to keep the group under the limit.',
+      { tone: 'favorable', text: 'Achieved: 7.1% finished 0.9 pts under the 8% limit, down from 8.6% last October.' },
     ],
     history: [
       entry('2026-11-04T05:30:00', SYSTEM, 'Outcome updated', [{ field: 'Status', from: 'Active', to: 'Achieved' }]),
@@ -728,8 +748,10 @@ const G7: Goal = {
     intervals: G7_INTERVALS,
     siteSeries: null,
     siteBreakdown: null,
-    trend: trendFrom(G7_INTERVALS, 'stable'),
-    observations: ['3 of 4 months met; every month was required. October (15.6) was 0.4 below the target.'],
+    trend: trendFrom(G7_INTERVALS, 'stable', 'flat', 'Between 15.60 and 16.80 over 4 completed months; only October fell below 16.00.'),
+    observations: [
+      { tone: 'unfavorable', text: 'Not achieved: October (15.60) missed the 16.00 target, and every month was required.' },
+    ],
     history: [
       entry('2026-12-02T05:30:00', SYSTEM, 'Outcome updated', [{ field: 'Status', from: 'Active', to: 'Not Achieved' }]),
       entry('2026-08-10T10:10:00', MARCUS, 'Activated', [{ field: 'Status', from: 'Draft', to: 'Scheduled' }]),
@@ -782,15 +804,17 @@ const G8: Goal = {
     trend: {
       isContextOnly: false,
       label: 'notEnoughData',
+      direction: null,
+      sentence: 'Not enough data to assess a trend: 1 completed month in the window so far.',
       points: [
-        { label: 'Nov 2026', actual: 29.0, target: targetValue(29.5), isPartial: false },
-        { label: 'Dec 2026', actual: 29.4, target: targetValue(29.5), isPartial: true },
+        { label: 'Nov 2026', actual: 29.0, target: targetValue(29.5), isPartial: false, inWindow: true },
+        { label: 'Dec 2026', actual: 29.4, target: targetValue(29.5), isPartial: true, inWindow: true },
+        { label: 'Jan 2027', actual: null, target: targetValue(29.5), isPartial: false, inWindow: true },
       ],
     },
     observations: [
-      'Breakfast participation is 29.1% through Dec 8, 0.4 pts below the 29.5% target, with 51 days left in the window.',
-      'To finish at 29.5%, the rest of the window needs about 29.8% across Elementary Sites.',
-      'Franklin Elementary contributes most to the gap (−0.53 pts).',
+      { tone: 'neutral', text: 'The group needs to average about 29.8% for the rest of the window to finish at 29.5%.' },
+      { tone: 'unfavorable', text: 'Franklin Elementary has the largest negative effect (−0.53 pts) because it serves 27% of volume.' },
     ],
     history: [
       entry(
@@ -800,7 +824,10 @@ const G8: Goal = {
         [{ field: 'Target', from: 'At least 30%', to: 'At least 29.5%' }],
         'Results from Nov 2 were recalculated against the revised target.',
       ),
+      entry('2026-11-18T10:05:00', DANA, 'Edited', [], 'Updated the purpose.'),
       entry('2026-10-20T08:15:00', DANA, 'Activated', [{ field: 'Status', from: 'Draft', to: 'Scheduled' }]),
+      entry('2026-10-16T14:30:00', DANA, 'Edited', [{ field: 'Sites', from: 'Selected Elementary Sites (5)', to: 'Elementary Sites (6)' }]),
+      entry('2026-10-14T09:20:00', DANA, 'Baseline changed', [{ field: 'Baseline period', from: 'SY 2025–26', to: 'Nov 2025 – Jan 2026' }]),
       entry('2026-10-14T09:00:00', DANA, 'Created'),
     ],
     dataRefreshedAt: REFRESHED_TODAY,
@@ -832,12 +859,12 @@ const G9: Goal = {
     intervals: null,
     siteSeries: null,
     siteBreakdown: null,
-    trend: { isContextOnly: false, label: 'notEnoughData', points: [] },
+    trend: { isContextOnly: false, label: 'notEnoughData', direction: null, sentence: 'Available once measurement starts.', points: [] },
     observations: [
-      'Measurement starts Jan 4, 2027, in 26 days.',
-      'The target is $2,680 (5.7%) above last year’s $47,320 for the same window.',
+      { tone: 'neutral', text: 'Observations will be available once measurement starts.' },
     ],
     history: [
+      entry('2026-11-25T14:00:00', MARCUS, 'Bulk updated', [{ field: 'Target', from: 'At least $48,000', to: 'At least $50,000' }], 'Updated with 2 other Revenue goals.'),
       entry('2026-11-19T10:05:00', PRIYA, 'Activated', [{ field: 'Status', from: 'Draft', to: 'Scheduled' }]),
       entry('2026-11-18T13:00:00', PRIYA, 'Created'),
     ],
@@ -873,16 +900,19 @@ const G10: Goal = {
     trend: {
       isContextOnly: false,
       label: 'improving',
+      direction: 'down',
+      sentence: 'Down $2,250 from Aug 31 to Nov 30 over 4 snapshots; lower is better here.',
       points: [
         { label: 'Aug 31', actual: 29100, target: targetValue(25000), isPartial: false },
         { label: 'Sep 30', actual: 28250, target: targetValue(25000), isPartial: false },
         { label: 'Oct 31', actual: 27400, target: targetValue(25000), isPartial: false },
         { label: 'Nov 30', actual: 26850, target: targetValue(25000), isPartial: false },
+        { label: 'Dec 18', actual: null, target: targetValue(25000), isPartial: false, isMeasurementDate: true },
       ],
     },
     observations: [
-      'The latest snapshot (Nov 30) is $26,850, $1,850 above the $25,000 target.',
-      'Inventory value has dropped $2,250 since Aug 31. The result is measured on Dec 18, 2026, in 9 days.',
+      { tone: 'unfavorable', text: 'Inventory needs to drop $1,850 by Dec 18.' },
+      { tone: 'favorable', text: 'It has dropped $2,250 since Aug 31.' },
     ],
     history: [
       entry('2026-08-12T11:10:00', PRIYA, 'Activated', [{ field: 'Status', from: 'Draft', to: 'Scheduled' }]),
@@ -943,8 +973,10 @@ const G11: Goal = {
     intervals: G11_INTERVALS,
     siteSeries: null,
     siteBreakdown: null,
-    trend: trendFrom(G11_INTERVALS, 'stable'),
-    observations: ['All 4 evaluated months were inside the 10–14 day band. December (through Dec 18) also needs to land inside it.'],
+    trend: trendFrom(G11_INTERVALS, 'stable', 'flat', 'Inside the 10–14 day band in all 4 completed months, between 11.8 and 13.9 days.'),
+    observations: [
+      { tone: 'favorable', text: 'All 4 completed months were inside the 10–14 day band; December also needs to land inside it.' },
+    ],
     history: [
       entry('2026-08-12T11:35:00', PRIYA, 'Activated', [{ field: 'Status', from: 'Draft', to: 'Scheduled' }]),
       entry('2026-08-12T11:30:00', PRIYA, 'Created'),
@@ -983,7 +1015,10 @@ const G12: Goal = {
     siteBreakdown: { kind: 'notYetAvailable', reason: 'Available once the goal is active.' },
     trend: null,
     observations: [],
-    history: [entry('2026-12-04T14:20:00', PRIYA, 'Created', [], 'Saved as draft.')],
+    history: [
+      entry('2026-12-07T09:45:00', PRIYA, 'Edited', [{ field: 'Sites', from: 'Hamilton High', to: 'High Sites' }]),
+      entry('2026-12-04T14:20:00', PRIYA, 'Created', [], 'Saved as draft.'),
+    ],
     dataRefreshedAt: null,
   },
 };
@@ -1038,12 +1073,16 @@ const G13: Goal = {
     trend: {
       isContextOnly: false,
       label: 'notEnoughData',
+      direction: null,
+      sentence: 'Not enough data to assess a trend: 2 months were recorded before the goal was cancelled.',
       points: [
         { label: 'Aug 2026', actual: 14.2, target: targetValue(15), isPartial: true },
         { label: 'Sep 2026', actual: 15.6, target: targetValue(15), isPartial: false },
       ],
     },
-    observations: ['Cancelled Oct 15, 2026. Evaluation stopped; the August and September results are kept on record.'],
+    observations: [
+      { tone: 'neutral', text: 'Cancelled Oct 15, 2026: evaluation stopped, and the August and September results are kept on record.' },
+    ],
     history: [
       entry('2026-10-15T13:45:00', DANA, 'Cancelled', [{ field: 'Status', from: 'Active', to: 'Cancelled' }], 'Snack program paused at child care sites.'),
       entry('2026-08-06T08:00:00', DANA, 'Activated', [{ field: 'Status', from: 'Draft', to: 'Scheduled' }]),
@@ -1110,11 +1149,10 @@ const G17: Goal = {
     intervals: G17_INTERVALS,
     siteSeries: null,
     siteBreakdown: null,
-    trend: trendFrom(G17_INTERVALS, 'stable'),
+    trend: trendFrom(G17_INTERVALS, 'stable', 'flat', 'Between 2,031 and 2,142 MEQs in full weeks over 5 completed weeks.'),
     observations: [
-      '5 of 5 evaluated weeks met; every one of the 11 eligible weeks is required, so all 6 remaining weeks must also be met.',
-      'The weeks of Dec 21 and Dec 28 are excluded: winter break has no operating days.',
-      'Thanksgiving week was prorated to 800 MEQs (2 operating days) and met with 845.',
+      { tone: 'neutral', text: 'All 6 remaining weeks must reach 2,000 MEQs; the 2 winter-break weeks are excluded.' },
+      { tone: 'favorable', text: 'All 5 completed weeks met the target, including prorated Thanksgiving week.' },
     ],
     history: [
       entry('2026-10-26T10:40:00', MARCUS, 'Activated', [{ field: 'Status', from: 'Draft', to: 'Scheduled' }]),
@@ -1189,22 +1227,23 @@ const G14: Goal = {
     trend: {
       isContextOnly: false,
       label: 'stable',
+      direction: 'flat',
+      sentence: 'Between 104,330 and 149,220 meals in full months; the total finished at 1,236,410.',
       points: [
-        { label: 'Aug 2025', actual: 64120, target: null, isPartial: true },
-        { label: 'Sep 2025', actual: 139880, target: null, isPartial: false },
-        { label: 'Oct 2025', actual: 149220, target: null, isPartial: false },
-        { label: 'Nov 2025', actual: 124460, target: null, isPartial: false },
-        { label: 'Dec 2025', actual: 104330, target: null, isPartial: false },
-        { label: 'Jan 2026', actual: 131770, target: null, isPartial: false },
-        { label: 'Feb 2026', actual: 133050, target: null, isPartial: false },
-        { label: 'Mar 2026', actual: 125960, target: null, isPartial: false },
-        { label: 'Apr 2026', actual: 139540, target: null, isPartial: false },
-        { label: 'May 2026', actual: 124080, target: null, isPartial: true },
+        { label: 'Aug 2025', actual: 64120, target: null, isPartial: true, inWindow: true },
+        { label: 'Sep 2025', actual: 139880, target: null, isPartial: false, inWindow: true },
+        { label: 'Oct 2025', actual: 149220, target: null, isPartial: false, inWindow: true },
+        { label: 'Nov 2025', actual: 124460, target: null, isPartial: false, inWindow: true },
+        { label: 'Dec 2025', actual: 104330, target: null, isPartial: false, inWindow: true },
+        { label: 'Jan 2026', actual: 131770, target: null, isPartial: false, inWindow: true },
+        { label: 'Feb 2026', actual: 133050, target: null, isPartial: false, inWindow: true },
+        { label: 'Mar 2026', actual: 125960, target: null, isPartial: false, inWindow: true },
+        { label: 'Apr 2026', actual: 139540, target: null, isPartial: false, inWindow: true },
+        { label: 'May 2026', actual: 124080, target: null, isPartial: true, inWindow: true },
       ],
     },
     observations: [
-      'Finished at 1,236,410 meals, 36,410 (3.0%) above the 1,200,000 target.',
-      'Top contributing sites: Franklin Elementary (110,040), Roosevelt High (103,860) and Hamilton High (87,790).',
+      { tone: 'favorable', text: 'Achieved: 1,236,410 meals, 36,410 above the 1,200,000 target.' },
     ],
     history: [
       entry('2026-06-05T05:30:00', SYSTEM, 'Outcome updated', [{ field: 'Status', from: 'Active', to: 'Achieved' }]),
@@ -1221,7 +1260,11 @@ const G15_SITE_ACTUALS: Record<number, number[]> = {
   13: [55.4, 56.1, 54.2, 55.8, 53.9, 55.6, 56.3, 55.1, 56.0, 55.7],
   14: [53.8, 55.9, 54.4, 55.2, 52.7, 54.1, 55.6, 55.0, 56.2, 55.3],
 };
-const G15_SITE_TRENDS: Record<number, TrendLabel> = { 12: 'stable', 13: 'stable', 14: 'improving' };
+const G15_SITE_TRENDS: Record<number, SiteTrendFacts> = {
+  12: ['stable', 'flat', 'Between 54.6% and 58.1% over 10 months.'],
+  13: ['stable', 'flat', 'Between 53.9% and 56.3% over 10 months.'],
+  14: ['improving', 'up', 'Up 1.5 pts from Aug to May over 10 months, though 4 months stayed below 55%.'],
+};
 
 /** G15 (spec §3): Lunch ≥ 55% in ≥ 80% of months, 3 High Sites, Individual, SY 2025–26. Not Achieved (2 of 3 sites met). */
 const G15: Goal = {
@@ -1266,7 +1309,7 @@ const G15: Goal = {
     intervals: null,
     siteSeries: HIGH_THREE.map(siteId => {
       const intervals = sy2526MonthlyRate(55, G15_SITE_ACTUALS[siteId]);
-      return { siteId, siteName: siteName(siteId), intervals, trend: trendFrom(intervals, G15_SITE_TRENDS[siteId]) };
+      return { siteId, siteName: siteName(siteId), intervals, trend: trendFrom(intervals, ...G15_SITE_TRENDS[siteId]) };
     }),
     siteBreakdown: {
       kind: 'individual',
@@ -1278,8 +1321,7 @@ const G15: Goal = {
     },
     trend: null,
     observations: [
-      'Roosevelt High met 9 of 10 months and Madison High met 8 of 10; both met the requirement.',
-      'Hamilton High met 6 of 10 months, 2 short of the 8 required, though it improved in the spring.',
+      { tone: 'unfavorable', text: 'Not achieved: Hamilton High met 6 of 10 months, 2 short of the 8 required.' },
     ],
     history: [
       entry('2026-06-05T05:30:00', SYSTEM, 'Outcome updated', [{ field: 'Status', from: 'Active', to: 'Not Achieved' }]),
@@ -1320,7 +1362,7 @@ const G16: Goal = {
     trend: null,
     observations: [],
     history: [
-      entry('2026-12-07T15:10:00', DANA, 'Cloned from', [{ field: 'Target', from: 'At least 30%', to: 'At least 31%' }], `Cloned from "${G1_STATEMENT}"`),
+      entry('2026-12-07T15:10:00', DANA, 'Cloned from', [{ field: 'Target', from: 'At least 30%', to: 'At least 31%' }], G1_STATEMENT, 'G1'),
     ],
     dataRefreshedAt: null,
   },

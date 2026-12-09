@@ -14,6 +14,7 @@ import type {
   IntervalResult,
   IntervalResultStatus,
   MeasureUnit,
+  RecurringSummary,
   SiteAchievement,
   TargetCondition,
 } from '../types';
@@ -80,6 +81,17 @@ function baselineTile(goal: Goal): SummaryTile {
   return { label: 'Baseline', value: b ? 'Unavailable' : 'Not set', detail: b?.status === 'unavailable' ? b.reason : undefined };
 }
 
+/** "80% · 8 of 10 months" or "Every week · 11 weeks" (Phase 6 review). */
+function requirementTile(goal: Goal, r: RecurringSummary): SummaryTile {
+  const noun = r.intervalNoun;
+  const pattern = goal.definition.pattern;
+  const value =
+    pattern?.kind === 'recurring' && pattern.successRequirement.kind === 'percentOfIntervals'
+      ? `${pattern.successRequirement.percent}% · ${r.requiredCount} of ${r.eligibleCount} ${plural(noun, r.eligibleCount)}`
+      : `Every ${noun} · ${r.eligibleCount} ${plural(noun, r.eligibleCount)}`;
+  return { label: 'Requirement', value };
+}
+
 /** What the Summary section's tile row shows, chosen by card variant (§10.1). */
 export function getSummaryTiles(goal: Goal, today: IsoDate = DEMO_TODAY): SummaryTile[] {
   const unit = goal.definition.measure.unit;
@@ -101,20 +113,20 @@ export function getSummaryTiles(goal: Goal, today: IsoDate = DEMO_TODAY): Summar
     const met: SummaryTile = {
       label: `${capitalize(plural(noun, 2))} met`,
       value: r.evaluatedCount ? `${r.metCount} of ${r.evaluatedCount} (${r.achievedPercent}%)` : 'None evaluated yet',
+      detail: r.awaitingDataCount > 0 ? `${r.awaitingDataCount} awaiting data` : undefined,
+      tone: r.awaitingDataCount > 0 ? 'neutral' : undefined,
     };
+    const requirement = requirementTile(goal, r);
     const outcome = outcomeTile(goal);
-    if (outcome) {
-      const tiles: SummaryTile[] = [met, { label: 'Needed', value: `${r.requiredCount} of ${r.eligibleCount}` }];
-      if (r.awaitingDataCount > 0) tiles.push({ label: 'Awaiting data', value: String(r.awaitingDataCount), tone: 'neutral' });
-      return [...tiles, outcome];
-    }
+    if (outcome) return [met, requirement, outcome];
     const left = getIntervalsLeft(r);
+    const everyInterval = goal.definition.pattern?.kind === 'recurring' && goal.definition.pattern.successRequirement.kind === 'everyInterval';
     return [
       met,
-      { label: 'More needed', value: String(r.stillNeededCount ?? 0), detail: `${left} ${plural(noun, left)} left` },
-      r.awaitingDataCount > 0
-        ? { label: 'Awaiting data', value: String(r.awaitingDataCount), tone: 'neutral' }
-        : { label: 'Needed', value: `${r.requiredCount} of ${r.eligibleCount}` },
+      everyInterval
+        ? { label: 'More needed', value: `All ${left} remaining` }
+        : { label: 'More needed', value: String(r.stillNeededCount ?? 0), detail: `${left} ${plural(noun, left)} left` },
+      requirement,
       timingOrOutcomeTile(goal, today),
     ];
   }
@@ -173,10 +185,10 @@ export function getSummaryTiles(goal: Goal, today: IsoDate = DEMO_TODAY): Summar
         label: ended ? 'Result' : 'Current',
         value: p.actual === null ? '—' : formatGoalValue(p.actual, unit),
         partial: p.isPartial,
-        detail: [p.isPartial && p.throughDate ? `through ${formatGoalMonthDay(p.throughDate)}` : null, gap?.text].filter(Boolean).join(' · ') || undefined,
-        tone: gap ? (gap.favorable ? 'favorable' : 'unfavorable') : undefined,
+        detail: p.isPartial && p.throughDate ? `through ${formatGoalMonthDay(p.throughDate)}` : undefined,
       },
-      targetTile(goal),
+      // The gap sits under the target it is measured against (Phase 6 review).
+      { ...targetTile(goal), detail: gap?.text, tone: gap ? (gap.favorable ? 'favorable' : 'unfavorable') : undefined },
       baselineTile(goal),
       timingOrOutcomeTile(goal, today),
     ];
@@ -202,9 +214,8 @@ export function getSummaryTiles(goal: Goal, today: IsoDate = DEMO_TODAY): Summar
 export function getMeasurementWindowText(goal: Goal): string | null {
   const pattern = goal.definition.pattern;
   if (pattern?.kind !== 'final') return null;
-  return pattern.timing.kind === 'window'
-    ? `Measurement window: ${formatGoalDateRange(pattern.timing.start, pattern.timing.end)}`
-    : `Measured on ${formatGoalDate(pattern.timing.date)}`;
+  // Endpoint goals already show "Measured on" in their tiles.
+  return pattern.timing.kind === 'window' ? `Measurement window: ${formatGoalDateRange(pattern.timing.start, pattern.timing.end)}` : null;
 }
 
 /** "Data as of Dec 9, 2026, 5:30 AM", or null for Drafts (no results). */
@@ -236,6 +247,8 @@ export interface DefinitionAnswer {
   answer: string;
   /** Not answered yet (Drafts): shown as "Not set". */
   missing: boolean;
+  /** Long lists (more than 3 sites) behind an inline "Show sites" toggle. */
+  expandable?: string[];
 }
 
 function describeHowMeasured(goal: Goal): string | null {
@@ -259,10 +272,11 @@ function describeBaseline(goal: Goal): string | null {
   const unit = goal.definition.measure.unit;
   if (!b) return null;
   if (b.status === 'unavailable') return `Unavailable: ${b.reason}`;
-  const siteValues = b.values.filter(v => v.siteId !== null);
+  const siteValues = b.values.filter(v => v.siteId !== null).map(v => v.value).filter((v): v is number => v !== null);
   if (siteValues.length > 0) {
-    const list = siteValues.map(v => `${getSiteById(v.siteId as number)?.siteName ?? v.siteId} ${v.value === null ? 'unavailable' : formatGoalValue(v.value, unit)}`);
-    return `${list.join(', ')} (${b.periodLabel})`;
+    // Individual goals: the per-site values are in the Sites breakdown (Phase 6 review).
+    const range = `${formatGoalValue(Math.min(...siteValues), unit)}–${formatGoalValue(Math.max(...siteValues), unit)}`;
+    return `By site (${range}, ${b.periodLabel}), see Sites breakdown`;
   }
   return getBaselineValueText(goal);
 }
@@ -272,13 +286,15 @@ export function getDefinitionAnswers(goal: Goal): DefinitionAnswer[] {
   const d = goal.definition;
   const answers: Array<[string, string | null]> = [];
   const kpi = getKpiDefinition(d.kpi);
-  // Show the measure only when it adds something to the KPI name ("Lunch: Participation rate (%)", not "MPLH: Meals per labor hour").
-  const letters = (text: string) => text.toLowerCase().replace(/[^a-z]/g, '');
-  const measureAddsInfo = !letters(kpi.name).includes(letters(d.measure.label));
-  answers.push(['What are you measuring?', measureAddsInfo ? `${kpi.name}: ${d.measure.label}` : kpi.name]);
+  answers.push(['What are you measuring?', describeMeasure(kpi.name, d.measure.label)]);
   const count = d.sites.siteIds.length;
   const names = d.sites.siteIds.map(id => getSiteById(id)?.siteName ?? String(id));
-  answers.push(['Which sites?', count === 1 ? names[0] : count <= 6 ? `${d.sites.label} (${count}): ${names.join(', ')}` : `${d.sites.label} (${count} sites)`]);
+  let siteList: string[] | undefined;
+  if (count <= 3) answers.push(['Which sites?', count === 1 ? names[0] : names.join(', ')]);
+  else {
+    answers.push(['Which sites?', `${d.sites.label} (${count})`]);
+    siteList = names;
+  }
   if (count > 1) {
     answers.push([
       'How should the sites be measured?',
@@ -295,7 +311,23 @@ export function getDefinitionAnswers(goal: Goal): DefinitionAnswer[] {
   }
   answers.push(["What's the starting point?", describeBaseline(goal)]);
   answers.push(['Why is this goal important?', d.purpose]);
-  return answers.map(([question, answer]) => ({ question, answer: answer ?? 'Not set', missing: answer === null }));
+  return answers.map(([question, answer]) => ({
+    question,
+    answer: answer ?? 'Not set',
+    missing: answer === null,
+    ...(question === 'Which sites?' && siteList ? { expandable: siteList } : {}),
+  }));
+}
+
+/**
+ * "What are you measuring?": the measure label when it already starts with the KPI name ("Waste (% of food cost)"),
+ * the KPI name alone when the measure adds nothing ("Meal Equivalents (MEQs)"), otherwise both ("Lunch: Participation rate (%)").
+ */
+function describeMeasure(kpiName: string, measureLabel: string): string {
+  const letters = (text: string) => text.toLowerCase().replace(/[^a-z]/g, '');
+  if (letters(kpiName).includes(letters(measureLabel))) return kpiName;
+  if (letters(measureLabel).startsWith(letters(kpiName))) return measureLabel;
+  return `${kpiName}: ${measureLabel}`;
 }
 
 // ─── Sites breakdown (§10.2) ──────────────────────────────────────────────────
@@ -413,50 +445,76 @@ export const INTERVAL_RESULT_LABELS: Record<IntervalResultStatus, string> = {
   excluded: 'Excluded — no operating days',
 };
 
-const DATA_STATUS_LABELS: Record<IntervalResultStatus, string> = {
-  met: 'Complete',
-  notMet: 'Complete',
-  awaitingData: 'Not received',
-  inProgress: 'Partial data',
-  pending: 'Not started',
-  excluded: 'No operating days',
-};
-
 export interface IntervalTableRow {
   key: string;
   label: string;
   dates: string;
-  operatingDays: string;
   target: string;
-  /** "Target adjusted for 2 of 5 operating days"; null when not prorated. */
+  /** "Prorated · 2 of 5 days"; null when not prorated. */
+  proratedTag: string | null;
+  /** Tooltip for the tag: "Target adjusted for 2 of 5 operating days". */
   proratedNote: string | null;
   actual: string;
   result: IntervalResultStatus;
   resultLabel: string;
-  dataStatus: string;
-  /** Extra detail, e.g. "Sales data not received yet" (shown on hover). */
-  note: string | null;
+  /** Small line under the result, only when data status matters: "Sales data not received", "Partial data". */
+  secondary: string | null;
 }
 
 export function getIntervalTableRows(goal: Goal, intervals: readonly IntervalResult[]): IntervalTableRow[] {
   const unit = goal.definition.measure.unit;
-  const pattern = goal.definition.pattern;
-  const noun = pattern?.kind === 'recurring' && pattern.cadence === 'weekly' ? 'week' : 'month';
   const symbol = goal.definition.target?.kind === 'atMost' ? '≤ ' : goal.definition.target?.kind === 'atLeast' ? '≥ ' : '';
   return intervals.map(i => {
     const daysKnown = i.operatingDays !== null && i.fullOperatingDays !== null;
+    const prorated = i.isProrated && daysKnown;
     return {
       key: i.start,
       label: i.label,
       dates: formatGoalDateRange(i.start, i.end),
-      operatingDays: daysKnown ? `${i.operatingDays} of ${i.fullOperatingDays}` : i.isPartial ? `Partial ${noun}` : `Full ${noun}`,
       target: i.result === 'excluded' ? '—' : `${i.target.kind === 'range' ? '' : symbol}${formatIntervalTarget(i.target, unit)}`,
-      proratedNote: i.isProrated && daysKnown ? `Target adjusted for ${i.operatingDays} of ${i.fullOperatingDays} operating days` : null,
+      proratedTag: prorated ? `Prorated · ${i.operatingDays} of ${i.fullOperatingDays} days` : null,
+      proratedNote: prorated ? `Target adjusted for ${i.operatingDays} of ${i.fullOperatingDays} operating days` : null,
       actual: i.actual === null ? '—' : formatGoalValue(i.actual, unit),
       result: i.result,
       resultLabel: INTERVAL_RESULT_LABELS[i.result],
-      dataStatus: DATA_STATUS_LABELS[i.result],
-      note: i.note,
+      secondary: i.result === 'awaitingData' ? (i.note?.replace(/ yet$/, '') ?? 'Data not received') : i.result === 'inProgress' ? 'Partial data' : null,
     };
   });
+}
+
+const COMPLETED: readonly IntervalResultStatus[] = ['met', 'notMet', 'awaitingData'];
+
+/**
+ * Splits interval rows for the table (Phase 6 review): the 6 most recent completed intervals plus the one in
+ * progress are shown; earlier completed ones go behind "Show N earlier", and everything after the in-progress
+ * interval (pending, and any excluded weeks among them) behind "Show N pending".
+ */
+export function splitIntervalRows<T extends { result: IntervalResultStatus }>(rows: readonly T[], recentCount = 6) {
+  let boundary = -1;
+  rows.forEach((r, i) => {
+    if (COMPLETED.includes(r.result) || r.result === 'inProgress') boundary = i;
+  });
+  const past = rows.slice(0, boundary + 1);
+  const upcoming = rows.slice(boundary + 1);
+  const completedIndexes = past.map((r, i) => (COMPLETED.includes(r.result) ? i : -1)).filter(i => i >= 0);
+  const firstRecent = completedIndexes.length > recentCount ? completedIndexes[completedIndexes.length - recentCount] : 0;
+  const earlier = past.slice(0, firstRecent);
+  return {
+    earlier,
+    recent: past.slice(firstRecent),
+    upcoming,
+    earlierCount: earlier.filter(r => COMPLETED.includes(r.result)).length,
+    pendingCount: upcoming.filter(r => r.result === 'pending').length,
+    upcomingExcludedCount: upcoming.filter(r => r.result === 'excluded').length,
+  };
+}
+
+/** Sites table "Still needed": "Can't reach" (tooltip "7 needed, 6 months left") when the site can no longer meet it. */
+export function getStillNeededCell(row: IndividualSiteRow, intervalNoun: 'week' | 'month'): { text: string; title: string | null } {
+  if (row.stillNeededCount === null) return { text: '—', title: null };
+  if (row.achievement === 'cannotMeet') {
+    const left = row.eligibleCount - row.evaluatedCount;
+    return { text: "Can't reach", title: `${row.stillNeededCount} needed, ${left} ${plural(intervalNoun, left)} left` };
+  }
+  return { text: String(row.stillNeededCount), title: null };
 }

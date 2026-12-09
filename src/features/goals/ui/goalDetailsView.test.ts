@@ -13,10 +13,12 @@ import {
   getIndividualTableRows,
   getIntervalTableRows,
   getMeasurementWindowText,
+  getStillNeededCell,
   getSummaryTiles,
   isContributionFavorable,
   nextIndividualSort,
   sortIndividualRows,
+  splitIntervalRows,
 } from './goalDetailsView';
 
 const goal = (id: string): Goal => {
@@ -28,20 +30,22 @@ const tiles = (id: string) => getSummaryTiles(goal(id)).map(t => `${t.label}: ${
 
 describe('summary tiles by variant', () => {
   it('recurring, running (G4)', () => {
-    expect(tiles('G4')).toEqual(['Weeks met: 13 of 15 (87%)', 'More needed: 2 (3 weeks left)', 'Awaiting data: 1', 'Timing: 9 days remaining']);
+    expect(tiles('G4')).toEqual(['Weeks met: 13 of 15 (87%) (1 awaiting data)', 'More needed: 2 (3 weeks left)', 'Requirement: 80% · 15 of 18 weeks', 'Timing: 9 days remaining']);
   });
   it('recurring, every interval, no awaiting data (G17)', () => {
-    expect(tiles('G17')).toEqual(['Weeks met: 5 of 5 (100%)', 'More needed: 6 (6 weeks left)', 'Needed: 11 of 11', 'Timing: 51 days remaining']);
+    expect(tiles('G17')).toEqual(['Weeks met: 5 of 5 (100%)', 'More needed: All 6 remaining', 'Requirement: Every week · 11 weeks', 'Timing: 51 days remaining']);
   });
   it('recurring, completed (G5) and cancelled (G13)', () => {
-    expect(tiles('G5')).toEqual(['Weeks met: 8 of 10 (80%)', 'Needed: 10 of 12', 'Awaiting data: 2', 'Outcome: Unable to evaluate (Ended Nov 6, 2026)']);
-    expect(tiles('G13')).toEqual(['Months met: 1 of 2 (50%)', 'Needed: 10 of 10', 'Outcome: Cancelled (Oct 15, 2026)']);
+    expect(tiles('G5')).toEqual(['Weeks met: 8 of 10 (80%) (2 awaiting data)', 'Requirement: 80% · 10 of 12 weeks', 'Outcome: Unable to evaluate (Ended Nov 6, 2026)']);
+    expect(tiles('G13')).toEqual(['Months met: 1 of 2 (50%)', 'Requirement: Every month · 10 months', 'Outcome: Cancelled (Oct 15, 2026)']);
   });
   it('final rate, open (G8) and completed (G6)', () => {
     const g8 = getSummaryTiles(goal('G8'));
-    expect(g8[0]).toMatchObject({ label: 'Current', value: '29.1%', partial: true, detail: 'through Dec 8 · 0.4 pts short of target', tone: 'unfavorable' });
-    expect(tiles('G8').slice(1)).toEqual(['Target: ≥ 29.5%', 'Baseline: 28.2% (Nov 2025 – Jan 2026)', 'Timing: 51 days remaining']);
-    expect(tiles('G6')).toEqual(['Result: 7.1% (Beat target by 0.9 pts)', 'Target: ≤ 8%', 'Baseline: 8.6% (Oct 2025)', 'Outcome: Achieved (Ended Oct 30, 2026)']);
+    // The gap sits under the Target tile; Current shows the value, Partial and "through" only.
+    expect(g8[0]).toEqual({ label: 'Current', value: '29.1%', partial: true, detail: 'through Dec 8' });
+    expect(g8[1]).toMatchObject({ label: 'Target', value: '≥ 29.5%', detail: '0.4 pts short of target', tone: 'unfavorable' });
+    expect(tiles('G8').slice(2)).toEqual(['Baseline: 28.2% (Nov 2025 – Jan 2026)', 'Timing: 51 days remaining']);
+    expect(tiles('G6')).toEqual(['Result: 7.1%', 'Target: ≤ 8% (Beat target by 0.9 pts)', 'Baseline: 8.6% (Oct 2025)', 'Outcome: Achieved (Ended Oct 30, 2026)']);
   });
   it('before the window (G1, G9) and cumulative total (G14)', () => {
     expect(tiles('G1')).toEqual(['Measurement starts: May 3, 2027', 'Target: ≥ 30%', 'Baseline: 29.4% (SY 2025–26)', 'Timing: 170 days remaining']);
@@ -70,7 +74,7 @@ describe('summary tiles by variant', () => {
 describe('summary notes', () => {
   it('measurement window for final goals only', () => {
     expect(getMeasurementWindowText(goal('G1'))).toBe('Measurement window: May 3–28, 2027');
-    expect(getMeasurementWindowText(goal('G10'))).toBe('Measured on Dec 18, 2026');
+    expect(getMeasurementWindowText(goal('G10'))).toBeNull(); // already in the tiles
     expect(getMeasurementWindowText(goal('G4'))).toBeNull();
   });
   it('data as of, and the Awaiting Data / Unable to Evaluate note when relevant', () => {
@@ -107,7 +111,7 @@ describe('definition answers', () => {
   it('names the measure only when it adds to the KPI name', () => {
     const measuring = (id: string) => getDefinitionAnswers(goal(id))[0].answer;
     expect(measuring('G2')).toBe('Lunch: Participation rate (%)');
-    expect(measuring('G6')).toBe('Waste: Waste (% of food cost)');
+    expect(measuring('G6')).toBe('Waste (% of food cost)');
     expect(measuring('G17')).toBe('Meal Equivalents (MEQs)');
     expect(measuring('G7')).toBe('Meals per Labor Hour (MPLH)');
   });
@@ -162,15 +166,38 @@ describe('combined breakdown', () => {
 });
 
 describe('interval table rows', () => {
-  it('prorated, excluded, partial and full intervals', () => {
+  it('prorated tag, data status only when it matters, excluded rows', () => {
     const g17 = goal('G17');
     const rows = getIntervalTableRows(g17, g17.results.intervals!);
-    const thanksgiving = rows.find(r => r.key === '2026-11-23')!;
-    expect(thanksgiving).toMatchObject({ operatingDays: '2 of 5', target: '≥ 800', proratedNote: 'Target adjusted for 2 of 5 operating days', actual: '845', resultLabel: 'Met' });
-    const excluded = rows.find(r => r.key === '2026-12-21')!;
-    expect(excluded).toMatchObject({ operatingDays: '0 of 5', target: '—', resultLabel: 'Excluded — no operating days', dataStatus: 'No operating days' });
-    expect(rows.find(r => r.key === '2026-11-02')!.operatingDays).toBe('Full week');
-    const g3 = goal('G3');
-    expect(getIntervalTableRows(g3, g3.results.intervals!)[0].operatingDays).toBe('Partial month');
+    expect(rows.find(r => r.key === '2026-11-23')).toMatchObject({
+      target: '≥ 800',
+      proratedTag: 'Prorated · 2 of 5 days',
+      proratedNote: 'Target adjusted for 2 of 5 operating days',
+      actual: '845',
+      resultLabel: 'Met',
+      secondary: null,
+    });
+    expect(rows.find(r => r.key === '2026-12-21')).toMatchObject({ target: '—', resultLabel: 'Excluded — no operating days', secondary: null });
+    expect(rows.find(r => r.key === '2026-12-07')).toMatchObject({ resultLabel: 'In progress', secondary: 'Partial data' });
+    const g4 = goal('G4');
+    expect(getIntervalTableRows(g4, g4.results.intervals!).find(r => r.key === '2026-11-30')).toMatchObject({ resultLabel: 'Awaiting Data', secondary: 'Sales data not received' });
+  });
+
+  it('shows the 6 most recent completed intervals and the one in progress; earlier and pending are hidden', () => {
+    const g4 = goal('G4');
+    const split = splitIntervalRows(getIntervalTableRows(g4, g4.results.intervals!));
+    expect(split.earlierCount).toBe(10);
+    expect(split.recent.map(r => r.key)).toEqual(['2026-10-26', '2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07']);
+    expect(split.pendingCount).toBe(1);
+    const g17 = goal('G17');
+    const s17 = splitIntervalRows(getIntervalTableRows(g17, g17.results.intervals!));
+    expect([s17.earlierCount, s17.recent.length, s17.pendingCount, s17.upcomingExcludedCount]).toEqual([0, 6, 5, 2]);
+  });
+
+  it("individual sites: Can't reach with the numbers on hover", () => {
+    const b = goal('G2').results.siteBreakdown;
+    if (b?.kind !== 'individual') throw new Error('G2');
+    expect(getStillNeededCell(b.rows.find(r => r.siteId === 5)!, 'month')).toEqual({ text: "Can't reach", title: '7 needed, 6 months left' });
+    expect(getStillNeededCell(b.rows.find(r => r.siteId === 3)!, 'month')).toEqual({ text: '5', title: null });
   });
 });

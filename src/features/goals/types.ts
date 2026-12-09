@@ -276,13 +276,31 @@ export interface TrendPoint {
   actual: number | null;
   target: IntervalTarget | null;
   isPartial: boolean;
+  /** Final-result goals: the point falls inside the measurement window (shaded on the chart). */
+  inWindow?: boolean;
+  /** Endpoint goals: the measurement date (marked on the chart; no actual yet). */
+  isMeasurementDate?: boolean;
 }
 
+/**
+ * Trend (§10.4). Recurring goals chart their intervals; `points` is for final-result goals
+ * (monthly or weekly context, snapshots). The label, direction and sentence are precomputed.
+ */
 export interface GoalTrend {
   points: TrendPoint[];
   label: TrendLabel;
+  /** Which way the values moved: drawn with TrendIndicator, colored by whether that is good for this goal. null when there isn't enough data. */
+  direction: 'up' | 'down' | 'flat' | null;
+  /** One plain-language sentence, e.g. "Down 1.6 pts from Sep to Nov over 3 completed months." */
+  sentence: string;
   /** Points are context outside the measurement window, not part of the result (G1). */
   isContextOnly: boolean;
+}
+
+/** One precomputed observation (§10.5), shown with an icon for its tone. */
+export interface GoalObservation {
+  tone: 'favorable' | 'unfavorable' | 'neutral';
+  text: string;
 }
 
 /** Per-site series for individual goals: the drawer asks for one site first (§10). */
@@ -381,6 +399,8 @@ export interface HistoryEntry {
   action: HistoryAction;
   changes: HistoryChange[];
   note: string | null;
+  /** Another goal this entry refers to, e.g. the source of "Cloned from" (links in the drawer). */
+  relatedGoalId: string | null;
 }
 
 /** Everything the engine would calculate, precomputed for the prototype. */
@@ -394,8 +414,8 @@ export interface GoalResults {
   siteBreakdown: SiteBreakdown | null;
   /** Combined/single-site goals. Individual goals use siteSeries[].trend. */
   trend: GoalTrend | null;
-  /** Pre-written observations: remaining gap, required remaining performance, successes still needed, top contributors. */
-  observations: string[];
+  /** 1–3 precomputed observations (§10.5): remaining gap, required performance, successes still needed, top contributors, or the outcome. */
+  observations: GoalObservation[];
   /** Newest first. */
   history: HistoryEntry[];
   /** null for Drafts. */

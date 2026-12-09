@@ -1,11 +1,23 @@
 // NXT-78517 §10.1 Summary and Definition sections of the goal details drawer.
-import React from 'react';
+import React, { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, Pencil } from 'lucide-react';
 import { Pill } from '../../../onboarding/components/ui/primitives';
 import { btnSecondary, btnSm } from '../../../onboarding/components/ui/styles';
 import { InfoTip } from '../../../performanceComparison/components/InfoTip';
 import type { Goal } from '../../types';
-import { getDataAsOfText, getDataStatusNote, getDefinitionAnswers, getMeasurementWindowText, getSummaryTiles, type SummaryTile, type TileTone } from '../../ui/goalDetailsView';
+import { CollapsiblePanel } from '../../../../components/Common/CollapsiblePanel';
+import {
+  getDataAsOfText,
+  getDataStatusNote,
+  getDefinitionAnswers,
+  getMeasurementWindowText,
+  getSummaryTiles,
+  type DefinitionAnswer,
+  type SummaryTile,
+  type TileTone,
+} from '../../ui/goalDetailsView';
+import { getDefinitionSummary } from '../../ui/goalDrawerView';
+import { CollapsedSummary } from './DetailsPart2Panels';
 
 /** Same card look as CollapsiblePanel, for sections that don't collapse. */
 export const SECTION_CLASS = 'bg-white rounded-xl border border-gray-200 shadow-sm p-4 sm:p-5';
@@ -70,25 +82,63 @@ export const DetailsSummary: React.FC<{ goal: Goal }> = ({ goal }) => {
   );
 };
 
-export const DetailsDefinition: React.FC<{ goal: Goal; onEdit: (() => void) | null }> = ({ goal, onEdit }) => (
-  <section aria-label="Definition" className={SECTION_CLASS}>
-    <div className="flex items-center justify-between gap-3">
-      <h3 className={SECTION_TITLE_CLASS}>Definition</h3>
-      {/* Edit opens the guided setup (NXT-78516), only while the goal can be edited. */}
-      {onEdit && (
-        <button type="button" onClick={onEdit} className={`${btnSecondary} ${btnSm}`}>
-          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-          Edit
-        </button>
+/** A Definition answer; long site lists open inline with "Show sites" (Phase 6 review). */
+const DefinitionAnswerText: React.FC<{ answer: DefinitionAnswer }> = ({ answer }) => {
+  const [open, setOpen] = useState(false);
+  if (answer.missing) return <dd className="italic text-gray-400">{answer.answer}</dd>;
+  return (
+    <dd className="text-gray-900">
+      {answer.answer}
+      {answer.expandable && (
+        <>
+          {' · '}
+          <button
+            type="button"
+            onClick={() => setOpen(o => !o)}
+            aria-expanded={open}
+            className="rounded font-medium text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          >
+            {open ? 'Hide sites' : 'Show sites'}
+          </button>
+          {open && <span className="mt-1 block text-gray-700">{answer.expandable.join(', ')}</span>}
+        </>
       )}
-    </div>
-    <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-[minmax(0,15rem)_1fr]">
-      {getDefinitionAnswers(goal).map(a => (
-        <React.Fragment key={a.question}>
-          <dt className="text-gray-500">{a.question}</dt>
-          <dd className={a.missing ? 'italic text-gray-400' : 'text-gray-900'}>{a.answer}</dd>
-        </React.Fragment>
-      ))}
-    </dl>
-  </section>
-);
+    </dd>
+  );
+};
+
+interface DetailsDefinitionProps {
+  goal: Goal;
+  defaultExpanded: boolean;
+  onEdit: (() => void) | null;
+}
+
+export const DetailsDefinition: React.FC<DetailsDefinitionProps> = ({ goal, defaultExpanded, onEdit }) => {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  return (
+    <CollapsiblePanel
+      title="Definition"
+      isExpanded={expanded}
+      onToggle={() => setExpanded(e => !e)}
+      titleAddon={!expanded ? <CollapsedSummary text={getDefinitionSummary(goal)} /> : undefined}
+      actions={
+        // Edit opens the guided setup (NXT-78516), only while the goal can be edited.
+        onEdit ? (
+          <button type="button" onClick={onEdit} className={`${btnSecondary} ${btnSm}`}>
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            Edit
+          </button>
+        ) : undefined
+      }
+    >
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-[minmax(0,15rem)_1fr]">
+        {getDefinitionAnswers(goal).map(a => (
+          <React.Fragment key={a.question}>
+            <dt className="text-gray-500">{a.question}</dt>
+            <DefinitionAnswerText answer={a} />
+          </React.Fragment>
+        ))}
+      </dl>
+    </CollapsiblePanel>
+  );
+};
