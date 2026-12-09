@@ -1,0 +1,33 @@
+# Goals (NXT-78508) — Feature Notes for Claude Code
+
+These notes apply only while working on the Insights Goals prototype. They add to the project CLAUDE.md; they don't replace it. If anything here conflicts with the project CLAUDE.md, stop and ask.
+
+Before working on anything related to Goals, read `docs/goals/goals-spec.md`, the source of truth (screens, rules, mock goal catalog). It condenses the Insights Goals BRD v1.0 and cites BRD sections as (§x.x).
+
+## What this prototype is
+A **UI-only** visual reference for the dev team: full fidelity, hardcoded mock data, no API calls, no real calculations. Every number, status, interval result, trend label, observation and history entry is **precomputed in mock data**. Production replaces the mock service with real APIs and a real calculation engine.
+
+## Ground rules
+- **This is a prototype for developers to re-implement in production.** Write clear, well-named, spec-traceable code. Comment components and non-obvious rules with their story key, e.g. `// NXT-78511 §9 progress by variant`. Story keys: NXT-78505 (page and entry), NXT-78511 (cards), NXT-78516 (add/edit), NXT-78517 (details drawer), NXT-78518 (clone), NXT-78519 (bulk update), NXT-78520 (cancel).
+- **No engine.** There is no proration, achievement, trend or eligibility logic. Results come precomputed from `src/features/goals/data/`. Pure helpers in `src/features/goals/ui/` only *format* precomputed facts (statements, timing labels, units); they never decide outcomes.
+- **The UI reads data only through `goalsMockService`** (`src/features/goals/goalsMockService.ts`). Components never import mock files directly, so the dev team can swap the service for real APIs.
+- **Say "Sites", never "schools"**, in every label, statement and message (spec §1). The existing site registry's plural type names ("High Schools") are not used in Goals UI text.
+- **Explanatory text goes behind an info icon** (`InfoTip`), not as permanent page text: what Awaiting Data means, why a goal is Unable to Evaluate, what recalculation means.
+- **Use only the `insightsFavorable` / `insightsUnfavorable` / `insightsNeutral` tokens** for good/bad, never raw green or red. **Never use color alone**: every state also has a label or icon (§15.2).
+- **No Data is `null`, never `0`.** An unavailable baseline shows "Unavailable" (§6.2).
+- **Don't change existing dashboard behavior or mock data** beyond what the spec calls for (the Goals button in the dashboard header and the overlay it opens).
+- Reuse existing components and patterns before building new ones (see Decisions).
+- **Out of scope:** real calculations, proration logic, trend thresholds, permission enforcement, API integration, persistence across reloads, Scorecards, forecasting, AI analysis (spec §5).
+- Run lint, typecheck and tests before reporting a phase complete.
+- The repo has pre-existing lint and typecheck errors. Don't fix them unless asked, and don't add new ones: report counts for new and touched files only, and confirm they are zero.
+
+## Working style for this feature
+- Work one phase at a time. Don't start the next phase until asked.
+- If the spec is ambiguous, or conflicts with the code, stop and ask rather than guessing.
+- At the end of a phase, summarize what changed (files), what was tested, and any open questions or deviations from the spec.
+
+## Decisions
+- **Shared primitives are imported as-is from their feature folders.** The Onboarding primitives (`ConfirmDialog`, `Drawer`, `StatusChip`, `Pill`, `Tabs`, `EmptyState`, `Notice` from `src/features/onboarding/components/ui/primitives.tsx`, and the button/input class strings in `.../ui/styles.ts`) and `InfoTip` (`src/features/performanceComparison/components/InfoTip.tsx`) are imported directly. Production should promote them to shared components.
+- **The school-year selector is a simple approximation** for switching between the three mock years (SY 2025–26, 2026–27, 2027–28). Production uses its existing school-year picker.
+- **The baseline step and Bulk Update are designed for Goals.** They intentionally do not copy the Benchmark configuration UI (a large KPI-by-site grid). Only the data behind the baseline step comes from existing Benchmark historical-actual logic in production.
+- **Demo "today" is Wednesday, December 9, 2026** (`DEMO_TODAY` in `src/features/goals/data/goalsCalendar.ts`), separate from the Performance Comparison `DEMO_AS_OF_DATE`.
