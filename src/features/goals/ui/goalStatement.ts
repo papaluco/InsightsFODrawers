@@ -10,7 +10,7 @@
 import { getKpiDefinition } from '../../../constants/kpiDefinitions';
 import type { ComparisonKpiKey } from '../../../types/kpiTypes';
 import type { GoalBaseline, GoalDates, GoalMeasure, GoalScope, GoalSites, MeasurementPattern, TargetCondition } from '../types';
-import { formatGoalDate, formatGoalDateRange, formatGoalRange, formatGoalValue } from './goalFormat';
+import { formatGoalDate, formatGoalDateRange, formatGoalRange, formatGoalTarget, formatGoalValue } from './goalFormat';
 
 /** The answers a statement is built from. A full GoalDefinition fits; null = not answered yet. */
 export interface GoalStatementInput {
@@ -61,8 +61,8 @@ function targetPhrase(subject: string, target: TargetCondition, baseline: GoalBa
   if (!hasValue) return `${CHANGE_VERB[target.kind]} ${subject}`;
 
   if (!needsChange(target, baseline)) {
-    if (target.kind === 'atLeast') return `Keep ${subject} at or above ${formatGoalValue(target.value as number, unit)}`;
-    if (target.kind === 'atMost') return `Keep ${subject} at or below ${formatGoalValue(target.value as number, unit)}`;
+    if (target.kind === 'atLeast') return `Keep ${subject} at or above ${formatGoalTarget(target.value as number, unit)}`;
+    if (target.kind === 'atMost') return `Keep ${subject} at or below ${formatGoalTarget(target.value as number, unit)}`;
     return `Keep ${subject} within ${formatGoalRange(target.min as number, target.max as number, unit)}`;
   }
 
@@ -70,9 +70,9 @@ function targetPhrase(subject: string, target: TargetCondition, baseline: GoalBa
   const from = group !== null ? ` from ${formatGoalValue(group, unit)}` : '';
   const condition =
     target.kind === 'atLeast'
-      ? `at least ${formatGoalValue(target.value as number, unit)}`
+      ? `at least ${formatGoalTarget(target.value as number, unit)}`
       : target.kind === 'atMost'
-        ? `at most ${formatGoalValue(target.value as number, unit)}`
+        ? `at most ${formatGoalTarget(target.value as number, unit)}`
         : `within ${formatGoalRange(target.min as number, target.max as number, unit)}`;
   return `${CHANGE_VERB[target.kind]} ${subject}${from} to ${condition}`;
 }

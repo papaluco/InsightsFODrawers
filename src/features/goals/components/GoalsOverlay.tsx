@@ -19,7 +19,8 @@ import {
   sortGoals,
   type GoalFilters,
 } from '../ui/goalList';
-import { GoalCardSkeleton, GoalPlaceholderCard } from './GoalPlaceholderCard';
+import { CARD_VARIANT_LABELS, getCardOutcome, getCardVariant, type GoalCardAction } from '../ui/goalCardView';
+import { GoalCard, GoalCardSkeleton } from './card/GoalCard';
 import { GoalsSelectionBar } from './GoalsSelectionBar';
 import { GoalsStatusSummary } from './GoalsStatusSummary';
 import { GoalsToolbar } from './GoalsToolbar';
@@ -44,11 +45,22 @@ const DEMO_STATES: Array<{ value: DemoPageState; label: string }> = [
   { value: 'loading', label: 'Loading' },
   { value: 'empty', label: 'Empty' },
   { value: 'error', label: 'Error' },
+  { value: 'variants', label: 'Card variants' },
 ];
 
 /**
- * PROTOTYPE ONLY: forces the page's loading, empty and error states (BRD §4.2) so they can be
- * reviewed. Not part of the production design.
+ * PROTOTYPE ONLY: the label above each card on the Card variants page, e.g.
+ * "G6 · SY 2026–27 · a. Final result, rate + i. Completed".
+ */
+function getVariantReviewLabel(goal: Goal): string {
+  const year = getGoalsSchoolYear(goal.definition.schoolYear)?.label ?? '';
+  const extra = goal.state === 'cancelled' ? ' + j. Cancelled' : getCardOutcome(goal.state) ? ' + i. Completed' : '';
+  return `${goal.id} · ${year} · ${CARD_VARIANT_LABELS[getCardVariant(goal)]}${extra}`;
+}
+
+/**
+ * PROTOTYPE ONLY: forces the page's loading, empty and error states (BRD §4.2), or shows every
+ * card variant side by side (Card variants), so they can be reviewed. Not part of the production design.
  */
 const PrototypeStateControl: React.FC<{ value: DemoPageState; onChange: (value: DemoPageState) => void; raised: boolean }> = ({ value, onChange, raised }) => (
   <div
@@ -83,6 +95,9 @@ const GoalsPageContent: React.FC = () => {
   /** Selected goal ids. Kept while filters change, including goals the filters hide. */
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const { state, retry } = useGoals(schoolYear, demoState);
+  /** PROTOTYPE ONLY: the Card variants review page (all 17 goals, labeled). */
+  const isVariantsReview = demoState === 'variants';
+  const showSelection = selectionMode && !isVariantsReview;
 
   const goals = useMemo<Goal[]>(() => (state.status === 'ready' ? state.goals : []), [state]);
   const visibleGoals = useMemo(() => sortGoals(filterGoals(goals, filters)), [goals, filters]);
@@ -119,6 +134,23 @@ const GoalsPageContent: React.FC = () => {
     setSelectedIds([]);
   };
   const openGoal = useCallback(() => showToast('Details drawer comes in a later phase'), [showToast]);
+  // Actions menu (NXT-78511): View details opens the drawer (later phase); the rest are later phases too.
+  const handleAction = useCallback(
+    (_goal: Goal, action: GoalCardAction) => (action === 'view' ? openGoal() : showToast(LATER_PHASE)),
+    [openGoal, showToast],
+  );
+  const continueSetup = useCallback(() => showToast(LATER_PHASE), [showToast]);
+  const renderCard = (goal: Goal) => (
+    <GoalCard
+      goal={goal}
+      selectionMode={showSelection}
+      isSelected={showSelection && selectedIds.includes(goal.id)}
+      onOpen={openGoal}
+      onToggleSelected={toggleSelected}
+      onAction={handleAction}
+      onContinueSetup={continueSetup}
+    />
+  );
 
   let body: React.ReactNode;
   if (state.status === 'loading') {
@@ -147,6 +179,17 @@ const GoalsPageContent: React.FC = () => {
         />
       </div>
     );
+  } else if (isVariantsReview) {
+    body = (
+      <div className={GRID}>
+        {goals.map(goal => (
+          <div key={goal.id} className="flex flex-col gap-1.5">
+            <p className="text-[11px] font-semibold text-amber-800">{getVariantReviewLabel(goal)}</p>
+            <div className="flex-1">{renderCard(goal)}</div>
+          </div>
+        ))}
+      </div>
+    );
   } else if (goals.length === 0) {
     body = (
       <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -170,14 +213,7 @@ const GoalsPageContent: React.FC = () => {
     body = (
       <div className={GRID}>
         {visibleGoals.map(goal => (
-          <GoalPlaceholderCard
-            key={goal.id}
-            goal={goal}
-            selectionMode={selectionMode}
-            isSelected={selectedIds.includes(goal.id)}
-            onOpen={openGoal}
-            onToggleSelected={toggleSelected}
-          />
+          <React.Fragment key={goal.id}>{renderCard(goal)}</React.Fragment>
         ))}
       </div>
     );
@@ -188,17 +224,24 @@ const GoalsPageContent: React.FC = () => {
       <div className="flex-1 overflow-y-auto bg-gray-50">
         {/* pb-20 keeps the last row clear of the bottom-left prototype control. */}
         <div className="mx-auto flex max-w-[1400px] flex-col gap-5 px-4 pt-6 pb-20 sm:px-6 lg:px-8">
-          <GoalsToolbar
-            schoolYear={schoolYear}
-            onSchoolYearChange={changeSchoolYear}
-            goals={goals}
-            filters={filters}
-            onFiltersChange={setFilters}
-            selectionMode={selectionMode}
-            onToggleSelectionMode={() => (selectionMode ? exitSelectionMode() : setSelectionMode(true))}
-            onCloneAll={() => showToast(LATER_PHASE)}
-          />
-          {state.status === 'ready' && (
+          {isVariantsReview ? (
+            <div className="rounded-lg border border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <span className="font-semibold">Prototype review: card variants.</span> All 17 goals from SY 2025–26, 2026–27 and 2027–28, labeled by
+              spec number and variant. Choose Normal in the Prototype control to return to the page.
+            </div>
+          ) : (
+            <GoalsToolbar
+              schoolYear={schoolYear}
+              onSchoolYearChange={changeSchoolYear}
+              goals={goals}
+              filters={filters}
+              onFiltersChange={setFilters}
+              selectionMode={selectionMode}
+              onToggleSelectionMode={() => (selectionMode ? exitSelectionMode() : setSelectionMode(true))}
+              onCloneAll={() => showToast(LATER_PHASE)}
+            />
+          )}
+          {state.status === 'ready' && !isVariantsReview && (
             <GoalsStatusSummary
               counts={countGoalsByState(summaryGoals)}
               selectedStatuses={filters.statuses}
@@ -210,7 +253,7 @@ const GoalsPageContent: React.FC = () => {
         </div>
       </div>
 
-      {selectionMode && (
+      {showSelection && (
         <GoalsSelectionBar
           selectedCount={selectedGoals.length}
           hiddenCount={hiddenSelectedCount}
@@ -225,7 +268,7 @@ const GoalsPageContent: React.FC = () => {
         />
       )}
 
-      <PrototypeStateControl value={demoState} onChange={setDemoState} raised={selectionMode} />
+      <PrototypeStateControl value={demoState} onChange={setDemoState} raised={showSelection} />
     </>
   );
 };

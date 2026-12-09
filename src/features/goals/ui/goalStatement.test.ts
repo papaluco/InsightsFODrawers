@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MOCK_GOALS } from '../data/mockGoals';
 import { buildGoalStatement } from './goalStatement';
 import { getGoalTimingLabel } from './goalTiming';
-import { formatGoalDateRange, formatGoalValue, formatNeeded } from './goalFormat';
+import { formatGoalAmount, formatGoalDateRange, formatGoalRange, formatGoalTarget, formatGoalValue, formatNeeded } from './goalFormat';
 
 const goal = (id: string) => {
   const found = MOCK_GOALS.find(g => g.id === id);
@@ -18,7 +18,7 @@ describe('buildGoalStatement', () => {
     G4: 'Increase Revenue from $940 to at least $1,000 per week in at least 80% of weeks during Aug 17 – Dec 18, 2026 at Roosevelt High',
     G5: 'Increase A La Carte sales from $462 to at least $500 per week in at least 80% of weeks during Aug 17 – Nov 6, 2026 at Adams Middle',
     G6: 'Reduce Waste from 8.6% to at most 8% during Oct 1–30, 2026 across Middle Sites',
-    G7: 'Increase MPLH from 15.8 to at least 16.0 every month during Aug 17 – Nov 30, 2026 at Hamilton High',
+    G7: 'Increase MPLH from 15.80 to at least 16.00 every month during Aug 17 – Nov 30, 2026 at Hamilton High',
     G8: 'Increase Breakfast participation from 28.2% to at least 29.5% during Nov 2, 2026 – Jan 29, 2027 across Elementary Sites',
     G9: 'Increase Revenue from $47,320 to at least $50,000 during Jan 4 – May 28, 2027 at Jackson Middle',
     G10: 'Reduce Inventory value from $28,400 to at most $25,000 on Dec 18, 2026 at District Central Office',
@@ -79,10 +79,13 @@ describe('getGoalTimingLabel (DEMO_TODAY = Dec 9, 2026)', () => {
 describe('goal formatting', () => {
   it('formats values in their units', () => {
     expect(formatGoalValue(29.4, 'percent')).toBe('29.4%');
-    expect(formatGoalValue(30, 'percent')).toBe('30%');
+    expect(formatGoalValue(30, 'percent')).toBe('30.0%');
+    expect(formatGoalTarget(30, 'percent')).toBe('30%');
+    expect(formatGoalRange(10, 14, 'days')).toBe('10–14 days');
+    expect(formatGoalAmount(-0.4, 'percent')).toBe('0.4 pts');
     expect(formatGoalValue(1850, 'dollars')).toBe('$1,850');
     expect(formatGoalValue(1236410, 'count')).toBe('1,236,410');
-    expect(formatGoalValue(16, 'mplh')).toBe('16.0');
+    expect(formatGoalValue(16, 'mplh')).toBe('16.00');
     expect(formatGoalValue(12.1, 'days')).toBe('12.1 days');
     expect(formatNeeded(10, 12)).toBe('10 of 12 needed');
   });
