@@ -35,3 +35,6 @@ A **UI-only** visual reference for the dev team: full fidelity, hardcoded mock d
 
 ## Known prototype gaps
 - `DemoSchoolSelector` (the Sites filter) says "All Schools" / "N Schools Selected" and its menu rows aren't keyboard-accessible. Production uses its real site picker, so this is intentionally not fixed in the prototype.
+
+## Known issues outside Goals
+- Performance Comparison's Site Drivers drawer (`src/features/performanceComparison/components/SiteDriversDrawer.tsx`) transitions `visibility` on open, so the element is still hidden in the first frame and its focus-on-open (`closeButtonRef.current?.focus()`) silently fails. Goals fixed the same pattern by transitioning visibility only on close. Intentionally left alone here; fix it in Performance Comparison.

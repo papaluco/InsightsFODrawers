@@ -1,9 +1,8 @@
 // NXT-78511 §9 card progress by variant (goals spec §2.3). No generic percent-complete bar.
 // Renders precomputed facts; wording comes from ui/goalCardView.ts.
 import React from 'react';
-import { AlertCircle, Ban, CalendarClock, CheckCircle2, Clock, HelpCircle, MinusCircle, XCircle, type LucideIcon } from 'lucide-react';
+import { AlertCircle, CalendarClock, CheckCircle2, Clock, MinusCircle, XCircle, type LucideIcon } from 'lucide-react';
 import { Pill } from '../../../onboarding/components/ui/primitives';
-import { InfoTip } from '../../../performanceComparison/components/InfoTip';
 import type { Goal, GoalProgress, SiteAchievement } from '../../types';
 import {
   describePattern,
@@ -11,18 +10,19 @@ import {
   getBaselineText,
   getBaselineValueText,
   getCannotMeetLine,
-  getCardOutcome,
   getGapText,
   getIndividualHeadline,
+  getRangeGapText,
   getRangeLine,
   getRecurringLines,
-  getUnableToEvaluateNote,
+  getRequirementLine,
+  perIntervalSuffix,
   shouldShowIntervalStrip,
   SITE_ACHIEVEMENT_LABELS,
   type CardVariant,
 } from '../../ui/goalCardView';
 import { formatGoalDate, formatGoalMonthDay, formatGoalTarget, formatGoalValue, formatNeeded } from '../../ui/goalFormat';
-import { FactLine, GapLine, GoalScale, IntervalStrip } from './GoalCardParts';
+import { FactLine, GapLine, GoalScale, IntervalStripWithLegend } from './GoalCardParts';
 
 type ProgressOf<V extends GoalProgress['variant']> = Extract<GoalProgress, { variant: V }>;
 
@@ -47,8 +47,8 @@ function groupBaseline(goal: Goal): number | null {
 
 /** "Target ≥ $1,000 per week · Baseline $940 (Same weeks, SY 2025–26)". Shown on every non-draft card (§9). */
 const TargetAndBaseline: React.FC<{ goal: Goal }> = ({ goal }) => {
-  const { target, pattern, measure } = goal.definition;
-  const perInterval = pattern?.kind === 'recurring' && measure.aggregation === 'total' ? (pattern.cadence === 'weekly' ? ' per week' : ' per month') : '';
+  const { target, measure } = goal.definition;
+  const perInterval = perIntervalSuffix(goal);
   const baseline = getBaselineText(goal);
   const reason = goal.definition.baseline?.status === 'unavailable' ? goal.definition.baseline.reason : undefined;
   return (
@@ -62,6 +62,13 @@ const TargetAndBaseline: React.FC<{ goal: Goal }> = ({ goal }) => {
       {baseline}
     </FactLine>
   );
+};
+
+/** "2 more successful weeks needed · 3 weeks left", "Every week must meet the target", "Each site needs 8 of 10 months". None once ended. */
+const RequirementLine: React.FC<{ goal: Goal }> = ({ goal }) => {
+  const line = getRequirementLine(goal);
+  if (!line) return null;
+  return <p className={`text-xs ${line.favorable === false ? 'font-medium text-insightsUnfavorable' : 'text-gray-600'}`}>{line.text}</p>;
 };
 
 const MeasurementStarts: React.FC<{ date: string }> = ({ date }) => (
@@ -185,18 +192,18 @@ const Recurring: React.FC<{ goal: Goal }> = ({ goal }) => {
   return (
     <>
       {shouldShowIntervalStrip(intervals) && (
-        <IntervalStrip intervals={intervals!} unit={goal.definition.measure.unit} condition={goal.definition.target?.kind ?? 'atLeast'} />
+        <IntervalStripWithLegend intervals={intervals!} unit={goal.definition.measure.unit} condition={goal.definition.target?.kind ?? 'atLeast'} />
       )}
-      <p className="text-sm font-medium text-gray-800">{lines.evaluated}</p>
-      <p className="flex flex-wrap items-center gap-x-2 text-xs text-gray-600">
-        <span>{lines.needed}</span>
+      <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-gray-800">
+        <span>{lines.evaluated}</span>
         {lines.awaiting && (
-          <span className="inline-flex items-center gap-1 text-insightsNeutral">
+          <span className="inline-flex items-center gap-1 text-xs font-normal text-insightsNeutral">
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
             {lines.awaiting}
           </span>
         )}
       </p>
+      <RequirementLine goal={goal} />
     </>
   );
 };
@@ -207,9 +214,10 @@ const Range: React.FC<{ goal: Goal }> = ({ goal }) => {
   const { target, pattern, measure } = goal.definition;
   const intervals = goal.results.intervals;
   const band = target?.kind === 'range' && target.min !== null && target.max !== null ? { min: target.min, max: target.max } : null;
+  const bandGap = band && p.latestActual !== null ? getRangeGapText(p.latestActual, band.min, band.max, measure.unit) : null;
   return (
     <>
-      {shouldShowIntervalStrip(intervals) && <IntervalStrip intervals={intervals!} unit={measure.unit} condition="range" />}
+      {shouldShowIntervalStrip(intervals) && <IntervalStripWithLegend intervals={intervals!} unit={measure.unit} condition="range" />}
       {target && <p className="text-sm font-medium text-gray-800">{getRangeLine(target, pattern, p.recurring, measure.unit)}</p>}
       {p.latestActual !== null && (
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-gray-600">
@@ -217,10 +225,10 @@ const Range: React.FC<{ goal: Goal }> = ({ goal }) => {
             Latest {formatGoalValue(p.latestActual, measure.unit)}
             {p.latestPeriodLabel && ` (${p.latestPeriodLabel})`}
           </span>
-          {p.isInsideBand !== null && (
-            <span className={`inline-flex items-center gap-1 font-medium ${p.isInsideBand ? 'text-insightsFavorable' : 'text-insightsUnfavorable'}`}>
-              {p.isInsideBand ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : <XCircle className="h-3.5 w-3.5" aria-hidden="true" />}
-              {p.isInsideBand ? 'Inside band' : 'Outside band'}
+          {bandGap && (
+            <span className={`inline-flex items-center gap-1 font-medium ${bandGap.favorable ? 'text-insightsFavorable' : 'text-insightsUnfavorable'}`}>
+              {bandGap.favorable ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : <XCircle className="h-3.5 w-3.5" aria-hidden="true" />}
+              {bandGap.text}
             </span>
           )}
         </p>
@@ -230,9 +238,10 @@ const Range: React.FC<{ goal: Goal }> = ({ goal }) => {
           baseline={groupBaseline(goal)}
           band={{ ...band, label: formatTargetCondition(target!, measure.unit) }}
           actual={p.latestActual}
-          actualFavorable={p.isInsideBand}
+          actualFavorable={bandGap?.favorable ?? null}
         />
       )}
+      <RequirementLine goal={goal} />
     </>
   );
 };
@@ -264,17 +273,13 @@ const RecurringIndividual: React.FC<{ goal: Goal }> = ({ goal }) => {
           );
         })}
       </ul>
-      <p className="flex flex-wrap items-center gap-x-2 text-xs text-gray-600">
-        <span>
-          {formatNeeded(p.requiredCountPerSite, p.eligibleCountPerSite)} per site
-        </span>
-        {cannot && (
-          <span className="inline-flex items-center gap-1 font-medium text-insightsUnfavorable">
-            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            {cannot}
-          </span>
-        )}
-      </p>
+      {cannot && (
+        <p className="flex items-center gap-1 text-xs font-medium text-insightsUnfavorable">
+          <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+          {cannot}
+        </p>
+      )}
+      <RequirementLine goal={goal} />
     </>
   );
 };
@@ -322,44 +327,12 @@ const Draft: React.FC<{ goal: Goal; onContinueSetup: () => void }> = ({ goal, on
   );
 };
 
-const OUTCOME_STYLE = {
-  achieved: { icon: CheckCircle2, className: 'text-insightsFavorable' },
-  notAchieved: { icon: XCircle, className: 'text-insightsUnfavorable' },
-  unableToEvaluate: { icon: HelpCircle, className: 'text-insightsNeutral' },
-} as const;
-
-/** i. Completed: outcome line with an icon; Unable to Evaluate explains itself behind an InfoTip. */
-const OutcomeLine: React.FC<{ goal: Goal }> = ({ goal }) => {
-  const outcome = getCardOutcome(goal.state);
-  if (!outcome) return null;
-  const { icon: Icon, className } = OUTCOME_STYLE[outcome.kind];
-  return (
-    <p className={`flex items-center gap-1.5 text-sm font-semibold ${className}`}>
-      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-      {outcome.label}
-      {outcome.kind === 'unableToEvaluate' && (
-        <span data-card-ignore className="inline-flex">
-          <InfoTip label="Why this goal is unable to evaluate" text={getUnableToEvaluateNote(goal)} />
-        </span>
-      )}
+/** j. Cancelled: the reason stays readable (the date is in the footer); the results through cancellation are muted. */
+const CancelReason: React.FC<{ goal: Goal }> = ({ goal }) =>
+  goal.cancellation?.reason ? (
+    <p className="line-clamp-1 text-xs text-gray-600" title={goal.cancellation.reason}>
+      Reason: {goal.cancellation.reason}
     </p>
-  );
-};
-
-/** j. Cancelled: date and reason stay readable; the results through cancellation are muted. */
-const CancelledLine: React.FC<{ goal: Goal }> = ({ goal }) =>
-  goal.cancellation ? (
-    <div className="space-y-0.5">
-      <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-700">
-        <Ban className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
-        Cancelled {formatGoalDate(goal.cancellation.cancelledOn)}
-      </p>
-      {goal.cancellation.reason && (
-        <p className="line-clamp-1 text-xs text-gray-600" title={goal.cancellation.reason}>
-          {goal.cancellation.reason}
-        </p>
-      )}
-    </div>
   ) : null;
 
 interface GoalCardProgressProps {
@@ -394,9 +367,9 @@ export const GoalCardProgress: React.FC<GoalCardProgressProps> = ({ goal, varian
   const cancelled = goal.state === 'cancelled';
   return (
     <>
-      {cancelled && <CancelledLine goal={goal} />}
+      {cancelled && <CancelReason goal={goal} />}
+      {/* i. Completed goals carry their outcome on the status chip (Phase 5 review), so no outcome line here. */}
       <div className={`flex flex-col gap-2 ${cancelled ? 'opacity-60' : ''}`}>{body}</div>
-      <OutcomeLine goal={goal} />
       <TargetAndBaseline goal={goal} />
     </>
   );

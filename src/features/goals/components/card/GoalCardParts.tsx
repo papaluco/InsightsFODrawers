@@ -2,6 +2,7 @@
 // Status is never shown by color alone: every square has an icon or shape, every line has an icon or text (§15.2).
 import React from 'react';
 import { AlertTriangle, Check, CheckCircle2, Clock, Slash, X, type LucideIcon } from 'lucide-react';
+import { InfoTip } from '../../../performanceComparison/components/InfoTip';
 import type { IntervalResult, IntervalResultStatus, MeasureUnit, TargetCondition } from '../../types';
 import { getIntervalTooltip, getScaleDomain, scalePosition } from '../../ui/goalCardView';
 
@@ -29,6 +30,50 @@ export const IntervalStrip: React.FC<{ intervals: IntervalResult[]; unit: Measur
       );
     })}
   </ul>
+);
+
+const LEGEND_ORDER: Array<[IntervalResultStatus, string]> = [
+  ['met', 'Met'],
+  ['notMet', 'Not met'],
+  ['awaitingData', 'Awaiting data'],
+  ['inProgress', 'In progress'],
+  ['pending', 'Pending'],
+  ['excluded', 'Excluded (no operating days)'],
+];
+
+/** One legend square, drawn exactly like the strip's. */
+const LegendSquare: React.FC<{ status: IntervalResultStatus }> = ({ status }) => {
+  const { className, icon: Icon } = SQUARE_STYLE[status];
+  return (
+    <span className={`relative flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden rounded-[3px] border bg-white ${className}`} aria-hidden="true">
+      {Icon && <Icon className="h-3 w-3" strokeWidth={3} />}
+      {status === 'inProgress' && <span className="absolute inset-y-0 left-0 w-1/2 bg-gray-300" />}
+    </span>
+  );
+};
+
+/** Strip legend (Phase 5 review), shown behind an info icon so it never takes space on the card. */
+export const IntervalLegend: React.FC = () => (
+  <span className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+    {LEGEND_ORDER.map(([status, label]) => (
+      <span key={status} className="flex items-center gap-1.5">
+        <LegendSquare status={status} />
+        {label}
+      </span>
+    ))}
+  </span>
+);
+
+/** The strip with its legend InfoTip first, so the tooltip opens across the card rather than past its edge. */
+export const IntervalStripWithLegend: React.FC<{ intervals: IntervalResult[]; unit: MeasureUnit; condition: TargetCondition['kind'] }> = props => (
+  <div className="flex items-start gap-1.5">
+    <span data-card-ignore className="inline-flex pt-px">
+      <InfoTip label="What the squares mean">
+        <IntervalLegend />
+      </InfoTip>
+    </span>
+    <IntervalStrip {...props} />
+  </div>
 );
 
 interface GoalScaleProps {

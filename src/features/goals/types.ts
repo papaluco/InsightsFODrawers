@@ -310,6 +310,8 @@ export interface IndividualSiteRow {
   /** Met intervals this site needs, of its eligible intervals: "8 of 10 needed". */
   requiredCount: number;
   eligibleCount: number;
+  /** More met intervals this site needs while the goal runs; null once it has ended. */
+  stillNeededCount: number | null;
   achievement: SiteAchievement;
 }
 
@@ -322,6 +324,8 @@ export interface CombinedSiteRow {
   /** Share of the group's volume (rates) or of the group total (totals), in %. */
   shareOfGroupPercent: number;
   actual: number | null;
+  /** Site actual − target, in the measure's units (percentage points for %). null for totals. */
+  differenceFromTarget: number | null;
   /**
    * The site's part of the group's distance from the target, in the measure's units:
    * share × (site actual − target). Rows add up to the group's difference. null for totals.
@@ -329,17 +333,27 @@ export interface CombinedSiteRow {
   contributionToGap: number | null;
 }
 
+/** One period of a combined breakdown: goal to date, one completed interval, or the measurement window (§10.2). */
+export interface CombinedBreakdownPeriod {
+  id: string;
+  /** "Goal to date (Aug 17 – Nov 30)", "Oct 2026", "Measurement window (Oct 1–30, 2026)". */
+  label: string;
+  groupActual: number;
+  target: number;
+  rows: CombinedSiteRow[];
+}
+
 export type SiteBreakdown =
   | { kind: 'individual'; rows: IndividualSiteRow[] }
   | {
       kind: 'combined';
-      /** The period the rows cover, e.g. "Oct 2026, the most recent month not met". */
-      periodLabel: string;
-      groupActual: number;
-      target: number;
+      /** What a row's volume is, e.g. "Eligible student-days", "Food cost ($)", "Meals served". */
       volumeLabel: string;
-      rows: CombinedSiteRow[];
+      /** The period the drawer shows first. */
+      defaultPeriodId: string;
+      periods: CombinedBreakdownPeriod[];
     }
+  /** Multi-site goals without results yet (before the window, Drafts). */
   | { kind: 'notYetAvailable'; reason: string };
 
 export type HistoryAction =

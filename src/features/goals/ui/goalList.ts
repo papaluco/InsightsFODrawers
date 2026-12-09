@@ -4,10 +4,11 @@
  * They don't calculate goal results.
  */
 
-import { getKpiDefinition, KPI_DEFINITIONS } from '../../../constants/kpiDefinitions';
+import { KPI_DEFINITIONS } from '../../../constants/kpiDefinitions';
 import { ALL_SITES_ID, resolveSiteScope, type SiteSelection } from '../../../data/siteRegistry';
 import type { ComparisonKpiKey } from '../../../types/kpiTypes';
 import type { Goal, GoalState } from '../types';
+import { getGoalKpiSubject } from './goalStatement';
 
 /** Lifecycle labels (§8.1). */
 export const GOAL_STATE_LABELS: Record<GoalState, string> = {
@@ -105,7 +106,7 @@ export function getBulkUpdateEligibility(goal: Goal): BulkUpdateEligibility {
 
 /** Short name for a goal in lists and tooltips: "Lunch participation, All Sites". */
 export function getGoalShortName(goal: Goal): string {
-  return `${getKpiDefinition(goal.definition.kpi).descriptionSubject}, ${goal.definition.sites.label}`;
+  return `${getGoalKpiSubject(goal.definition.kpi)}, ${goal.definition.sites.label}`;
 }
 
 /**

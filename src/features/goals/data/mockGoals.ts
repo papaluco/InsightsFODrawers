@@ -17,6 +17,7 @@ import { addDays, type IsoDate } from '../../../utils/dateOnly';
 import { ALL_SITES_ID, DEMO_SITES, getSiteById, getSiteIdsForType, SITE_TYPE_IDS } from '../../../data/siteRegistry';
 import type {
   BaselineValue,
+  CombinedBreakdownPeriod,
   CombinedSiteRow,
   Goal,
   GoalDefinition,
@@ -113,13 +114,43 @@ function individualRow(
   evaluatedCount: number,
   requiredCount: number,
   eligibleCount: number,
+  stillNeededCount: number | null,
   achievement: SiteAchievement,
 ): IndividualSiteRow {
-  return { siteId, siteName: siteName(siteId), baseline, actual, metCount, evaluatedCount, requiredCount, eligibleCount, achievement };
+  return { siteId, siteName: siteName(siteId), baseline, actual, metCount, evaluatedCount, requiredCount, eligibleCount, stillNeededCount, achievement };
 }
 
-function combinedRow(siteId: number, volume: number, shareOfGroupPercent: number, actual: number | null, contributionToGap: number | null): CombinedSiteRow {
-  return { siteId, siteName: siteName(siteId), volume, shareOfGroupPercent, actual, contributionToGap };
+const round = (value: number, decimals: number) => Number(value.toFixed(decimals));
+
+/**
+ * MOCK GENERATION ONLY: one combined-breakdown period from literal [siteId, volume, actual] rows.
+ * Share, difference and contribution are derived here so the mock rows always add up; in production
+ * the engine returns them. Totals goals (`totals: true`) have no per-site difference or contribution.
+ */
+function combinedPeriod(
+  id: string,
+  label: string,
+  target: number,
+  groupActual: number,
+  rows: Array<[number, number, number]>,
+  totals = false,
+): CombinedBreakdownPeriod {
+  const totalVolume = rows.reduce((sum, [, volume]) => sum + volume, 0);
+  return {
+    id,
+    label,
+    groupActual,
+    target,
+    rows: rows.map(([siteId, volume, actual]): CombinedSiteRow => ({
+      siteId,
+      siteName: siteName(siteId),
+      volume,
+      shareOfGroupPercent: round((volume / totalVolume) * 100, 1),
+      actual,
+      differenceFromTarget: totals ? null : round(actual - target, 2),
+      contributionToGap: totals ? null : round((volume / totalVolume) * (actual - target), 2),
+    })),
+  };
 }
 
 function entry(at: string, actor: string, action: HistoryEntry['action'], changes: HistoryEntry['changes'] = [], note: string | null = null): HistoryEntry {
@@ -247,7 +278,7 @@ const G1: Goal = {
     progress: { variant: 'finalRate', actual: null, isPartial: false, throughDate: null, differenceFromTarget: null },
     intervals: null,
     siteSeries: null,
-    siteBreakdown: { kind: 'notYetAvailable', reason: 'Site contributions appear once the measurement window starts on May 3, 2027.' },
+    siteBreakdown: { kind: 'notYetAvailable', reason: 'Available when measurement starts (May 3, 2027).' },
     // Monthly context Aug–Nov, labeled as context: not part of the result.
     trend: {
       isContextOnly: true,
@@ -283,6 +314,12 @@ const G2_SITE_MONTHS: Record<number, Array<[number, IntervalResultStatus]>> = {
   5: [[59.4, 'notMet'], [60.9, 'met'], [57.0, 'notMet'], [59.3, 'notMet']],
 };
 const G2_SITE_TRENDS: Record<number, TrendLabel> = { 1: 'stable', 2: 'stable', 3: 'stable', 4: 'stable', 5: 'worsening' };
+
+/** G3 site rows for a period: eligible students × operating days (Aug 11, Sep 21, Oct 22, Nov 18; 72 to date), and the sites' actuals in site order 1–5. */
+const G3_STUDENTS: Record<number, number> = { 1: 420, 2: 380, 3: 210, 4: 450, 5: 640 };
+function g3Rows(operatingDays: number, actuals: number[]): Array<[number, number, number]> {
+  return ELEMENTARY_FIVE.map((siteId, i) => [siteId, G3_STUDENTS[siteId] * operatingDays, actuals[i]]);
+}
 
 /** G2 (spec §3, BRD §14.2): Lunch ≥ 60% in ≥ 80% of months, 5 Elementary Sites, Individual. Active. */
 const G2: Goal = {
@@ -335,13 +372,13 @@ const G2: Goal = {
     siteBreakdown: {
       kind: 'individual',
       rows: [
-        individualRow(1, 61.8, 62.4, 4, 4, 8, 10, 'meeting'),
-        individualRow(2, 60.9, 61.7, 4, 4, 8, 10, 'meeting'),
+        individualRow(1, 61.8, 62.4, 4, 4, 8, 10, 4, 'meeting'),
+        individualRow(2, 60.9, 61.7, 4, 4, 8, 10, 4, 'meeting'),
         // 3 of 4 (75%) is below 80% so far, but 5 of the 6 remaining months still gets to 8 of 10.
-        individualRow(3, 57.2, 58.1, 3, 4, 8, 10, 'belowStillAchievable'),
-        individualRow(4, 63.1, 62.9, 4, 4, 8, 10, 'meeting'),
+        individualRow(3, 57.2, 58.1, 3, 4, 8, 10, 5, 'belowStillAchievable'),
+        individualRow(4, 63.1, 62.9, 4, 4, 8, 10, 4, 'meeting'),
         // 1 of 4: at most 7 of 10 months, so it can no longer reach 8.
-        individualRow(5, 58.4, 59.1, 1, 4, 8, 10, 'cannotMeet'),
+        individualRow(5, 58.4, 59.1, 1, 4, 8, 10, 7, 'cannotMeet'),
       ],
     },
     trend: null,
@@ -405,18 +442,18 @@ const G3: Goal = {
     intervals: G3_INTERVALS,
     siteSeries: null,
     // Contributions weighted by volume: Franklin contributes most to the gap even though Monroe has the lowest %.
+    // Contributions weighted by volume (eligible students × operating days): in October, Franklin contributes
+    // most to the gap even though Monroe has the lowest %. Goal to date is shown first.
     siteBreakdown: {
       kind: 'combined',
-      periodLabel: 'Oct 2026, the most recent month not met',
-      groupActual: 59.4,
-      target: 60,
       volumeLabel: 'Eligible student-days',
-      rows: [
-        combinedRow(1, 9240, 20.0, 61.4, 0.28),
-        combinedRow(2, 8360, 18.1, 60.6, 0.11),
-        combinedRow(3, 4620, 10.0, 53.5, -0.65),
-        combinedRow(4, 9900, 21.4, 62.7, 0.58),
-        combinedRow(5, 14080, 30.5, 57.0, -0.91),
+      defaultPeriodId: 'to-date',
+      periods: [
+        combinedPeriod('to-date', 'Goal to date (Aug 17 – Nov 30, 2026)', 60, 60.9, g3Rows(72, [62.4, 61.7, 58.1, 62.9, 59.1])),
+        combinedPeriod('2026-08', 'Aug 2026 (partial)', 60, 61.2, g3Rows(11, [62.4, 61.8, 60.1, 62.6, 59.4])),
+        combinedPeriod('2026-09', 'Sep 2026', 60, 62.5, g3Rows(21, [63.6, 63.0, 60.4, 64.3, 60.9])),
+        combinedPeriod('2026-10', 'Oct 2026 (not met)', 60, 59.4, g3Rows(22, [61.4, 60.6, 53.5, 62.7, 57.0])),
+        combinedPeriod('2026-11', 'Nov 2026', 60, 60.8, g3Rows(18, [62.1, 61.5, 60.0, 61.5, 59.3])),
       ],
     },
     trend: trendFrom(G3_INTERVALS, 'stable'),
@@ -474,7 +511,7 @@ const G4: Goal = {
     scope: null,
     dates: { smartDateLabel: 'First semester', start: '2026-08-17', end: '2026-12-18' },
     purpose: 'Keep weekly revenue steady after the new grab-and-go line opened.',
-    baseline: { status: 'available', values: groupBaseline(940), periodLabel: 'Same weeks, SY 2025–26', capturedAt: '2026-08-05T09:40:00' },
+    baseline: { status: 'available', values: groupBaseline(940), periodLabel: 'same weeks, SY 2025–26', capturedAt: '2026-08-05T09:40:00' },
   },
   results: {
     // "13 of 15 evaluated weeks met · 87% achieved · 80% required" plus "1 awaiting data".
@@ -545,7 +582,7 @@ const G5: Goal = {
     scope: null,
     dates: { smartDateLabel: 'First grading period', start: '2026-08-17', end: '2026-11-06' },
     purpose: 'Test whether the new snack cart lifts a la carte sales through the first grading period.',
-    baseline: { status: 'available', values: groupBaseline(462), periodLabel: 'Same weeks, SY 2025–26', capturedAt: '2026-08-06T13:15:00' },
+    baseline: { status: 'available', values: groupBaseline(462), periodLabel: 'same weeks, SY 2025–26', capturedAt: '2026-08-06T13:15:00' },
   },
   results: {
     // 8 of 10 evaluated (80%) but 10 met weeks are needed; the 2 missing weeks could change the outcome.
@@ -608,16 +645,16 @@ const G6: Goal = {
     siteSeries: null,
     siteBreakdown: {
       kind: 'combined',
-      periodLabel: 'Oct 1–30, 2026 (measurement window)',
-      groupActual: 7.1,
-      target: 8,
       volumeLabel: 'Food cost ($)',
-      rows: [
-        combinedRow(7, 38200, 23.9, 6.8, -0.29),
-        combinedRow(8, 31500, 19.7, 7.9, -0.02),
-        combinedRow(9, 29800, 18.6, 6.4, -0.3),
-        combinedRow(10, 35600, 22.3, 7.2, -0.18),
-        combinedRow(11, 24900, 15.6, 7.2, -0.12),
+      defaultPeriodId: 'window',
+      periods: [
+        combinedPeriod('window', 'Measurement window (Oct 1–30, 2026)', 8, 7.1, [
+          [7, 38200, 6.8],
+          [8, 31500, 7.9],
+          [9, 29800, 6.4],
+          [10, 35600, 7.2],
+          [11, 24900, 7.2],
+        ]),
       ],
     },
     trend: {
@@ -729,17 +766,17 @@ const G8: Goal = {
     siteSeries: null,
     siteBreakdown: {
       kind: 'combined',
-      periodLabel: 'Nov 2 – Dec 8, 2026 (window to date)',
-      groupActual: 29.1,
-      target: 29.5,
       volumeLabel: 'Eligible student-days',
-      rows: [
-        combinedRow(1, 10080, 17.5, 30.4, 0.16),
-        combinedRow(2, 9120, 15.8, 29.8, 0.05),
-        combinedRow(3, 5040, 8.8, 27.1, -0.21),
-        combinedRow(4, 10800, 18.8, 30.9, 0.26),
-        combinedRow(5, 15360, 26.7, 27.5, -0.53),
-        combinedRow(6, 7200, 12.5, 28.6, -0.11),
+      defaultPeriodId: 'window-to-date',
+      periods: [
+        combinedPeriod('window-to-date', 'Measurement window to date (Nov 2 – Dec 8, 2026)', 29.5, 29.1, [
+          [1, 10080, 30.4],
+          [2, 9120, 29.8],
+          [3, 5040, 27.1],
+          [4, 10800, 30.9],
+          [5, 15360, 27.5],
+          [6, 7200, 28.6],
+        ]),
       ],
     },
     trend: {
@@ -826,7 +863,7 @@ const G10: Goal = {
     scope: null,
     dates: { smartDateLabel: 'First semester', start: '2026-08-17', end: '2026-12-18' },
     purpose: 'Bring warehouse stock down before winter break to reduce spoilage.',
-    baseline: { status: 'available', values: groupBaseline(28400), periodLabel: 'May 29, 2026 (end of SY 2025–26)', capturedAt: '2026-08-12T11:00:00' },
+    baseline: { status: 'available', values: groupBaseline(28400), periodLabel: 'May 29, 2026, end of SY 2025–26', capturedAt: '2026-08-12T11:00:00' },
   },
   results: {
     progress: { variant: 'finalEndpoint', latestSnapshot: { value: 26850, date: '2026-11-30' }, differenceFromTarget: 1850 },
@@ -943,7 +980,7 @@ const G12: Goal = {
     progress: { variant: 'draft', missing: ['Measurement pattern', 'Target'] },
     intervals: null,
     siteSeries: null,
-    siteBreakdown: null,
+    siteBreakdown: { kind: 'notYetAvailable', reason: 'Available once the goal is active.' },
     trend: null,
     observations: [],
     history: [entry('2026-12-04T14:20:00', PRIYA, 'Created', [], 'Saved as draft.')],
@@ -1051,7 +1088,7 @@ const G17: Goal = {
     scope: null,
     dates: { smartDateLabel: 'Custom', start: '2026-11-02', end: '2027-01-29' },
     purpose: 'Keep meal production steady through the winter menu change.',
-    baseline: { status: 'available', values: groupBaseline(1960), periodLabel: 'Same weeks, SY 2025–26 (weekly average)', capturedAt: '2026-10-26T10:30:00' },
+    baseline: { status: 'available', values: groupBaseline(1960), periodLabel: 'same weeks, SY 2025–26', capturedAt: '2026-10-26T10:30:00' },
   },
   results: {
     progress: {
@@ -1113,32 +1150,39 @@ const G14: Goal = {
     progress: { variant: 'finalTotal', runningTotal: 1236410, remainingToTarget: 0, isPartial: false, throughDate: '2026-05-29' },
     intervals: null,
     siteSeries: null,
-    // Totals: share of the group total; no gap contribution.
+    // Totals: share of the group total; no per-site gap or contribution.
     siteBreakdown: {
       kind: 'combined',
-      periodLabel: 'Aug 18, 2025 – May 29, 2026',
-      groupActual: 1236410,
-      target: 1200000,
       volumeLabel: 'Meals served',
-      rows: [
-        combinedRow(1, 76660, 6.2, 76660, null),
-        combinedRow(2, 71710, 5.8, 71710, null),
-        combinedRow(3, 42040, 3.4, 42040, null),
-        combinedRow(4, 81600, 6.6, 81600, null),
-        combinedRow(5, 110040, 8.9, 110040, null),
-        combinedRow(6, 58110, 4.7, 58110, null),
-        combinedRow(7, 75420, 6.1, 75420, null),
-        combinedRow(8, 64290, 5.2, 64290, null),
-        combinedRow(9, 60580, 4.9, 60580, null),
-        combinedRow(10, 70480, 5.7, 70480, null),
-        combinedRow(11, 50690, 4.1, 50690, null),
-        combinedRow(12, 103860, 8.4, 103860, null),
-        combinedRow(13, 77890, 6.3, 77890, null),
-        combinedRow(14, 87790, 7.1, 87790, null),
-        combinedRow(15, 72950, 5.9, 72950, null),
-        combinedRow(16, 79130, 6.4, 79130, null),
-        combinedRow(17, 19780, 1.6, 19780, null),
-        combinedRow(18, 33390, 2.7, 33390, null),
+      defaultPeriodId: 'window',
+      periods: [
+        combinedPeriod(
+          'window',
+          'Measurement window (Aug 18, 2025 – May 29, 2026)',
+          1200000,
+          1236410,
+          [
+            [1, 76660, 76660],
+            [2, 71710, 71710],
+            [3, 42040, 42040],
+            [4, 81600, 81600],
+            [5, 110040, 110040],
+            [6, 58110, 58110],
+            [7, 75420, 75420],
+            [8, 64290, 64290],
+            [9, 60580, 60580],
+            [10, 70480, 70480],
+            [11, 50690, 50690],
+            [12, 103860, 103860],
+            [13, 77890, 77890],
+            [14, 87790, 87790],
+            [15, 72950, 72950],
+            [16, 79130, 79130],
+            [17, 19780, 19780],
+            [18, 33390, 33390],
+          ],
+          true,
+        ),
       ],
     },
     // Monthly meals served (no per-month target for a cumulative goal).
@@ -1227,9 +1271,9 @@ const G15: Goal = {
     siteBreakdown: {
       kind: 'individual',
       rows: [
-        individualRow(12, 55.9, 57.1, 9, 10, 8, 10, 'met'),
-        individualRow(13, 54.8, 55.4, 8, 10, 8, 10, 'met'),
-        individualRow(14, 53.6, 54.8, 6, 10, 8, 10, 'notMet'),
+        individualRow(12, 55.9, 57.1, 9, 10, 8, 10, null, 'met'),
+        individualRow(13, 54.8, 55.4, 8, 10, 8, 10, null, 'met'),
+        individualRow(14, 53.6, 54.8, 6, 10, 8, 10, null, 'notMet'),
       ],
     },
     trend: null,
@@ -1272,7 +1316,7 @@ const G16: Goal = {
     progress: { variant: 'draft', missing: [] },
     intervals: null,
     siteSeries: null,
-    siteBreakdown: null,
+    siteBreakdown: { kind: 'notYetAvailable', reason: 'Available when measurement starts (May 1, 2028).' },
     trend: null,
     observations: [],
     history: [

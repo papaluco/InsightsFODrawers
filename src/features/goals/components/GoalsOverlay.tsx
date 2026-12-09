@@ -21,6 +21,7 @@ import {
 } from '../ui/goalList';
 import { CARD_VARIANT_LABELS, getCardOutcome, getCardVariant, type GoalCardAction } from '../ui/goalCardView';
 import { GoalCard, GoalCardSkeleton } from './card/GoalCard';
+import { GoalDetailsDrawer } from './details/GoalDetailsDrawer';
 import { GoalsSelectionBar } from './GoalsSelectionBar';
 import { GoalsStatusSummary } from './GoalsStatusSummary';
 import { GoalsToolbar } from './GoalsToolbar';
@@ -133,10 +134,19 @@ const GoalsPageContent: React.FC = () => {
     setSelectionMode(false);
     setSelectedIds([]);
   };
-  const openGoal = useCallback(() => showToast('Details drawer comes in a later phase'), [showToast]);
-  // Actions menu (NXT-78511): View details opens the drawer (later phase); the rest are later phases too.
+  /** Goal open in the details drawer (NXT-78517); null = closed. The page underneath keeps its state. */
+  const [detailsGoalId, setDetailsGoalId] = useState<string | null>(null);
+  const detailsGoal = detailsGoalId ? (goals.find(g => g.id === detailsGoalId) ?? null) : null;
+  const openGoal = useCallback((goal: Goal) => setDetailsGoalId(goal.id), []);
+  const closeDetails = useCallback(() => {
+    const id = detailsGoalId;
+    setDetailsGoalId(null);
+    // Return focus to the card the drawer was opened from, without scrolling the page (its position is kept).
+    if (id) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-goal-statement="${id}"]`)?.focus({ preventScroll: true }));
+  }, [detailsGoalId]);
+  // Actions menu (NXT-78511) and drawer header: View details opens the drawer; the rest come in later phases.
   const handleAction = useCallback(
-    (_goal: Goal, action: GoalCardAction) => (action === 'view' ? openGoal() : showToast(LATER_PHASE)),
+    (goal: Goal, action: GoalCardAction) => (action === 'view' ? openGoal(goal) : showToast(LATER_PHASE)),
     [openGoal, showToast],
   );
   const continueSetup = useCallback(() => showToast(LATER_PHASE), [showToast]);
@@ -269,6 +279,8 @@ const GoalsPageContent: React.FC = () => {
       )}
 
       <PrototypeStateControl value={demoState} onChange={setDemoState} raised={showSelection} />
+
+      <GoalDetailsDrawer goal={detailsGoal} onClose={closeDetails} onAction={handleAction} />
     </>
   );
 };
@@ -304,9 +316,10 @@ export const GoalsOverlay: React.FC<GoalsOverlayProps> = ({ isOpen, onClose }) =
         aria-modal="true"
         aria-labelledby="goals-title"
         aria-hidden={!isOpen}
-        // invisible (after the slide-out) keeps the closed page out of the tab order.
-        className={`fixed inset-0 z-50 flex flex-col bg-white transform transition-[transform,visibility] duration-300 ease-in-out ${
-          isOpen ? 'visible translate-x-0' : 'invisible translate-x-full'
+        // invisible (after the slide-out) keeps the closed page out of the tab order. Visibility flips at once on
+        // open, so focus can move to Back, and only after the slide on close.
+        className={`fixed inset-0 z-50 flex flex-col bg-white transform duration-300 ease-in-out ${
+          isOpen ? 'visible translate-x-0 transition-transform' : 'invisible translate-x-full transition-[transform,visibility]'
         }`}
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8">

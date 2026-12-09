@@ -12,6 +12,14 @@ import type { ComparisonKpiKey } from '../../../types/kpiTypes';
 import type { GoalBaseline, GoalDates, GoalMeasure, GoalScope, GoalSites, MeasurementPattern, TargetCondition } from '../types';
 import { formatGoalDate, formatGoalDateRange, formatGoalRange, formatGoalTarget, formatGoalValue } from './goalFormat';
 
+/** Participation KPIs read "Lunch participation"; every other KPI uses its display name ("Inventory Turnover Rate"). */
+const PARTICIPATION_KPIS: readonly ComparisonKpiKey[] = ['Breakfast', 'Lunch', 'Snack', 'Supper'];
+
+export function getGoalKpiSubject(kpi: ComparisonKpiKey): string {
+  const name = getKpiDefinition(kpi).name;
+  return PARTICIPATION_KPIS.includes(kpi) ? `${name} participation` : name;
+}
+
 /** The answers a statement is built from. A full GoalDefinition fits; null = not answered yet. */
 export interface GoalStatementInput {
   kpi: ComparisonKpiKey | null;
@@ -111,7 +119,7 @@ function sitesPhrase(sites: GoalSites | null, scope: GoalScope | null): string {
 /** The generated statement; empty until a KPI is chosen. */
 export function buildGoalStatement(input: GoalStatementInput): string {
   if (!input.kpi) return '';
-  const subject = getKpiDefinition(input.kpi).descriptionSubject;
+  const subject = getGoalKpiSubject(input.kpi);
   const unit = input.measure?.unit ?? 'percent';
   const lead = input.target ? targetPhrase(subject, input.target, input.baseline, unit) : subject;
   const statement =

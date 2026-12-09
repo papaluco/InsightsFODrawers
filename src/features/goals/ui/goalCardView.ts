@@ -19,7 +19,7 @@ import type {
   SiteAchievement,
   TargetCondition,
 } from '../types';
-import { formatGoalAmount, formatGoalDate, formatGoalDateRange, formatGoalRange, formatGoalTarget, formatGoalValue, formatNeeded } from './goalFormat';
+import { formatGoalAmount, formatGoalDate, formatGoalDateRange, formatGoalRange, formatGoalTarget, formatGoalValue } from './goalFormat';
 
 // ─── Variant ──────────────────────────────────────────────────────────────────
 
@@ -134,28 +134,65 @@ export function formatIntervalTarget(target: IntervalTarget, unit: MeasureUnit):
 }
 
 /**
- * Distance from target, worded by direction: "0.4 pts below target", "$1,850 above target".
- * Favorable depends on the condition (lower is better for At most). Percentages use percentage points.
+ * Distance from target, worded without direction words (Phase 5 review):
+ * met → "Beat target by 0.9 pts" / "Beat target by $140"; not met → "0.4 pts short of target" (At least)
+ * or "$1,850 over limit" (At most). Percentages use percentage points.
  */
 export function getGapText(differenceFromTarget: number | null, target: TargetCondition | null, unit: MeasureUnit): { text: string; favorable: boolean } | null {
   if (differenceFromTarget === null || !target || target.kind === 'range') return null;
-  const favorable = target.kind === 'atLeast' ? differenceFromTarget >= 0 : differenceFromTarget <= 0;
-  const amount = formatGoalAmount(differenceFromTarget, unit);
   if (Number(Math.abs(differenceFromTarget).toFixed(2)) === 0) return { text: 'On target', favorable: true };
-  return { text: `${amount} ${differenceFromTarget < 0 ? 'below' : 'above'} target`, favorable };
+  const amount = formatGoalAmount(differenceFromTarget, unit);
+  const met = target.kind === 'atLeast' ? differenceFromTarget > 0 : differenceFromTarget < 0;
+  if (met) return { text: `Beat target by ${amount}`, favorable: true };
+  return { text: target.kind === 'atLeast' ? `${amount} short of target` : `${amount} over limit`, favorable: false };
 }
 
-/** Lines under a recurring strip: "13 of 15 evaluated weeks met · 87%", "15 of 18 needed", "1 awaiting data". */
-export function getRecurringLines(r: RecurringSummary): { evaluated: string; needed: string; awaiting: string | null } {
+/** Range targets: "Inside band", "1.2 days above band", "0.8 days below band". */
+export function getRangeGapText(actual: number, min: number, max: number, unit: MeasureUnit): { text: string; favorable: boolean } {
+  if (actual > max) return { text: `${formatGoalAmount(actual - max, unit)} above band`, favorable: false };
+  if (actual < min) return { text: `${formatGoalAmount(min - actual, unit)} below band`, favorable: false };
+  return { text: 'Inside band', favorable: true };
+}
+
+/** Eligible intervals not yet evaluated: awaiting data, in progress and pending (excluded intervals aren't eligible). */
+export function getIntervalsLeft(r: RecurringSummary): number {
+  return r.eligibleCount - r.evaluatedCount;
+}
+
+/**
+ * The requirement line on recurring cards (Phase 5 review), or null once the goal has ended:
+ * "2 more successful weeks needed · 3 weeks left", "Every week must meet the target",
+ * "Each site needs 8 of 10 months".
+ */
+export function getRequirementLine(goal: Goal): { text: string; favorable: boolean | null } | null {
+  const ended = goal.state === 'achieved' || goal.state === 'notAchieved' || goal.state === 'unableToEvaluate' || goal.state === 'cancelled';
+  if (ended) return null;
+  const p = goal.results.progress;
+  if (p.variant === 'recurringIndividual') {
+    return { text: `Each site needs ${p.requiredCountPerSite} of ${p.eligibleCountPerSite} ${plural(p.intervalNoun, p.eligibleCountPerSite)}`, favorable: null };
+  }
+  if (p.variant !== 'recurring' && p.variant !== 'range') return null;
+  const r = p.recurring;
+  const pattern = goal.definition.pattern;
+  if (pattern?.kind === 'recurring' && pattern.successRequirement.kind === 'everyInterval') {
+    return { text: `Every ${r.intervalNoun} must meet the target`, favorable: null };
+  }
+  if (r.stillNeededCount === null) return null;
+  const left = getIntervalsLeft(r);
+  if (r.stillNeededCount > left) return { text: 'The requirement can no longer be met', favorable: false };
+  return {
+    text: `${r.stillNeededCount} more successful ${plural(r.intervalNoun, r.stillNeededCount)} needed · ${left} ${plural(r.intervalNoun, left)} left`,
+    favorable: null,
+  };
+}
+
+/** Lines under a recurring strip: "13 of 15 evaluated weeks met · 87%" and "1 awaiting data". The requirement line is getRequirementLine. */
+export function getRecurringLines(r: RecurringSummary): { evaluated: string; awaiting: string | null } {
   const evaluated =
     r.evaluatedCount === 0
       ? `No ${plural(r.intervalNoun, 2)} evaluated yet`
       : `${r.metCount} of ${r.evaluatedCount} evaluated ${plural(r.intervalNoun, r.evaluatedCount)} met · ${r.achievedPercent}%`;
-  return {
-    evaluated,
-    needed: formatNeeded(r.requiredCount, r.eligibleCount),
-    awaiting: r.awaitingDataCount > 0 ? `${r.awaitingDataCount} awaiting data` : null,
-  };
+  return { evaluated, awaiting: r.awaitingDataCount > 0 ? `${r.awaitingDataCount} awaiting data` : null };
 }
 
 /** Range goals (§2.3): "Within 10–14 days every month · 4 of 4 met". */
@@ -216,6 +253,13 @@ export function shouldShowIntervalStrip(intervals: readonly IntervalResult[] | n
   return !!intervals && intervals.length > 0 && intervals.length <= INTERVAL_STRIP_MAX;
 }
 
+/** " per week" when a total is checked every interval ("$1,000 per week"); otherwise "". */
+export function perIntervalSuffix(goal: Goal): string {
+  const { pattern, measure } = goal.definition;
+  if (pattern?.kind !== 'recurring' || measure.aggregation !== 'total') return '';
+  return pattern.cadence === 'weekly' ? ' per week' : ' per month';
+}
+
 /** Baseline without the label: "29.4% (SY 2025–26)", "57.2%–63.1% by site (SY 2025–26)", "Unavailable", "Not set". */
 export function getBaselineValueText(goal: Goal): string {
   const b = goal.definition.baseline;
@@ -223,7 +267,8 @@ export function getBaselineValueText(goal: Goal): string {
   if (!b) return 'Not set';
   if (b.status === 'unavailable') return 'Unavailable';
   const group = b.values.find(v => v.siteId === null);
-  if (group?.value != null) return `${formatGoalValue(group.value, unit)} (${b.periodLabel})`;
+  const per = perIntervalSuffix(goal);
+  if (group?.value != null) return `${formatGoalValue(group.value, unit)}${per} (${b.periodLabel})`;
   const siteValues = b.values.map(v => v.value).filter((v): v is number => v !== null);
   if (siteValues.length === 0) return 'Unavailable';
   return `${formatGoalValue(Math.min(...siteValues), unit)}–${formatGoalValue(Math.max(...siteValues), unit)} by site (${b.periodLabel})`;

@@ -4,10 +4,9 @@
 import React from 'react';
 import { History, MapPin } from 'lucide-react';
 import { getKpiDefinition } from '../../../../constants/kpiDefinitions';
-import { KPI_CHART_COLORS } from '../../../../types/kpiTypes';
 import type { Goal } from '../../types';
 import { getGoalShortName } from '../../ui/goalList';
-import { getCardActions, getCardVariant, getRevisionNote, getScopeLine, isBeforeMeasurement, type GoalCardAction } from '../../ui/goalCardView';
+import { getCardActions, getCardVariant, getRevisionNote, getScopeLine, getUnableToEvaluateNote, isBeforeMeasurement, type GoalCardAction } from '../../ui/goalCardView';
 import { formatGoalDateRange } from '../../ui/goalFormat';
 import { buildGoalStatement } from '../../ui/goalStatement';
 import { getGoalTimingLabel } from '../../ui/goalTiming';
@@ -16,7 +15,7 @@ import { GoalActionsMenu } from './GoalActionsMenu';
 import { GoalCardProgress } from './GoalCardProgress';
 
 /** §8.3 Revised badge. The note is on hover and, for keyboard and screen readers, on focus via its accessible name. */
-const RevisedBadge: React.FC<{ note: string }> = ({ note }) => (
+export const RevisedBadge: React.FC<{ note: string }> = ({ note }) => (
   <span
     data-card-ignore
     tabIndex={0}
@@ -71,11 +70,10 @@ export const GoalCard: React.FC<GoalCardProps> = ({ goal, selectionMode, isSelec
             className="h-4 w-4 shrink-0 accent-primary"
           />
         )}
-        <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: KPI_CHART_COLORS[definition.kpi] ?? '#9ca3af' }} aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate text-xs font-semibold text-gray-700" title={kpi.name}>
           {kpi.name}
         </span>
-        <GoalStatusChip state={goal.state} />
+        <GoalStatusChip state={goal.state} info={goal.state === 'unableToEvaluate' ? getUnableToEvaluateNote(goal) : null} />
         {revisionNote && <RevisedBadge note={revisionNote} />}
         <GoalActionsMenu actions={getCardActions(goal.state)} goalName={getGoalShortName(goal)} onAction={action => onAction(goal, action)} />
       </div>
@@ -84,6 +82,7 @@ export const GoalCard: React.FC<GoalCardProps> = ({ goal, selectionMode, isSelec
       <button
         type="button"
         tabIndex={selectionMode ? -1 : 0}
+        data-goal-statement={goal.id}
         title={statement}
         aria-label={selectionMode ? undefined : `View details: ${statement}`}
         className="mt-2 min-h-[2.5rem] rounded text-left text-sm font-medium leading-5 text-gray-900 line-clamp-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"

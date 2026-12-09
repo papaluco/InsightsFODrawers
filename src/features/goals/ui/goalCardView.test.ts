@@ -7,6 +7,9 @@ import {
   getCardActions,
   getCardVariant,
   getGapText,
+  getIntervalsLeft,
+  getRangeGapText,
+  getRequirementLine,
   getIndividualHeadline,
   getIntervalTooltip,
   getRangeLine,
@@ -62,37 +65,48 @@ describe('getCardVariant', () => {
   });
 });
 
-describe('gap text', () => {
-  it('at least, below target, in percentage points (G8)', () => {
-    expect(getGapText(-0.4, { kind: 'atLeast', value: 29.5 }, 'percent')).toEqual({ text: '0.4 pts below target', favorable: false });
+describe('gap text (direction-neutral)', () => {
+  it('met: beat target, for At least and At most', () => {
+    expect(getGapText(0.9, { kind: 'atLeast', value: 30 }, 'percent')).toEqual({ text: 'Beat target by 0.9 pts', favorable: true });
+    expect(getGapText(-0.9, { kind: 'atMost', value: 8 }, 'percent')).toEqual({ text: 'Beat target by 0.9 pts', favorable: true });
+    expect(getGapText(140, { kind: 'atLeast', value: 1000 }, 'dollars')).toEqual({ text: 'Beat target by $140', favorable: true });
   });
-  it('lower is better: at most, below target is favorable (G6)', () => {
-    expect(getGapText(-0.9, { kind: 'atMost', value: 8 }, 'percent')).toEqual({ text: '0.9 pts below target', favorable: true });
+  it('not met: short of target (At least), over limit (At most)', () => {
+    expect(getGapText(-0.4, { kind: 'atLeast', value: 29.5 }, 'percent')).toEqual({ text: '0.4 pts short of target', favorable: false });
+    expect(getGapText(-2100, { kind: 'atLeast', value: 50000 }, 'dollars')).toEqual({ text: '$2,100 short of target', favorable: false });
+    expect(getGapText(1850, { kind: 'atMost', value: 25000 }, 'dollars')).toEqual({ text: '$1,850 over limit', favorable: false });
   });
-  it('lower is better: at most, above target is unfavorable, in dollars (G10)', () => {
-    expect(getGapText(1850, { kind: 'atMost', value: 25000 }, 'dollars')).toEqual({ text: '$1,850 above target', favorable: false });
-  });
-  it('at least, above target is favorable; zero is on target; no actual means no gap', () => {
-    expect(getGapText(0.6, { kind: 'atLeast', value: 30 }, 'percent')).toEqual({ text: '0.6 pts above target', favorable: true });
+  it('zero is on target; no actual means no gap; ranges use the band wording', () => {
     expect(getGapText(0, { kind: 'atLeast', value: 30 }, 'percent')).toEqual({ text: 'On target', favorable: true });
     expect(getGapText(null, { kind: 'atLeast', value: 30 }, 'percent')).toBeNull();
+    expect(getRangeGapText(11.8, 10, 14, 'days')).toEqual({ text: 'Inside band', favorable: true });
+    expect(getRangeGapText(15.2, 10, 14, 'days')).toEqual({ text: '1.2 days above band', favorable: false });
+    expect(getRangeGapText(9.2, 10, 14, 'days')).toEqual({ text: '0.8 days below band', favorable: false });
   });
 });
 
-describe('needed and recurring text', () => {
+describe('recurring text', () => {
   const recurring = (id: string) => {
     const p = goal(id).results.progress;
     if (p.variant !== 'recurring' && p.variant !== 'range') throw new Error(id);
     return p.recurring;
   };
-  it('G4: evaluated, needed and awaiting lines', () => {
-    expect(getRecurringLines(recurring('G4'))).toEqual({ evaluated: '13 of 15 evaluated weeks met · 87%', needed: '15 of 18 needed', awaiting: '1 awaiting data' });
+  it('evaluated and awaiting lines', () => {
+    expect(getRecurringLines(recurring('G4'))).toEqual({ evaluated: '13 of 15 evaluated weeks met · 87%', awaiting: '1 awaiting data' });
+    expect(getRecurringLines(recurring('G17'))).toEqual({ evaluated: '5 of 5 evaluated weeks met · 100%', awaiting: null });
   });
-  it('G5: 10 of 12 needed (so 80% achieved does not read as met)', () => {
-    expect(getRecurringLines(recurring('G5'))).toEqual({ evaluated: '8 of 10 evaluated weeks met · 80%', needed: '10 of 12 needed', awaiting: '2 awaiting data' });
+  it('weeks left = eligible intervals not yet evaluated (awaiting data, in progress, pending)', () => {
+    expect(getIntervalsLeft(recurring('G4'))).toBe(3); // 1 awaiting + 1 in progress + 1 pending
+    expect(getIntervalsLeft(recurring('G3'))).toBe(6); // Dec in progress + Jan–May pending
+    expect(getIntervalsLeft(recurring('G17'))).toBe(6); // excluded weeks are not eligible
   });
-  it('G17: every week required, excluded weeks not counted', () => {
-    expect(getRecurringLines(recurring('G17'))).toEqual({ evaluated: '5 of 5 evaluated weeks met · 100%', needed: '11 of 11 needed', awaiting: null });
+  it('requirement line replaces "X of Y needed"', () => {
+    expect(getRequirementLine(goal('G4'))?.text).toBe('2 more successful weeks needed · 3 weeks left');
+    expect(getRequirementLine(goal('G3'))?.text).toBe('5 more successful months needed · 6 months left');
+    expect(getRequirementLine(goal('G17'))?.text).toBe('Every week must meet the target');
+    expect(getRequirementLine(goal('G11'))?.text).toBe('Every month must meet the target');
+    expect(getRequirementLine(goal('G2'))?.text).toBe('Each site needs 8 of 10 months');
+    for (const id of ['G5', 'G7', 'G13', 'G15']) expect(getRequirementLine(goal(id)), id).toBeNull();
   });
   it('G11 range line', () => {
     const g = goal('G11');
@@ -127,8 +141,11 @@ describe('interval strip', () => {
 });
 
 describe('card text', () => {
-  it('baselines', () => {
+  it('baselines, with no nested parentheses for any goal', () => {
     expect(getBaselineText(goal('G1'))).toBe('Baseline 29.4% (SY 2025–26)');
+    expect(getBaselineText(goal('G17'))).toBe('Baseline 1,960 per week (same weeks, SY 2025–26)');
+    expect(getBaselineText(goal('G10'))).toBe('Baseline $28,400 (May 29, 2026, end of SY 2025–26)');
+    for (const g of MOCK_GOALS) expect(getBaselineText(g), g.id).not.toMatch(/\([^)]*\(/);
     expect(getBaselineText(goal('G16'))).toBe('Baseline unavailable');
     expect(getBaselineText(goal('G2'))).toBe('Baselines 57.2%–63.1% by site (SY 2025–26)');
     expect(getBaselineText(goal('G12'))).toBe('Baseline not set');

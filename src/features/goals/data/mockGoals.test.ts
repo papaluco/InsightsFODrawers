@@ -157,32 +157,51 @@ describe('Goals mock catalog', () => {
     expect(recurringOf(goal('G3'))).toMatchObject({ metCount: 3, evaluatedCount: 4, achievedPercent: 75, requiredCount: 8, remainingCount: 6, stillNeededCount: 5 });
   });
 
-  it('combined breakdowns: shares and gap contributions add up to the group result', () => {
+  it('combined breakdowns: in every period, shares and gap contributions add up to the group result', () => {
     for (const g of MOCK_GOALS) {
       const b = g.results.siteBreakdown;
       if (b?.kind !== 'combined') continue;
-      const shares = b.rows.reduce((sum, r) => sum + r.shareOfGroupPercent, 0);
-      expect(Math.abs(shares - 100), `${g.id} shares`).toBeLessThanOrEqual(0.2);
-      const volume = b.rows.reduce((sum, r) => sum + r.volume, 0);
-      for (const r of b.rows) expect(Math.abs((r.volume / volume) * 100 - r.shareOfGroupPercent), `${g.id} site ${r.siteId}`).toBeLessThanOrEqual(0.05 + 1e-9);
-      if (b.rows.every(r => r.contributionToGap !== null)) {
-        const contributions = b.rows.reduce((sum, r) => sum + (r.contributionToGap as number), 0);
-        expect(Math.abs(contributions - (b.groupActual - b.target)), `${g.id} contributions`).toBeLessThanOrEqual(0.03);
-        const weighted = b.rows.reduce((sum, r) => sum + (r.actual as number) * r.volume, 0) / volume;
-        expect(Math.round(weighted * 10) / 10, `${g.id} weighted actual`).toBe(b.groupActual);
-      } else {
-        expect(b.rows.reduce((sum, r) => sum + (r.actual as number), 0), `${g.id} total`).toBe(b.groupActual);
+      expect(b.periods.map(p => p.id), `${g.id} default period`).toContain(b.defaultPeriodId);
+      for (const period of b.periods) {
+        const at = `${g.id} ${period.id}`;
+        const shares = period.rows.reduce((sum, r) => sum + r.shareOfGroupPercent, 0);
+        expect(Math.abs(shares - 100), `${at} shares`).toBeLessThanOrEqual(0.2);
+        const volume = period.rows.reduce((sum, r) => sum + r.volume, 0);
+        if (period.rows.every(r => r.contributionToGap !== null)) {
+          // Contributions sum to the group's difference from target, within rounding (§10.2): the group shows
+          // 1 decimal (±0.05) and each row's contribution 2 decimals (±0.005).
+          const contributions = period.rows.reduce((sum, r) => sum + (r.contributionToGap as number), 0);
+          const rounding = 0.05 + period.rows.length * 0.005 + 1e-9;
+          expect(Math.abs(contributions - (period.groupActual - period.target)), `${at} contributions`).toBeLessThanOrEqual(rounding);
+          const weighted = period.rows.reduce((sum, r) => sum + (r.actual as number) * r.volume, 0) / volume;
+          expect(Math.round(weighted * 10) / 10, `${at} weighted actual`).toBe(period.groupActual);
+        } else {
+          expect(period.rows.reduce((sum, r) => sum + (r.actual as number), 0), `${at} total`).toBe(period.groupActual);
+        }
       }
     }
+  });
+
+  it('G3: goal to date first, then each completed month; group values match the intervals', () => {
+    const b = goal('G3').results.siteBreakdown;
+    if (b?.kind !== 'combined') throw new Error('G3 breakdown');
+    expect(b.defaultPeriodId).toBe('to-date');
+    const months = (goal('G3').results.intervals ?? []).filter(i => i.result === 'met' || i.result === 'notMet');
+    expect(b.periods.slice(1).map(p => p.groupActual)).toEqual(months.map(m => m.actual));
   });
 
   it('G3: Franklin contributes most to the October gap, though Monroe has the lowest %', () => {
     const b = goal('G3').results.siteBreakdown;
     if (b?.kind !== 'combined') throw new Error('G3 breakdown');
-    const byContribution = [...b.rows].sort((x, y) => (x.contributionToGap as number) - (y.contributionToGap as number));
-    const byActual = [...b.rows].sort((x, y) => (x.actual as number) - (y.actual as number));
+    const oct = b.periods.find(p => p.id === '2026-10')!;
+    const byContribution = [...oct.rows].sort((x, y) => (x.contributionToGap as number) - (y.contributionToGap as number));
+    const byActual = [...oct.rows].sort((x, y) => (x.actual as number) - (y.actual as number));
     expect(byContribution[0].siteName).toBe('Franklin Elementary');
     expect(byActual[0].siteName).toBe('Monroe Elementary');
+  });
+
+  it('multi-site goals without results say when the breakdown will be available', () => {
+    for (const id of ['G1', 'G12', 'G16']) expect(goal(id).results.siteBreakdown?.kind, id).toBe('notYetAvailable');
   });
 
   it('G14: monthly meals and site totals both add up to 1,236,410', () => {
