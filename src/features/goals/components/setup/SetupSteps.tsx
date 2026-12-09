@@ -394,18 +394,3 @@ export const PatternStep: React.FC<StepProps> = ({ state, dispatch }) => {
     </div>
   );
 };
-
-// ─── Steps 6–8 (next phase) ───────────────────────────────────────────────────
-
-const PLACEHOLDER_TEXT: Record<string, string> = {
-  target: 'The historical actual for your sites, the baseline period, and the target condition and value.',
-  requirement: 'For recurring goals: every interval, or at least a percentage of intervals.',
-  review: 'Why the goal matters, a full review of your answers, then Save Draft or Activate Goal.',
-};
-
-export const PlaceholderStep: React.FC<{ stepId: string }> = ({ stepId }) => (
-  <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-6 text-sm text-gray-600">
-    <p className="font-semibold text-gray-800">Coming in the next phase.</p>
-    <p className="mt-1">{PLACEHOLDER_TEXT[stepId]}</p>
-  </div>
-);

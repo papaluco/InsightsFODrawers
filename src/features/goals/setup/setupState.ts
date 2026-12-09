@@ -1,16 +1,16 @@
 /**
  * Guided setup state (NXT-78516, BRD §4.3, §5–7). A pure reducer: answers, the current step, validation errors,
  * and steps flagged for review after an earlier change invalidated them. Components dispatch actions and render
- * what the selectors return. Steps 6–8 (baseline and target, success requirement, purpose and review) are
- * placeholders in this phase; their answers are carried so Continue setup and invalidation already handle them.
+ * what the selectors return. Modes: a new goal, a Draft's Continue setup, and Edit for Scheduled and Active goals
+ * (which saves revisions, §8.3).
  */
 
 import { ALL_SITES_ID, DEMO_SITES, getSiteById, getSiteIdsForType, resolveSiteScope, type SiteSelection } from '../../../data/siteRegistry';
 import type { IsoDate } from '../../../utils/dateOnly';
 import type { ComparisonKpiKey } from '../../../types/kpiTypes';
 import { CURRENT_SCHOOL_YEAR, DEMO_TODAY, getGoalsSchoolYear } from '../data/goalsCalendar';
-import type { Cadence, Goal, GoalDates, GoalScope, GoalSites, MeasurementPattern, SchoolYear, SuccessRequirement, TargetCondition } from '../types';
-import { cadenceNoun, formatGoalDate, formatGoalDateRange } from '../ui/goalFormat';
+import type { Cadence, Goal, GoalBaseline, GoalDates, GoalScope, GoalSites, MeasurementPattern, SchoolYear, SuccessRequirement, TargetCondition } from '../types';
+import { cadenceNoun, formatGoalDate, formatGoalDateRange, formatGoalRange, formatGoalTarget } from '../ui/goalFormat';
 import type { GoalStatementInput } from '../ui/goalStatement';
 import {
   cadenceFits,
@@ -21,6 +21,17 @@ import {
   type FinalWindowOption,
 } from './setupCalendar';
 import { describeMeasure, getMeasureFor, needsMeasureChoice, type WasteUnit } from './setupMeasures';
+import {
+  computeBaseline,
+  defaultTargetKind,
+  getTargetCondition,
+  toGoalBaseline,
+  validateRequirementPercent,
+  validateTarget,
+  type BaselinePeriodKind,
+  type BaselineResult,
+  type TargetKind,
+} from './setupTarget';
 
 // ─── Steps ────────────────────────────────────────────────────────────────────
 
@@ -48,9 +59,9 @@ export const SETUP_STEPS: readonly SetupStep[] = [
   },
   { id: 'dates', number: 4, title: 'Dates', question: 'When does this goal run?', placeholder: false },
   { id: 'pattern', number: 5, title: "How it's measured", question: 'How should success be measured?', placeholder: false },
-  { id: 'target', number: 6, title: 'Baseline & target', question: 'What is the starting point, and what is the target?', placeholder: true },
-  { id: 'requirement', number: 7, title: 'Success requirement', question: 'How often must the target be met?', placeholder: true },
-  { id: 'review', number: 8, title: 'Purpose & review', question: 'Why is this goal important?', placeholder: true },
+  { id: 'target', number: 6, title: 'Baseline & target', question: "Where are you starting, and what's the target?", placeholder: false },
+  { id: 'requirement', number: 7, title: 'Success requirement', question: 'How often must the target be met?', placeholder: false },
+  { id: 'review', number: 8, title: 'Purpose & review', question: 'Why is this goal important?', placeholder: false },
 ];
 
 // ─── Answers ──────────────────────────────────────────────────────────────────
@@ -72,11 +83,25 @@ export interface SetupAnswers {
   windowStart: IsoDate | null;
   windowEnd: IsoDate | null;
   endpointDate: IsoDate | null;
-  // Steps 6–8 (later phase); carried so Continue setup and invalidation work now.
-  target: TargetCondition | null;
-  successRequirement: SuccessRequirement | null;
-  purpose: string | null;
+  // Step 6: baseline period and target. Inputs are kept as typed so validation can explain what's wrong.
+  baselinePeriod: BaselinePeriodKind;
+  baselineCustomStart: IsoDate | null;
+  baselineCustomEnd: IsoDate | null;
+  /** The goal's saved baseline (Continue setup, Edit). Kept until the measure, sites or scope change. */
+  baselineSaved: GoalBaseline | null;
+  targetKind: TargetKind | null;
+  targetValue: string;
+  targetMin: string;
+  targetMax: string;
+  // Step 7 (recurring only).
+  requirementKind: 'every' | 'percent';
+  requirementPercent: string;
+  // Step 8.
+  purpose: string;
 }
+
+/** Purpose limit (§5.1). */
+export const PURPOSE_MAX = 300;
 
 export function emptyAnswers(schoolYear: SchoolYear = CURRENT_SCHOOL_YEAR): SetupAnswers {
   return {
@@ -94,9 +119,17 @@ export function emptyAnswers(schoolYear: SchoolYear = CURRENT_SCHOOL_YEAR): Setu
     windowStart: null,
     windowEnd: null,
     endpointDate: null,
-    target: null,
-    successRequirement: null,
-    purpose: null,
+    baselinePeriod: 'lastYear',
+    baselineCustomStart: null,
+    baselineCustomEnd: null,
+    baselineSaved: null,
+    targetKind: null,
+    targetValue: '',
+    targetMin: '',
+    targetMax: '',
+    requirementKind: 'every',
+    requirementPercent: '80',
+    purpose: '',
   };
 }
 
@@ -142,10 +175,19 @@ export function resolveDates(a: SetupAnswers, today: IsoDate = DEMO_TODAY): Goal
   return preset ? { smartDateLabel: preset.label, start: preset.start, end: preset.end } : null;
 }
 
-/** The measurement pattern the answers resolve to (success requirement comes in step 7; until then "every interval"). */
+/** Step 7's answer: every interval, or at least N% (until a valid percentage is entered, every interval). */
+export function getSuccessRequirement(a: SetupAnswers): SuccessRequirement {
+  if (a.requirementKind === 'percent' && !validateRequirementPercent(a.requirementPercent)) return { kind: 'percentOfIntervals', percent: Number(a.requirementPercent) };
+  return { kind: 'everyInterval' };
+}
+
+/** The target condition the answers describe. */
+export const getTarget = (a: SetupAnswers): TargetCondition | null => getTargetCondition(a);
+
+/** The measurement pattern the answers resolve to. */
 export function resolvePattern(a: SetupAnswers): MeasurementPattern | null {
   if (a.patternKind === 'recurring') {
-    return a.cadence ? { kind: 'recurring', cadence: a.cadence, successRequirement: a.successRequirement ?? { kind: 'everyInterval' } } : null;
+    return a.cadence ? { kind: 'recurring', cadence: a.cadence, successRequirement: getSuccessRequirement(a) } : null;
   }
   if (a.patternKind !== 'final' || !a.finalWindow) return null;
   const dates = resolveDates(a);
@@ -159,26 +201,63 @@ export function resolvePattern(a: SetupAnswers): MeasurementPattern | null {
   return a.endpointDate ? { kind: 'final', timing: { kind: 'endpoint', date: a.endpointDate } } : null;
 }
 
+/** The baseline the step shows for the answers (computed from history); null until measure and sites are known. */
+export function computeSetupBaseline(a: SetupAnswers): BaselineResult | null {
+  const measure = getMeasureFor(a.kpi, a.wasteUnit);
+  const sites = getGoalSites(a.sites);
+  if (!a.kpi || !measure || !sites) return null;
+  const dates = resolveDates(a);
+  return computeBaseline({
+    kpi: a.kpi,
+    measure,
+    siteIds: sites.siteIds,
+    scope: sites.siteIds.length > 1 ? a.scope : null,
+    goalYear: a.schoolYear,
+    goalDates: dates ? { start: dates.start, end: dates.end } : null,
+    cadence: a.patternKind === 'recurring' ? a.cadence : null,
+    period: a.baselinePeriod,
+    customStart: a.baselineCustomStart,
+    customEnd: a.baselineCustomEnd,
+  });
+}
+
+/** The baseline the goal will save: the one already saved (Continue setup, Edit), else the computed one. */
+export function getEffectiveBaseline(a: SetupAnswers, capturedAt = `${DEMO_TODAY}T09:00:00`): GoalBaseline | null {
+  if (a.baselineSaved) return a.baselineSaved;
+  const computed = computeSetupBaseline(a);
+  return computed ? toGoalBaseline(computed, capturedAt) : null;
+}
+
 /** Input for the growing goal statement (the existing builder handles partial answers). */
 export function toStatementInput(a: SetupAnswers): GoalStatementInput {
   const sites = getGoalSites(a.sites);
   return {
     kpi: a.kpi,
     measure: getMeasureFor(a.kpi, a.wasteUnit),
-    target: a.target,
+    // The condition is defaulted from the KPI's direction; the statement only takes it once a value is entered.
+    target: (() => {
+      const t = getTarget(a);
+      return t && (t.kind === 'range' ? t.min !== null && t.max !== null : t.value !== null) ? t : null;
+    })(),
     pattern: resolvePattern(a),
     sites,
     scope: sites && sites.siteIds.length > 1 ? a.scope : null,
     dates: resolveDates(a),
-    baseline: null,
+    baseline: getEffectiveBaseline(a),
   };
 }
 
 // ─── Validation ───────────────────────────────────────────────────────────────
 
-export type SetupErrors = Partial<Record<'kpi' | 'wasteUnit' | 'sites' | 'scope' | 'dates' | 'customStart' | 'customEnd' | 'patternKind' | 'cadence' | 'finalWindow' | 'window', string>>;
+export type SetupErrors = Partial<
+  Record<
+    | 'kpi' | 'wasteUnit' | 'sites' | 'scope' | 'dates' | 'customStart' | 'customEnd' | 'patternKind' | 'cadence' | 'finalWindow' | 'window'
+    | 'targetKind' | 'targetValue' | 'targetMin' | 'targetMax' | 'requirementPercent' | 'purpose',
+    string
+  >
+>;
 
-/** Inline errors for a step; empty when it can move on. Steps 6–8 are placeholders and never block. */
+/** Inline errors for a step; empty when it can move on. Purpose is only required to activate (see validateForActivation). */
 export function validateStep(step: SetupStepId, a: SetupAnswers): SetupErrors {
   const e: SetupErrors = {};
   switch (step) {
@@ -221,6 +300,20 @@ export function validateStep(step: SetupStepId, a: SetupAnswers): SetupErrors {
       }
       break;
     }
+    case 'target': {
+      const measure = getMeasureFor(a.kpi, a.wasteUnit);
+      if (measure) Object.assign(e, validateTarget(a, measure.unit));
+      break;
+    }
+    case 'requirement':
+      if (a.patternKind === 'recurring' && a.requirementKind === 'percent') {
+        const err = validateRequirementPercent(a.requirementPercent);
+        if (err) e.requirementPercent = err;
+      }
+      break;
+    case 'review':
+      if (a.purpose.length > PURPOSE_MAX) e.purpose = `Keep the purpose to ${PURPOSE_MAX} characters.`;
+      break;
   }
   return e;
 }
@@ -230,20 +323,21 @@ export function isStepComplete(step: SetupStepId, a: SetupAnswers): boolean {
   switch (step) {
     case 'scope':
       return siteCount(a) <= 1 || a.scope !== null;
-    case 'target':
-      return a.target !== null && (a.target.kind === 'range' ? a.target.min !== null && a.target.max !== null : a.target.value !== null);
     case 'requirement':
-      return a.patternKind === 'final' || a.successRequirement !== null;
+      return a.patternKind === 'final' || (a.patternKind === 'recurring' && Object.keys(validateStep('requirement', a)).length === 0);
     case 'review':
-      return !!a.purpose;
+      return a.purpose.trim().length > 0 && a.purpose.length <= PURPOSE_MAX;
+    case 'target':
+      // Without a measure there's nothing to validate yet, which isn't the same as a set target.
+      return getMeasureFor(a.kpi, a.wasteUnit) !== null && Object.keys(validateStep('target', a)).length === 0;
     default:
       return Object.keys(validateStep(step, a)).length === 0;
   }
 }
 
-/** Site scope is skipped (not shown as a step to answer) when only one site is selected (§5.4). */
+/** Steps that don't apply are skipped: Site scope for one site (§5.4), Success requirement for final results (§7.2). */
 export function isStepSkipped(step: SetupStepId, a: SetupAnswers): boolean {
-  return step === 'scope' && siteCount(a) <= 1;
+  return (step === 'scope' && siteCount(a) <= 1) || (step === 'requirement' && a.patternKind === 'final');
 }
 
 export function getVisibleSteps(a: SetupAnswers): SetupStep[] {
@@ -278,9 +372,21 @@ export function getStepSummary(step: SetupStepId, a: SetupAnswers): string | nul
       if (p.kind === 'recurring') return `Recurring · every ${cadenceNoun(p.cadence)}`;
       return p.timing.kind === 'endpoint' ? `Final result on ${formatGoalDate(p.timing.date)}` : `Final result · ${formatGoalDateRange(p.timing.start, p.timing.end)}`;
     }
+    case 'target': {
+      const t = getTarget(a);
+      const measure = getMeasureFor(a.kpi, a.wasteUnit);
+      if (!t || !measure || !isStepComplete('target', a)) return null;
+      return t.kind === 'range'
+        ? `Within ${formatGoalRange(t.min as number, t.max as number, measure.unit)}`
+        : `${t.kind === 'atLeast' ? 'At least' : 'At most'} ${formatGoalTarget(t.value as number, measure.unit)}`;
+    }
     case 'requirement':
       // Final results have no per-interval requirement (§7.1).
-      return a.patternKind === 'final' ? 'Not needed for a final result' : null;
+      if (a.patternKind === 'final') return 'Not needed for a final result';
+      if (a.patternKind !== 'recurring' || !a.cadence) return null;
+      return getSuccessRequirement(a).kind === 'everyInterval' ? `Every ${cadenceNoun(a.cadence)}` : `At least ${a.requirementPercent}% of ${cadenceNoun(a.cadence)}s`;
+    case 'review':
+      return a.purpose.trim() ? 'Purpose added' : null;
     default:
       return null;
   }
@@ -293,6 +399,8 @@ const HINTS: Partial<Record<SetupStepId, string>> = {
   dates: '…choose dates next',
   pattern: '…choose how success is measured next',
   target: '…set the target next',
+  requirement: '…choose how often it must be met next',
+  review: '…add why it matters next',
 };
 
 /** Faint hint after the statement for the next missing piece. */
@@ -303,10 +411,15 @@ export function getStatementHint(a: SetupAnswers): string | null {
 
 // ─── Reducer ──────────────────────────────────────────────────────────────────
 
+export type SetupMode = 'new' | 'continue' | 'edit';
+
 export interface SetupState {
-  mode: 'new' | 'continue';
-  /** The Draft being continued. */
+  /** new goal · a Draft's Continue setup · Edit of a Scheduled or Active goal (saves a revision, §8.3). */
+  mode: SetupMode;
+  /** The goal being continued or edited. */
   goalId: string | null;
+  /** Edit: the goal as saved, to show Original → New and detect revisions. */
+  original: Goal | null;
   answers: SetupAnswers;
   /** Answers when the setup opened; unsaved changes are differences from these. */
   initial: SetupAnswers;
@@ -329,18 +442,32 @@ export type SetupAction =
   | { type: 'setFinalWindow'; option: FinalWindowOption }
   | { type: 'setWindowDates'; start: IsoDate | null; end: IsoDate | null }
   | { type: 'setEndpointDate'; date: IsoDate | null }
+  | { type: 'setBaselinePeriod'; period: BaselinePeriodKind }
+  | { type: 'setBaselineCustom'; start: IsoDate | null; end: IsoDate | null }
+  | { type: 'setTargetKind'; kind: TargetKind }
+  | { type: 'setTargetText'; field: 'targetValue' | 'targetMin' | 'targetMax'; text: string }
+  | { type: 'setRequirementKind'; kind: 'every' | 'percent' }
+  | { type: 'setRequirementPercent'; text: string }
+  | { type: 'setPurpose'; text: string }
+  | { type: 'setErrors'; errors: SetupErrors }
   | { type: 'goToStep'; step: SetupStepId }
   | { type: 'next' }
   | { type: 'back' };
 
+/**
+ * A new goal (in the school year the page shows), a Draft's Continue setup (at its first incomplete step), or Edit
+ * of a Scheduled or Active goal (at Review, every step complete).
+ */
 export function createSetupState(goal: Goal | null = null, schoolYear: SchoolYear = CURRENT_SCHOOL_YEAR): SetupState {
   const answers = goal ? answersFromGoal(goal) : emptyAnswers(schoolYear);
+  const mode: SetupMode = !goal ? 'new' : goal.state === 'draft' ? 'continue' : 'edit';
   return {
-    mode: goal ? 'continue' : 'new',
+    mode,
     goalId: goal?.id ?? null,
+    original: mode === 'edit' ? goal : null,
     answers,
     initial: answers,
-    current: goal ? getFirstIncompleteStep(answers) : 'measure',
+    current: mode === 'new' ? 'measure' : mode === 'edit' ? 'review' : getFirstIncompleteStep(answers),
     errors: {},
     review: {},
   };
@@ -366,7 +493,10 @@ export function answersFromGoal(goal: Goal): SetupAnswers {
   if (d.pattern?.kind === 'recurring') {
     a.patternKind = 'recurring';
     a.cadence = d.pattern.cadence;
-    a.successRequirement = d.pattern.successRequirement;
+    if (d.pattern.successRequirement.kind === 'percentOfIntervals') {
+      a.requirementKind = 'percent';
+      a.requirementPercent = String(d.pattern.successRequirement.percent);
+    }
   } else if (d.pattern?.kind === 'final') {
     a.patternKind = 'final';
     if (d.pattern.timing.kind === 'endpoint') {
@@ -383,8 +513,16 @@ export function answersFromGoal(goal: Goal): SetupAnswers {
       a.windowEnd = d.pattern.timing.end;
     }
   }
-  a.target = d.target;
-  a.purpose = d.purpose;
+  if (d.target) {
+    a.targetKind = d.target.kind;
+    const text = (n: number | null) => (n === null ? '' : String(n));
+    if (d.target.kind === 'range') {
+      a.targetMin = text(d.target.min);
+      a.targetMax = text(d.target.max);
+    } else a.targetValue = text(d.target.value);
+  } else a.targetKind = defaultTargetKind(d.kpi);
+  a.baselineSaved = d.baseline;
+  a.purpose = d.purpose ?? '';
   return a;
 }
 
@@ -402,6 +540,13 @@ const STEP_OF_ACTION: Partial<Record<SetupAction['type'], SetupStepId>> = {
   setFinalWindow: 'pattern',
   setWindowDates: 'pattern',
   setEndpointDate: 'pattern',
+  setBaselinePeriod: 'target',
+  setBaselineCustom: 'target',
+  setTargetKind: 'target',
+  setTargetText: 'target',
+  setRequirementKind: 'requirement',
+  setRequirementPercent: 'requirement',
+  setPurpose: 'review',
 };
 
 /**
@@ -424,9 +569,23 @@ export function invalidate(prev: SetupAnswers, next: SetupAnswers): { answers: S
   }
   const before = getMeasureFor(prev.kpi, prev.wasteUnit);
   const after = getMeasureFor(a.kpi, a.wasteUnit);
-  if (a.target && before && (!after || after.unit !== before.unit || after.aggregation !== before.aggregation)) {
-    a.target = null;
+  const hadTarget = isStepComplete('target', prev);
+  if (hadTarget && before && (!after || after.unit !== before.unit || after.aggregation !== before.aggregation)) {
+    a.targetValue = '';
+    a.targetMin = '';
+    a.targetMax = '';
     review.target = 'Your measure change cleared the target. Set a new one.';
+  }
+  // A new KPI brings its own default direction while no target value has been typed.
+  if (kpiChanged && !a.targetValue && !a.targetMin && !a.targetMax) a.targetKind = defaultTargetKind(a.kpi);
+  // §6.2: a saved baseline belongs to the measure, sites and scope it was taken for.
+  const sitesChanged = JSON.stringify(resolveSiteScope(a.sites)) !== JSON.stringify(resolveSiteScope(prev.sites));
+  const baselineBasisChanged = kpiChanged || a.wasteUnit !== prev.wasteUnit || sitesChanged || a.scope !== prev.scope;
+  if (baselineBasisChanged && a.baselineSaved) {
+    a.baselineSaved = null;
+    if (!review.target) review.target = 'The measure or sites changed, so the baseline was recalculated. Review the baseline and target.';
+  } else if (baselineBasisChanged && hadTarget && !review.target) {
+    review.target = 'The measure or sites changed, so the baseline was recalculated. Review the target.';
   }
 
   // Sites: one site means the scope question no longer applies.
@@ -510,6 +669,23 @@ export function setupReducer(state: SetupState, action: SetupAction): SetupState
       return applyAnswerChange(state, { windowStart: action.start, windowEnd: action.end }, action.type);
     case 'setEndpointDate':
       return applyAnswerChange(state, { endpointDate: action.date }, action.type);
+    case 'setBaselinePeriod':
+      // Choosing a period replaces any saved baseline with the one computed for it.
+      return applyAnswerChange(state, { baselinePeriod: action.period, baselineSaved: null }, action.type);
+    case 'setBaselineCustom':
+      return applyAnswerChange(state, { baselinePeriod: 'custom', baselineCustomStart: action.start, baselineCustomEnd: action.end, baselineSaved: null }, action.type);
+    case 'setTargetKind':
+      return applyAnswerChange(state, { targetKind: action.kind }, action.type);
+    case 'setTargetText':
+      return applyAnswerChange(state, { [action.field]: action.text }, action.type);
+    case 'setRequirementKind':
+      return applyAnswerChange(state, { requirementKind: action.kind }, action.type);
+    case 'setRequirementPercent':
+      return applyAnswerChange(state, { requirementPercent: action.text }, action.type);
+    case 'setPurpose':
+      return applyAnswerChange(state, { purpose: action.text.slice(0, PURPOSE_MAX) }, action.type);
+    case 'setErrors':
+      return { ...state, errors: action.errors };
     case 'goToStep':
       return { ...state, current: action.step, errors: {} };
     case 'next': {

@@ -238,7 +238,9 @@ export type GoalProgress =
       eligibleCountPerSite: number;
     }
   /** Draft: configuration only, no achievement. */
-  | { variant: 'draft'; missing: string[] };
+  | { variant: 'draft'; missing: string[] }
+  /** Activated or scheduled, but nothing recorded yet (a goal just created in setup). */
+  | { variant: 'noResults'; expectedAfter: IsoDate | null };
 
 /**
  * Interval result labels (§7.2–7.4):

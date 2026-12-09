@@ -36,5 +36,9 @@ A **UI-only** visual reference for the dev team: full fidelity, hardcoded mock d
 ## Known prototype gaps
 - `DemoSchoolSelector` (the Sites filter) says "All Schools" / "N Schools Selected" and its menu rows aren't keyboard-accessible. Production uses its real site picker, so this is intentionally not fixed in the prototype.
 
+- **Revisions don't recalculate results.** Saving a revision (Edit on a Scheduled or Active goal) updates the definition, the statement, the Revised badge, Original vs Current and History, but the goal's results stay as they were. Production recalculates results, including completed intervals, against the revised definition (BRD §8.3).
+- **Saving is in memory only.** Goals created, activated or edited in the guided setup live in `goalsMockService`'s session store and reset on reload. New goals show "No results yet".
+- **Baseline history is generated.** Step 6's monthly history comes from a deterministic generator (`data/goalHistory.ts`) scaled to the spec's stated baselines (G1 29.4%, G4 $940 per week, G2's site values…). Different site combinations aren't consistent with each other (All Sites Lunch is anchored at 29.4% while the elementary sites sit near 60%). Production reads the existing Benchmark historical actuals.
+
 ## Known issues outside Goals
 - Performance Comparison's Site Drivers drawer (`src/features/performanceComparison/components/SiteDriversDrawer.tsx`) transitions `visibility` on open, so the element is still hidden in the first frame and its focus-on-open (`closeButtonRef.current?.focus()`) silently fails. Goals fixed the same pattern by transitioning visibility only on close. Intentionally left alone here; fix it in Performance Comparison.

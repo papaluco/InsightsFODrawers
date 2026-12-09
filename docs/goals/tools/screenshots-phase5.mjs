@@ -84,7 +84,7 @@ for (const id of ['G2', 'G3', 'G4', 'G8', 'G10', 'G17']) {
 
 await step('Card variants page', async () => {
   await proto('Card variants');
-  await waitFor(`$cards().length === 17`, '17 cards');
+  await waitFor(`$cards().length >= 17`, "17+ cards");
 });
 await fullShot('card-variants-1440.png', 1440);
 

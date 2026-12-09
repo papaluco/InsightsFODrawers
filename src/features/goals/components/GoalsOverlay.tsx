@@ -23,7 +23,7 @@ import {
 import { CARD_VARIANT_LABELS, getCardOutcome, getCardVariant, type GoalCardAction } from '../ui/goalCardView';
 import { GoalCard, GoalCardSkeleton } from './card/GoalCard';
 import { GoalDetailsDrawer } from './details/GoalDetailsDrawer';
-import { GoalSetup } from './setup/GoalSetup';
+import { GoalSetup, type SetupSaved } from './setup/GoalSetup';
 import { GoalsSelectionBar } from './GoalsSelectionBar';
 import { GoalsStatusSummary } from './GoalsStatusSummary';
 import { GoalsToolbar } from './GoalsToolbar';
@@ -89,7 +89,11 @@ const PrototypeStateControl: React.FC<{ value: DemoPageState; onChange: (value: 
 /** Opens the guided setup: a new goal (null) or a Draft's Continue setup. */
 type OpenSetup = (goal: Goal | null) => void;
 
-const GoalsPageContent: React.FC<{ onOpenSetup: OpenSetup }> = ({ onOpenSetup }) => {
+/**
+ * Page body. Mounted only while the overlay is open, so it starts fresh each time. It hosts the guided setup
+ * (NXT-78516) so saved goals land in its list and drawer; the header's Add Goal reaches it through registerOpenSetup.
+ */
+const GoalsPageContent: React.FC<{ registerOpenSetup: (open: OpenSetup | null) => void }> = ({ registerOpenSetup }) => {
   const { showToast } = useToast();
   const [schoolYear, setSchoolYear] = useState<SchoolYear>(CURRENT_SCHOOL_YEAR);
   const [demoState, setDemoState] = useState<DemoPageState>('normal');
@@ -97,7 +101,14 @@ const GoalsPageContent: React.FC<{ onOpenSetup: OpenSetup }> = ({ onOpenSetup })
   const [selectionMode, setSelectionMode] = useState(false);
   /** Selected goal ids. Kept while filters change, including goals the filters hide. */
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const { state, retry } = useGoals(schoolYear, demoState);
+  const { state, retry, upsertGoal } = useGoals(schoolYear, demoState);
+  /** Guided setup: null = closed; goal = a Draft to continue or a goal to edit, null for a new goal. */
+  const [setupRequest, setSetupRequest] = useState<{ goal: Goal | null } | null>(null);
+  const onOpenSetup = useCallback<OpenSetup>(goal => setSetupRequest({ goal }), []);
+  useEffect(() => {
+    registerOpenSetup(onOpenSetup);
+    return () => registerOpenSetup(null);
+  }, [registerOpenSetup, onOpenSetup]);
   /** PROTOTYPE ONLY: the Card variants review page (all 17 goals, labeled). */
   const isVariantsReview = demoState === 'variants';
   const showSelection = selectionMode && !isVariantsReview;
@@ -172,12 +183,23 @@ const GoalsPageContent: React.FC<{ onOpenSetup: OpenSetup }> = ({ onOpenSetup })
     (goal: Goal, action: GoalCardAction) => {
       if (action === 'view') openGoal(goal);
       // Edit on a Draft continues its setup; editing active goals (with revision warnings) comes next phase.
-      else if (action === 'edit' && goal.state === 'draft') onOpenSetup(goal);
+      // Edit: Drafts continue their setup; Scheduled and Active goals are edited (revisions, §8.3).
+      else if (action === 'edit' && (goal.state === 'draft' || goal.state === 'scheduled' || goal.state === 'active')) onOpenSetup(goal);
       else showToast(LATER_PHASE);
     },
     [openGoal, showToast, onOpenSetup],
   );
   const continueSetup = useCallback((goal: Goal) => onOpenSetup(goal), [onOpenSetup]);
+  /** After the setup saves: show the card in its status group, refresh an open drawer, and confirm with a toast. */
+  const handleSaved = useCallback(
+    (saved: SetupSaved) => {
+      setSetupRequest(null);
+      upsertGoal(saved.goal);
+      setDetails(d => (d && d.goal.id === saved.goal.id ? { ...d, goal: saved.goal } : d));
+      showToast(saved.message, 'success', saved.view ? { label: 'View', onClick: () => setDetails({ goal: saved.goal, previous: null }) } : undefined);
+    },
+    [upsertGoal, showToast],
+  );
   const renderCard = (goal: Goal) => (
     <GoalCard
       goal={goal}
@@ -316,6 +338,9 @@ const GoalsPageContent: React.FC<{ onOpenSetup: OpenSetup }> = ({ onOpenSetup })
         onOpenGoal={openLinkedGoal}
         onBack={backToPreviousGoal}
       />
+
+      {/* New goals start in the school year the page shows (Phase 8 review). */}
+      <GoalSetup request={setupRequest} schoolYear={schoolYear} onClose={() => setSetupRequest(null)} onSaved={handleSaved} />
     </>
   );
 };
@@ -328,10 +353,11 @@ interface GoalsOverlayProps {
 
 export const GoalsOverlay: React.FC<GoalsOverlayProps> = ({ isOpen, onClose }) => {
   const backButtonRef = useRef<HTMLButtonElement>(null);
-  /** Guided setup (NXT-78516): null = closed; goal = the Draft being continued, or null for a new goal. */
-  const [setupRequest, setSetupRequest] = useState<{ goal: Goal | null } | null>(null);
-  const openSetup = useCallback((goal: Goal | null) => setSetupRequest({ goal }), []);
-  const closeSetup = useCallback(() => setSetupRequest(null), []);
+  /** The page body's setup opener, for the header's Add Goal. */
+  const openSetupRef = useRef<OpenSetup | null>(null);
+  const registerOpenSetup = useCallback((open: OpenSetup | null) => {
+    openSetupRef.current = open;
+  }, []);
 
   // Open dropdowns handle Escape first (capture phase) and stop it, so this only runs when none is open.
   useEffect(() => {
@@ -384,12 +410,11 @@ export const GoalsOverlay: React.FC<GoalsOverlayProps> = ({ isOpen, onClose }) =
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <AddGoalButton onClick={() => openSetup(null)} />
+            <AddGoalButton onClick={() => openSetupRef.current?.(null)} />
           </div>
         </div>
 
-        {isOpen && <GoalsPageContent onOpenSetup={openSetup} />}
-        {isOpen && <GoalSetup request={setupRequest} schoolYear={CURRENT_SCHOOL_YEAR} onClose={closeSetup} />}
+        {isOpen && <GoalsPageContent registerOpenSetup={registerOpenSetup} />}
       </div>
     </ToastProvider>
   );

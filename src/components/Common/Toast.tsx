@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle, Info, X } from 'lucide-react';
-import { ToastContext, ToastTone } from './toastContext';
+import { ToastAction, ToastContext, ToastTone } from './toastContext';
 
 /**
  * Minimal toast. The app has no toast provider (App.tsx notes the ToastContainer is missing);
@@ -13,6 +13,7 @@ interface ToastMessage {
   id: number;
   message: string;
   tone: ToastTone;
+  action?: ToastAction;
 }
 
 const AUTO_DISMISS_MS = 4000;
@@ -31,10 +32,10 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setToast(null);
   }, []);
 
-  const showToast = useCallback((message: string, tone: ToastTone = 'info') => {
+  const showToast = useCallback((message: string, tone: ToastTone = 'info', action?: ToastAction) => {
     clearTimeout(timerRef.current);
     // A new id restarts the entry transition when the same message is shown twice.
-    setToast({ id: Date.now(), message, tone });
+    setToast({ id: Date.now(), message, tone, action });
     timerRef.current = setTimeout(() => setToast(null), AUTO_DISMISS_MS);
   }, []);
 
@@ -71,6 +72,18 @@ const ToastCard: React.FC<{ toast: ToastMessage; onDismiss: () => void }> = ({ t
     >
       <div className={`p-2 rounded-full shrink-0 ${style.iconTile}`}>{style.icon}</div>
       <p className="flex-1 text-sm font-semibold text-slate-800">{toast.message}</p>
+      {toast.action && (
+        <button
+          type="button"
+          onClick={() => {
+            toast.action?.onClick();
+            onDismiss();
+          }}
+          className="rounded px-2 py-1 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button
         type="button"
         onClick={onDismiss}

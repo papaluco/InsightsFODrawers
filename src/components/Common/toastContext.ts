@@ -2,8 +2,14 @@ import { createContext, useContext } from 'react';
 
 export type ToastTone = 'info' | 'success';
 
+/** Optional button in the toast, e.g. "View" after saving a goal. */
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastContextValue {
-  showToast: (message: string, tone?: ToastTone) => void;
+  showToast: (message: string, tone?: ToastTone, action?: ToastAction) => void;
 }
 
 export const ToastContext = createContext<ToastContextValue | null>(null);

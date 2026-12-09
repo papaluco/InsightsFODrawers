@@ -99,6 +99,15 @@ export function getSummaryTiles(goal: Goal, today: IsoDate = DEMO_TODAY): Summar
   const p = goal.results.progress;
   const variant = getCardVariant(goal, today);
 
+  if (p.variant === 'noResults') {
+    return [
+      { label: 'Results', value: 'No results yet', detail: p.expectedAfter ? `First expected after ${formatGoalMonthDay(p.expectedAfter)}` : undefined },
+      targetTile(goal),
+      baselineTile(goal),
+      timingOrOutcomeTile(goal, today),
+    ];
+  }
+
   if (variant === 'draft' && p.variant === 'draft') {
     const dates = goal.definition.dates;
     const n = p.missing.length;

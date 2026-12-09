@@ -75,7 +75,7 @@ await step('G16 "Cloned from" opens G1, switches the year, and Back returns to G
 // Screenshots from the Card variants page, where every goal has a card.
 await step('Card variants page', async () => {
   await proto('Card variants');
-  await waitFor(`$cards().length === 17`, '17 cards');
+  await waitFor(`$cards().length >= 17`, "17+ cards");
 });
 for (const id of ['G1', 'G2', 'G3', 'G4', 'G5', 'G8', 'G10', 'G11', 'G13', 'G16']) {
   await step(`drawer screenshot ${id}`, async () => {

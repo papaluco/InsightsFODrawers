@@ -33,7 +33,7 @@ await step('selection mode: card click toggles, checkbox click toggles once', as
 await fullShot('grid-sy2026-27-1440.png', 1440);
 await step('Card variants shows all 17 labeled goals', async () => {
   await proto('Card variants');
-  await waitFor(`$cards().length === 17`, '17 cards');
+  await waitFor(`$cards().length >= 17`, "17+ cards");
 });
 await fullShot('card-variants-1440.png', 1440);
 await proto('Normal');

@@ -32,7 +32,8 @@ export type CardVariant =
   | 'recurring'
   | 'range'
   | 'recurringIndividual'
-  | 'draft';
+  | 'draft'
+  | 'noResults';
 
 /** Names for the prototype's Card variants review page. Letters follow the Phase 4 brief. */
 export const CARD_VARIANT_LABELS: Record<CardVariant, string> = {
@@ -44,6 +45,7 @@ export const CARD_VARIANT_LABELS: Record<CardVariant, string> = {
   range: 'f. Range target',
   recurringIndividual: 'g. Recurring, individual',
   draft: 'h. Draft',
+  noResults: 'k. No results yet (new goal)',
 };
 
 /** A final-result goal whose measurement window hasn't started yet. */
@@ -57,6 +59,8 @@ export function isBeforeMeasurement(goal: Goal, today: IsoDate = DEMO_TODAY): bo
 /** Picks the card variant from the goal's definition and state (§2.3). */
 export function getCardVariant(goal: Goal, today: IsoDate = DEMO_TODAY): CardVariant {
   const { definition: d, state } = goal;
+  // A goal just activated in setup has nothing recorded yet.
+  if (goal.results.progress.variant === 'noResults') return 'noResults';
   if (state === 'draft' || !d.pattern || !d.target) return 'draft';
   if (d.target.kind === 'range') return 'range';
   if (d.pattern.kind === 'recurring') return d.scope === 'individual' ? 'recurringIndividual' : 'recurring';
@@ -75,6 +79,7 @@ export const PROGRESS_FOR_VARIANT: Record<CardVariant, GoalProgress['variant']> 
   range: 'range',
   recurringIndividual: 'recurringIndividual',
   draft: 'draft',
+  noResults: 'noResults',
 };
 
 // ─── Outcome (completed and cancelled) ────────────────────────────────────────

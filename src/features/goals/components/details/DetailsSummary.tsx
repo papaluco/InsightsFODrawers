@@ -74,9 +74,9 @@ export const DetailsSummary: React.FC<{ goal: Goal }> = ({ goal }) => {
             {asOf}
             {note && <InfoTip label="About data status" text={note} />}
           </span>
-        ) : (
+        ) : goal.state === 'draft' ? (
           <span>No results yet: this goal is a draft.</span>
-        )}
+        ) : null}
       </div>
     </section>
   );

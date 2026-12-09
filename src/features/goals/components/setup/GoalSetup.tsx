@@ -15,6 +15,7 @@ import {
   getStepSummary,
   getVisibleSteps,
   isDirty,
+  resolveDates,
   SETUP_STEPS,
   setupReducer,
   toStatementInput,
@@ -22,7 +23,12 @@ import {
   type SetupStepId,
   type StepStatus,
 } from '../../setup/setupState';
-import { DatesStep, MeasureStep, PatternStep, PlaceholderStep, ScopeStep, SitesStep } from './SetupSteps';
+import { DatesStep, MeasureStep, PatternStep, ScopeStep, SitesStep } from './SetupSteps';
+import { RequirementStep, ReviewStep, TargetStep } from './SetupStepsFinal';
+import { createGoal, updateGoal } from '../../goalsMockService';
+import { DEMO_TODAY } from '../../data/goalsCalendar';
+import { buildDefinition, classifyEdit, getMissingForActivation, type AnswerChange } from '../../setup/setupReview';
+import { buildEditedGoal, buildNewGoal, buildUpdatedDraft, nowStamp } from '../../setup/setupSave';
 
 /** Completed and flagged steps (and the current one) can be revisited from the rail. */
 const isClickable = (status: StepStatus) => status === 'complete' || status === 'review' || status === 'current';
@@ -101,32 +107,53 @@ const CompactStepPicker: React.FC<{ state: SetupState; onGoTo: (step: SetupStepI
   );
 };
 
-interface GoalSetupProps {
-  /** null = closed. A Draft goal continues its setup; null goal starts a new one. */
-  request: { goal: Goal | null } | null;
-  schoolYear: SchoolYear;
-  onClose: () => void;
+/** What the setup saved, for the page to show (card, toast, drawer). */
+export interface SetupSaved {
+  goal: Goal;
+  message: string;
+  /** Offer "View" in the toast (opens the drawer). */
+  view: boolean;
 }
 
+interface GoalSetupProps {
+  /** null = closed. A Draft continues its setup, a Scheduled or Active goal is edited, null starts a new one. */
+  request: { goal: Goal | null } | null;
+  /** New goals start in the school year the page shows. */
+  schoolYear: SchoolYear;
+  onClose: () => void;
+  onSaved: (saved: SetupSaved) => void;
+}
+
+const TITLES = { new: 'New goal', continue: 'Continue setup', edit: 'Edit goal' } as const;
+
 /** The open setup layer; mounted per request so each opening starts from fresh state. */
-const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onClose: () => void }> = ({ goal, schoolYear, onClose }) => {
+const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onClose: () => void; onSaved: (saved: SetupSaved) => void }> = ({ goal, schoolYear, onClose, onSaved }) => {
   const { showToast } = useToast();
   const [state, dispatch] = useReducer(setupReducer, undefined, () => createSetupState(goal, schoolYear));
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  /** Activate (or Save changes) was tried with answers missing: list them live until they're answered. */
+  const [activateTried, setActivateTried] = useState(false);
+  /** Edit: the material changes awaiting confirmation (§8.3). */
+  const [revision, setRevision] = useState<AnswerChange[] | null>(null);
+  /** Guards against double submission; buttons are disabled while saving. */
+  const [saving, setSaving] = useState(false);
   const titleId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const a = state.answers;
   const step = SETUP_STEPS.find(s => s.id === state.current)!;
-  const visible = getVisibleSteps(state.answers);
+  const visible = getVisibleSteps(a);
   const index = visible.findIndex(s => s.id === state.current);
-  const statement = buildGoalStatement(toStatementInput(state.answers));
-  const hint = getStatementHint(state.answers);
+  const statement = buildGoalStatement(toStatementInput(a));
+  const hint = getStatementHint(a);
   const reviewMessage = state.review[state.current];
+  const missing = activateTried ? getMissingForActivation(a) : [];
+  const isEdit = state.mode === 'edit';
 
   /** Cancel, the close button and Esc warn before discarding unsaved changes (no warning if nothing changed). */
   const requestClose = () => (isDirty(state) ? setConfirmDiscard(true) : onClose());
 
-  // Esc: closes the discard dialog first, otherwise asks to close the setup. Listened to in the bubble phase so
+  // Esc: closes an open dialog first, otherwise asks to close the setup. Listened to in the bubble phase so
   // open dropdowns and date pickers handle it first; stopped here so the drawer and Goals page underneath don't.
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
@@ -135,11 +162,12 @@ const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onCl
       if (e.key !== 'Escape') return;
       e.stopPropagation();
       if (confirmDiscard) setConfirmDiscard(false);
+      else if (revision) setRevision(null);
       else requestCloseRef.current();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [confirmDiscard]);
+  }, [confirmDiscard, revision]);
 
   // Each step change moves focus to its question and scrolls the content to the top.
   const currentStep = state.current;
@@ -147,6 +175,71 @@ const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onCl
     contentRef.current?.scrollTo({ top: 0 });
     headingRef.current?.focus({ preventScroll: true });
   }, [currentStep]);
+
+  const persist = async (build: () => Goal, isNew: boolean, message: string, view: boolean) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const saved = isNew ? await createGoal(build()) : await updateGoal(build());
+      onSaved({ goal: saved, message, view });
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'The goal could not be saved.');
+      setSaving(false);
+    }
+  };
+
+  /** Save Draft: needs at least what's measured; the rest can wait (§8.2). */
+  const saveDraft = () => {
+    if (!a.kpi || (a.kpi === 'Waste' && !a.wasteUnit)) {
+      dispatch({ type: 'goToStep', step: 'measure' });
+      dispatch({ type: 'setErrors', errors: { kpi: 'Choose what to measure before saving a draft.' } });
+      return;
+    }
+    if (state.mode === 'continue' && goal) void persist(() => buildUpdatedDraft(goal, a, false, nowStamp()), false, 'Draft saved', false);
+    else void persist(() => buildNewGoal(a, false, nowStamp()), true, 'Draft saved', false);
+  };
+
+  /** Activate: every step must be complete, purpose included; otherwise list what's missing (§8.2). */
+  const activate = () => {
+    if (getMissingForActivation(a).length) {
+      setActivateTried(true);
+      dispatch({ type: 'goToStep', step: 'review' });
+      return;
+    }
+    const dates = resolveDates(a);
+    const message = dates && dates.start > DEMO_TODAY ? 'Goal scheduled' : 'Goal activated';
+    if (state.mode === 'continue' && goal) void persist(() => buildUpdatedDraft(goal, a, true, nowStamp()), false, message, true);
+    else void persist(() => buildNewGoal(a, true, nowStamp()), true, message, true);
+  };
+
+  /** Edit: a material change is a revision and is confirmed first; a purpose-only change is just logged (§8.3). */
+  const saveChanges = () => {
+    if (!goal) return;
+    if (getMissingForActivation(a).length) {
+      setActivateTried(true);
+      dispatch({ type: 'goToStep', step: 'review' });
+      return;
+    }
+    const definition = buildDefinition(a);
+    if (!definition) return;
+    const { kind, material, purpose } = classifyEdit(goal.definition, definition);
+    if (kind === 'none') {
+      showToast('No changes to save.');
+      onClose();
+    } else if (kind === 'purpose') {
+      void persist(() => buildEditedGoal(goal, a, nowStamp()).goal, false, "Purpose updated. Purpose changes are logged but don't mark the goal Revised.", false);
+    } else setRevision([...material, ...(purpose ? [purpose] : [])]);
+  };
+
+  const confirmRevision = () => {
+    if (!goal) return;
+    setRevision(null);
+    void persist(() => buildEditedGoal(goal, a, nowStamp()).goal, false, 'Revision saved. The goal now shows Revised.', true);
+  };
+
+  const editBanner = isEdit && goal
+    ? `This goal is ${goal.state === 'scheduled' ? 'scheduled' : 'active'}. Changing what's measured, sites, scope, dates, baseline, target, pattern or success requirement is a revision: the original commitment is kept, results are recalculated, and the goal shows Revised.`
+    : null;
 
   return (
     <div
@@ -170,18 +263,33 @@ const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onCl
             <X size={20} />
           </button>
           <h2 id={titleId} className="text-lg font-bold text-gray-900">
-            {state.mode === 'continue' ? 'Continue setup' : 'New goal'}
+            {TITLES[state.mode]}
           </h2>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={requestClose} className={btnSecondary}>
+          <button type="button" onClick={requestClose} disabled={saving} className={btnSecondary}>
             Cancel
           </button>
-          <button type="button" onClick={() => showToast('Saving drafts comes in a later phase')} className={btnPrimary}>
-            Save Draft
-          </button>
+          {isEdit ? (
+            <button type="button" onClick={saveChanges} disabled={saving} className={btnPrimary}>
+              Save changes
+            </button>
+          ) : (
+            <button type="button" onClick={saveDraft} disabled={saving} className={btnSecondary}>
+              Save Draft
+            </button>
+          )}
         </div>
       </div>
+
+      {editBanner && (
+        <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2.5 sm:px-6">
+          <p className="flex items-start gap-2 text-sm text-amber-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            {editBanner}
+          </p>
+        </div>
+      )}
 
       {/* Growing goal statement (sticky under the header) */}
       <div className="shrink-0 border-b border-indigo-100 bg-indigo-50/50 px-4 py-3 sm:px-6" aria-live="polite">
@@ -216,37 +324,68 @@ const GoalSetupLayer: React.FC<{ goal: Goal | null; schoolYear: SchoolYear; onCl
               {state.current === 'scope' && <ScopeStep state={state} dispatch={dispatch} />}
               {state.current === 'dates' && <DatesStep state={state} dispatch={dispatch} />}
               {state.current === 'pattern' && <PatternStep state={state} dispatch={dispatch} />}
-              {step.placeholder && <PlaceholderStep stepId={step.id} />}
+              {state.current === 'target' && <TargetStep state={state} dispatch={dispatch} />}
+              {state.current === 'requirement' && <RequirementStep state={state} dispatch={dispatch} />}
+              {state.current === 'review' && <ReviewStep state={state} dispatch={dispatch} missing={missing} original={state.original} />}
             </div>
           </div>
           {/* Footer: Next validates the step and shows inline errors; it is never silently disabled. */}
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 sm:px-8">
             {index > 0 ? (
-              <button type="button" onClick={() => dispatch({ type: 'back' })} className={btnSecondary}>
+              <button type="button" onClick={() => dispatch({ type: 'back' })} disabled={saving} className={btnSecondary}>
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Back
               </button>
             ) : (
               <span />
             )}
-            {index < visible.length - 1 && (
-              <button type="button" onClick={() => dispatch({ type: 'next' })} className={btnPrimary}>
-                Next
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
+            {state.current === 'review' ? (
+              isEdit ? (
+                <button type="button" onClick={saveChanges} disabled={saving} className={btnPrimary}>
+                  {saving ? 'Saving…' : 'Save changes'}
+                </button>
+              ) : (
+                <span className="flex items-center gap-2">
+                  <button type="button" onClick={saveDraft} disabled={saving} className={btnSecondary}>
+                    Save Draft
+                  </button>
+                  <button type="button" onClick={activate} disabled={saving} className={btnPrimary}>
+                    {saving ? 'Saving…' : 'Activate Goal'}
+                  </button>
+                </span>
+              )
+            ) : (
+              index < visible.length - 1 && (
+                <button type="button" onClick={() => dispatch({ type: 'next' })} disabled={saving} className={btnPrimary}>
+                  Next
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )
             )}
           </div>
         </main>
       </div>
 
       {confirmDiscard && (
-        <ConfirmDialog title="Discard this goal?" confirmLabel="Discard" cancelLabel="Keep editing" destructive onConfirm={onClose} onClose={() => setConfirmDiscard(false)}>
+        <ConfirmDialog title={isEdit ? 'Discard your changes?' : 'Discard this goal?'} confirmLabel="Discard" cancelLabel="Keep editing" destructive onConfirm={onClose} onClose={() => setConfirmDiscard(false)}>
           Your answers won't be saved.
+        </ConfirmDialog>
+      )}
+      {revision && (
+        <ConfirmDialog title="Save this revision?" confirmLabel="Save revision" cancelLabel="Keep editing" busy={saving} onConfirm={confirmRevision} onClose={() => setRevision(null)}>
+          <ul className="space-y-1">
+            {revision.map(c => (
+              <li key={c.field}>
+                <span className="font-semibold text-gray-800">{c.field}:</span> {c.from} → {c.to}
+              </li>
+            ))}
+          </ul>
+          <p>Results, including completed weeks, will be recalculated using the revised definition. The original commitment stays visible in the goal's details.</p>
         </ConfirmDialog>
       )}
     </div>
   );
 };
 
-export const GoalSetup: React.FC<GoalSetupProps> = ({ request, schoolYear, onClose }) =>
-  request ? <GoalSetupLayer key={request.goal?.id ?? 'new'} goal={request.goal} schoolYear={schoolYear} onClose={onClose} /> : null;
+export const GoalSetup: React.FC<GoalSetupProps> = ({ request, schoolYear, onClose, onSaved }) =>
+  request ? <GoalSetupLayer key={request.goal?.id ?? 'new'} goal={request.goal} schoolYear={schoolYear} onClose={onClose} onSaved={onSaved} /> : null;

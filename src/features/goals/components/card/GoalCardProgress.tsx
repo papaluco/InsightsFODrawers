@@ -342,8 +342,32 @@ interface GoalCardProgressProps {
   onContinueSetup: () => void;
 }
 
+/** k. A goal just activated: nothing recorded yet (Phase 8). */
+const NoResults: React.FC<{ goal: Goal }> = ({ goal }) => {
+  const p = progressAs(goal, 'noResults');
+  return (
+    <>
+      <p className="flex items-center gap-1.5 text-base font-semibold text-gray-800">
+        <Clock className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+        No results yet
+      </p>
+      {p.expectedAfter && <p className="text-sm text-gray-600">First results expected after {formatGoalMonthDay(p.expectedAfter)}</p>}
+    </>
+  );
+};
+
 export const GoalCardProgress: React.FC<GoalCardProgressProps> = ({ goal, variant, beforeWindow, onContinueSetup }) => {
   if (variant === 'draft') return <Draft goal={goal} onContinueSetup={onContinueSetup} />;
+  if (variant === 'noResults') {
+    return (
+      <>
+        <div className="flex flex-col gap-2">
+          <NoResults goal={goal} />
+        </div>
+        <TargetAndBaseline goal={goal} />
+      </>
+    );
+  }
 
   const body = (() => {
     switch (variant) {

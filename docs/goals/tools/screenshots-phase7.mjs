@@ -119,7 +119,7 @@ await step('Continue setup on G12 opens prefilled at step 5', async () => {
 
 // Refreshed drawers (Card variants has every goal).
 await proto('Card variants');
-await waitFor(`$cards().length === 17`, '17 cards');
+await waitFor(`$cards().length >= 17`, "17+ cards");
 for (const id of ['G2', 'G8', 'G16']) {
   await step(`drawer screenshot ${id}`, async () => {
     await evalJs(`document.querySelector('[data-goal-statement="${id}"]').click()`);

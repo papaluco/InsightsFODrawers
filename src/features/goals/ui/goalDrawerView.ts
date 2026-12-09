@@ -42,7 +42,8 @@ export function getDrawerSections(goal: Goal): DrawerSection[] {
     sections.push({ id: 'trend', title: 'Trend', collapsible: true, defaultExpanded: true });
   }
   if (goal.definition.sites.siteIds.length > 1) sections.push({ id: 'sitesBreakdown', title: 'Sites breakdown', collapsible: true, defaultExpanded: true });
-  if (!isDraft && goal.definition.pattern?.kind === 'recurring') sections.push({ id: 'intervals', title: 'Interval results', collapsible: true, defaultExpanded: true });
+  const hasIntervals = goal.results.intervals !== null || goal.results.siteSeries !== null;
+  if (!isDraft && hasIntervals && goal.definition.pattern?.kind === 'recurring') sections.push({ id: 'intervals', title: 'Interval results', collapsible: true, defaultExpanded: true });
   sections.push({ id: 'definition', title: 'Definition', collapsible: true, defaultExpanded: isDraft });
   if (goal.isRevised && goal.originalDefinition) sections.push({ id: 'originalVsCurrent', title: 'Original vs Current', collapsible: true, defaultExpanded: false });
   sections.push({ id: 'history', title: 'History', collapsible: true, defaultExpanded: false });
