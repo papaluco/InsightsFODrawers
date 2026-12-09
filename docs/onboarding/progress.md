@@ -88,3 +88,4 @@ Typecheck 93 `error TS`; ESLint 130 problems (117 errors, 13 warnings).
 - **Data Exchange:** grid button renamed **Mark verified**.
 - **Help polish (review):** in the Ask for help dialog the note box comes before the email checkbox; text says "on your next call" (no implementer name); Ask for help sits left of the status chip; help and reply boxes fit their content (max-w-lg); module column widened 14rem to 16rem. `ConfirmDialog` gained `afterReason`.
 - **Workload:** help requests moved to their own narrow **Help** column and **Help requested** pill; "Waiting for my review" is reviews only again. Fixed Idle showing "-1d" (the screen rounds "now" down to the minute): idle days never go below 0.
+- **Workload "Settings and imports" pill** now includes imports not yet verified, matching the Imports open column and NXT-79559 AC5 (rule `hasSettingsOrImportsWork` in `domain/workload.ts`, tested). No Jira change needed.

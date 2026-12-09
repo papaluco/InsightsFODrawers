@@ -7,7 +7,7 @@ import { AlertTriangle, ArrowLeft, ClipboardCheck, Clock, Mail, PhoneCall, Setti
 import { ContactCustomerDialog } from './ContactCustomerDialog';
 import type { OnboardingRecord } from '../../domain/types';
 import { canViewList } from '../../domain/access';
-import { workloadFor, type WorkRow } from '../../domain/workload';
+import { hasSettingsOrImportsWork, workloadFor, type WorkRow } from '../../domain/workload';
 import { onboardingPath } from '../../routes';
 import { getImplementers } from '../../services/catalog';
 import { useOnboardingStore, usePersona } from '../../services/onboardingStore';
@@ -56,7 +56,7 @@ export function WorkloadPage() {
     : focus === 'review' ? w.toReview > 0
     : focus === 'help' ? w.helpRequested > 0
     : focus === 'customer' ? w.waitingOnCustomer > 0
-    : w.failedSettings > 0 || w.failedImports > 0 || w.toApply > 0 || w.manualTasks > 0,
+    : hasSettingsOrImportsWork(w),
   );
   const chips: Array<{ id: Focus; label: string; n: number }> = [
     { id: 'all', label: 'All districts', n: work.rows.length },
@@ -64,7 +64,7 @@ export function WorkloadPage() {
     // Help requests (Ask for Help, NXT-79989) have their own pill and column (product owner, 2026-12-09).
     { id: 'help', label: 'Help requested', n: work.rows.filter((w) => w.helpRequested > 0).length },
     { id: 'customer', label: 'Waiting on the customer', n: work.rows.filter((w) => w.waitingOnCustomer > 0).length },
-    { id: 'fix', label: 'Settings and imports', n: work.rows.filter((w) => w.failedSettings > 0 || w.failedImports > 0 || w.toApply > 0 || w.manualTasks > 0).length },
+    { id: 'fix', label: 'Settings and imports', n: work.rows.filter(hasSettingsOrImportsWork).length },
   ];
 
   return (

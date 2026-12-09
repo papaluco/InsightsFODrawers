@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createSeed } from '../services/seed';
 import { MOCK_IMPLEMENTERS } from '../data/mockCatalog';
-import { workloadFor, workRow } from './workload';
+import { hasSettingsOrImportsWork, workloadFor, workRow } from './workload';
 import { contactDraft } from './contact';
 import { contactCustomer } from './lifecycle';
 
@@ -57,5 +57,15 @@ describe('contact the customer (UI only)', () => {
   it('needs a message and an open record', () => {
     expect(contactCustomer(cedar, 'Phone', '  ', { actor: 'T', now: NOW }).ok).toBe(false);
     expect(contactCustomer({ ...cedar, status: 'Closed' }, 'Phone', 'x', { actor: 'T', now: NOW }).ok).toBe(false);
+  });
+});
+
+describe('Settings and imports focus', () => {
+  it('includes imports not yet verified, matching the Imports open column', () => {
+    const now = new Date().toISOString();
+    const rows = createSeed().records.filter((r) => r.status === 'Draft' || r.status === 'Active').map((r) => workRow(r, now));
+    const onlyImports = rows.find((w) => w.importsOpen > 0 && w.toApply + w.failedSettings + w.manualTasks + w.failedImports === 0);
+    expect(onlyImports).toBeDefined();
+    expect(hasSettingsOrImportsWork(onlyImports!)).toBe(true);
   });
 });

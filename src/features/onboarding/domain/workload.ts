@@ -74,6 +74,14 @@ export function workRow(r: OnboardingRecord, now: string): WorkRow {
   };
 }
 
+/**
+ * The "Settings and imports" focus: settings to apply or fix, manual tasks, and imports not yet verified or failed
+ * (NXT-79559 AC5). Imports not yet verified count too, to match the Imports open column (product owner, 2026-12-09).
+ */
+export function hasSettingsOrImportsWork(w: WorkRow): boolean {
+  return w.toApply > 0 || w.failedSettings > 0 || w.manualTasks > 0 || w.importsOpen > 0 || w.failedImports > 0;
+}
+
 /** Open (Draft or Active) records led by the given implementer, most urgent first. */
 export function workloadFor(records: OnboardingRecord[], implementerId: string, now: string): Workload {
   const rows = records
