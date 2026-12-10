@@ -9,6 +9,8 @@ import { InfoTip } from '../../../performanceComparison/components/InfoTip';
 import { GoalsExportMenu } from './GoalsExportMenu';
 import type { CombinedBreakdownPeriod, Goal, SiteAchievement } from '../../types';
 import { cadenceNoun, formatGoalValue } from '../../ui/goalFormat';
+import { formatTargetCondition } from '../../ui/goalCardView';
+import { getSiteTarget } from '../../ui/goalTargets';
 import {
   DEFAULT_INDIVIDUAL_SORT,
   formatContribution,
@@ -69,6 +71,10 @@ const IndividualTable: React.FC<{ goal: Goal }> = ({ goal }) => {
   const intervalNoun = goal.definition.pattern?.kind === 'recurring' ? cadenceNoun(goal.definition.pattern.cadence) : 'month';
   const noun = `${intervalNoun.charAt(0).toUpperCase()}${intervalNoun.slice(1)}s`;
   const rows = sortIndividualRows(getIndividualTableRows(goal), sort);
+  const siteTargetText = (siteId: number) => {
+    const t = getSiteTarget(goal.definition, siteId);
+    return t ? formatTargetCondition(t, unit) : '—';
+  };
   const onSort = (key: IndividualSortKey) => setSort(s => nextIndividualSort(s, key));
   return (
     <div className="overflow-x-auto">
@@ -77,6 +83,8 @@ const IndividualTable: React.FC<{ goal: Goal }> = ({ goal }) => {
           <tr>
             <SortHeader label="Site" sortKey="site" sort={sort} onSort={onSort} />
             <SortHeader label="Baseline" sortKey="baseline" sort={sort} onSort={onSort} />
+            {/* Each site's own target (Phase 10 review): individual goals can set a target per site. */}
+            <th className={TH}>Target</th>
             <SortHeader label="Latest" sortKey="latest" sort={sort} onSort={onSort} />
             <SortHeader label={`${noun} met`} sortKey="met" sort={sort} onSort={onSort} />
             <SortHeader label="Still needed" sortKey="stillNeeded" sort={sort} onSort={onSort} />
@@ -90,6 +98,7 @@ const IndividualTable: React.FC<{ goal: Goal }> = ({ goal }) => {
               <tr key={row.siteId}>
                 <td className={`${TD} font-medium text-gray-900`}>{row.siteName}</td>
                 <td className={`${TD} text-gray-700`}>{row.baseline === null ? '—' : formatGoalValue(row.baseline, unit)}</td>
+                <td className={`${TD} whitespace-nowrap text-gray-700`}>{siteTargetText(row.siteId)}</td>
                 <td className={`${TD} text-gray-700`}>
                   {row.latest ? (
                     <>

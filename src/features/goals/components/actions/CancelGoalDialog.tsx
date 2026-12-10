@@ -2,6 +2,7 @@
 // Styled like the shared ConfirmDialog, with a quoted statement and a reason counter it doesn't offer.
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useRestoreFocus } from '../layerFocus';
 import { btnDanger, btnSecondary, inputCls } from '../../../onboarding/components/ui/styles';
 import { CANCEL_CONSEQUENCES, CANCEL_REASON_MAX } from '../../actions/goalCancel';
 import type { Goal } from '../../types';
@@ -16,6 +17,8 @@ interface CancelGoalDialogProps {
 }
 
 export const CancelGoalDialog: React.FC<CancelGoalDialogProps> = ({ goal, busy, onConfirm, onClose }) => {
+  // First, so it records the element that opened this layer before the layer moves focus (Phase 10).
+  useRestoreFocus();
   const [reason, setReason] = useState('');
   const titleId = useId();
   const reasonId = useId();

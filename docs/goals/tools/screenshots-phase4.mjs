@@ -23,7 +23,7 @@ await step('actions menu: hidden ineligible actions, keyboard, Esc returns focus
   if (await evalJs(`$dlg().getAttribute('aria-hidden') === 'true'`)) throw new Error('Esc closed the overlay');
 });
 await step('selection mode: card click toggles, checkbox click toggles once', async () => {
-  await evalJs(`$btn('Select').click()`);
+  await evalJs(`$btn('Edit').click()`);
   await evalJs(`$cards()[0].querySelector('p').click()`);
   await waitFor(`$t().includes('1 selected')`, 'card toggle');
   await evalJs(`$cards()[1].querySelector('input[type=checkbox]').click()`);

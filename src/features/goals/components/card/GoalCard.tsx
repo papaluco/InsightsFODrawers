@@ -5,7 +5,8 @@ import React from 'react';
 import { History, MapPin } from 'lucide-react';
 import { getKpiDefinition } from '../../../../constants/kpiDefinitions';
 import type { Goal } from '../../types';
-import { getGoalShortName } from '../../ui/goalList';
+import { getGoalHealth, getGoalShortName } from '../../ui/goalList';
+import { GoalHealthBadge } from '../GoalHealthBadge';
 import { getCardActions, getCardVariant, getRevisionNote, getScopeLine, getUnableToEvaluateNote, isBeforeMeasurement, isEvaluatingEndedGoal, type GoalCardAction } from '../../ui/goalCardView';
 import { formatGoalDateRange } from '../../ui/goalFormat';
 import { buildGoalStatement } from '../../ui/goalStatement';
@@ -46,6 +47,7 @@ export const GoalCard: React.FC<GoalCardProps> = ({ goal, selectionMode, isSelec
   const timing = getGoalTimingLabel(goal);
   const revisionNote = getRevisionNote(goal);
   const isDraft = goal.state === 'draft';
+  const health = getGoalHealth(goal);
 
   const handleCardClick = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('[data-card-ignore]')) return;
@@ -74,8 +76,10 @@ export const GoalCard: React.FC<GoalCardProps> = ({ goal, selectionMode, isSelec
           {kpi.name}
         </span>
         <GoalStatusChip state={goal.state} info={goal.state === 'unableToEvaluate' ? getUnableToEvaluateNote(goal) : null} evaluating={isEvaluatingEndedGoal(goal)} />
+        {/* How a running goal is doing today (Summary card counts, Phase 10 review); "Not measured yet" isn't repeated here. */}
+        {health && health !== 'notMeasured' && <GoalHealthBadge health={health} compact />}
         {revisionNote && <RevisedBadge note={revisionNote} />}
-        <GoalActionsMenu actions={getCardActions(goal.state)} goalName={getGoalShortName(goal)} onAction={action => onAction(goal, action)} />
+        <GoalActionsMenu actions={getCardActions(goal)} goalName={getGoalShortName(goal)} onAction={action => onAction(goal, action)} />
       </div>
 
       {/* Statement, 2 lines (full text on hover). Enter opens details; in selection mode the checkbox is the control. */}

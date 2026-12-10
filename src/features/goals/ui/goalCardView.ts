@@ -19,6 +19,8 @@ import type {
   SiteAchievement,
   TargetCondition,
 } from '../types';
+import { getGoalStatus } from './goalList';
+import { formatTargetSummary } from './goalTargets';
 import { formatGoalAmount, formatGoalDate, formatGoalDateRange, formatGoalRange, formatGoalTarget, formatGoalValue, cadenceNoun } from './goalFormat';
 
 // ─── Variant ──────────────────────────────────────────────────────────────────
@@ -60,8 +62,7 @@ export function isBeforeMeasurement(goal: Goal, today: IsoDate = DEMO_TODAY): bo
 
 /** Activated after its dates ended: the chip reads "Evaluating" until the engine sets the outcome (Phase 9 review). */
 export function isEvaluatingEndedGoal(goal: Goal): boolean {
-  const p = goal.results.progress;
-  return goal.state === 'active' && p.variant === 'evaluating' && p.ended;
+  return getGoalStatus(goal) === 'evaluating';
 }
 
 /** Picks the card variant from the goal's definition and state (§2.3). */
@@ -127,9 +128,12 @@ export const GOAL_CARD_ACTION_LABELS: Record<GoalCardAction, string> = {
 
 const OPEN_STATES: readonly GoalState[] = ['draft', 'scheduled', 'active'];
 
-/** View details and Clone for every state; Edit and Cancel Goal only while Draft, Scheduled or Active. Ineligible actions are hidden. */
-export function getCardActions(state: GoalState): GoalCardAction[] {
-  return OPEN_STATES.includes(state) ? ['view', 'edit', 'clone', 'cancel'] : ['view', 'clone'];
+/**
+ * View details and Clone for every goal; Edit and Cancel Goal only while Draft, Scheduled or Active, and not while
+ * an ended goal is being evaluated (Phase 10 review). Ineligible actions are hidden.
+ */
+export function getCardActions(goal: Pick<Goal, 'state' | 'results'>): GoalCardAction[] {
+  return OPEN_STATES.includes(goal.state) && getGoalStatus(goal) !== 'evaluating' ? ['view', 'edit', 'clone', 'cancel'] : ['view', 'clone'];
 }
 
 // ─── Text ─────────────────────────────────────────────────────────────────────
@@ -306,7 +310,7 @@ export function getScopeLine(goal: Goal): string {
   return parts.join(' · ');
 }
 
-/** Draft configuration line for the pattern: "Final result · May 1–26, 2028", "Recurring weekly · every week". */
+/** Draft configuration line for the pattern: "Final result · May 1–26, 2028", "Recurring interval (weekly) · every week". */
 export function describePattern(pattern: MeasurementPattern): string {
   if (pattern.kind === 'final') {
     return pattern.timing.kind === 'window'
@@ -315,7 +319,7 @@ export function describePattern(pattern: MeasurementPattern): string {
   }
   const noun = cadenceNoun(pattern.cadence);
   const how = pattern.successRequirement.kind === 'everyInterval' ? `every ${noun}` : `at least ${pattern.successRequirement.percent}% of ${noun}s`;
-  return `Recurring ${pattern.cadence} · ${how}`;
+  return `Recurring interval (${pattern.cadence}) · ${how}`;
 }
 
 /** Revised badge tooltip (§8.3): "Target changed from ≥ 30% to ≥ 29.5% on Dec 1, 2026. Results use the revised target." */
@@ -323,11 +327,10 @@ export function getRevisionNote(goal: Goal): string | null {
   if (!goal.isRevised) return null;
   const revised = goal.results.history.find(h => h.action === 'Revised');
   const on = revised ? ` on ${formatGoalDate(revised.at.slice(0, 10))}` : '';
-  const before = goal.originalDefinition?.target;
-  const after = goal.definition.target;
-  const unit = goal.definition.measure.unit;
-  if (before && after && formatTargetCondition(before, unit) !== formatTargetCondition(after, unit)) {
-    return `Target changed from ${formatTargetCondition(before, unit)} to ${formatTargetCondition(after, unit)}${on}. Results use the revised target.`;
+  const before = goal.originalDefinition ? formatTargetSummary(goal.originalDefinition) : null;
+  const after = formatTargetSummary(goal.definition);
+  if (before && before !== after) {
+    return `Target changed from ${before} to ${after}${on}. Results use the revised target.`;
   }
   return `Revised${on}. Results use the revised definition.`;
 }

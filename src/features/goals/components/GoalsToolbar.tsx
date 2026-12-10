@@ -1,19 +1,20 @@
-// NXT-78505 §4.2 toolbar: school year, filters (Status, KPI, Sites), Clear filters, Clone All Goals, Select.
-import React, { useId, useMemo } from 'react';
-import { CheckSquare, Copy } from 'lucide-react';
+// NXT-78505 §4.2 filters: school year, Status, KPI and Sites in the collapsible "Filters" card the Onboarding list
+// and Reports use (FilterCard: funnel icon, uppercase header, chevron). "Reset filters" never changes the school year.
+// All four filters use the same field style (variant="field"). Edit and Add Goal sit in the page header; Clone all
+// goals is in the edit bar's More menu (Phase 10 review).
+import React, { useId, useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { DemoSchoolSelector } from '../../../components/Common/DemoSchoolSelector';
 import { MultiSelectDropdown } from '../../../components/Common/MultiSelectDropdown';
 import type { SiteSelection } from '../../../data/siteRegistry';
 import type { ComparisonKpiKey } from '../../../types/kpiTypes';
-import { btnPrimary, btnSecondary, inputCls } from '../../onboarding/components/ui/styles';
+import { FilterCard } from '../../onboarding/components/ui/FilterCard';
+import { filterFieldCls, filterLabelCls } from '../../onboarding/components/ui/styles';
 import { CURRENT_SCHOOL_YEAR, GOALS_SCHOOL_YEARS } from '../data/goalsCalendar';
-import type { Goal, GoalState, SchoolYear } from '../types';
-import { GOAL_STATE_LABELS, GOAL_STATE_ORDER, getKpiFilterOptions, hasActiveFilters, type GoalFilters } from '../ui/goalList';
+import type { Goal, SchoolYear } from '../types';
+import { GOAL_STATUS_LABELS, GOAL_STATUS_ORDER, getKpiFilterOptions, hasActiveFilters, NO_GOAL_FILTERS, type GoalFilters, type GoalStatus } from '../ui/goalList';
 
-/** Same label style as MultiSelectDropdown's, so the toolbar fields line up. */
-const FIELD_LABEL = 'text-[10px] font-bold text-gray-400 uppercase tracking-widest';
-
-const STATUS_OPTIONS = GOAL_STATE_ORDER.map(state => ({ value: state, label: GOAL_STATE_LABELS[state] }));
+const STATUS_OPTIONS = GOAL_STATUS_ORDER.map(state => ({ value: state, label: GOAL_STATUS_LABELS[state] }));
 
 interface GoalsToolbarProps {
   schoolYear: SchoolYear;
@@ -22,38 +23,35 @@ interface GoalsToolbarProps {
   goals: Goal[];
   filters: GoalFilters;
   onFiltersChange: (filters: GoalFilters) => void;
-  selectionMode: boolean;
-  onToggleSelectionMode: () => void;
-  onCloneAll: () => void;
 }
 
-export const GoalsToolbar: React.FC<GoalsToolbarProps> = ({
-  schoolYear,
-  onSchoolYearChange,
-  goals,
-  filters,
-  onFiltersChange,
-  selectionMode,
-  onToggleSelectionMode,
-  onCloneAll,
-}) => {
+export const GoalsToolbar: React.FC<GoalsToolbarProps> = ({ schoolYear, onSchoolYearChange, goals, filters, onFiltersChange }) => {
   const yearId = useId();
   const sitesLabelId = useId();
+  const [isOpen, setIsOpen] = useState(true);
   const kpiOptions = useMemo(() => getKpiFilterOptions(goals), [goals]);
 
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex flex-wrap items-end gap-3">
-        {/* School year: a simple approximation for switching mock years. Production uses its existing school-year picker. */}
-        <div className="flex flex-col gap-1">
-          <label htmlFor={yearId} className={FIELD_LABEL}>
-            School year
-          </label>
+    <FilterCard
+      isOpen={isOpen}
+      onToggle={() => setIsOpen(o => !o)}
+      canReset={hasActiveFilters(filters)}
+      onReset={() => onFiltersChange(NO_GOAL_FILTERS)}
+      // Two columns below 1024px so "SY 2026–27 (Current)" and the other values aren't cut off.
+      gridClassName="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+    >
+      {/* School year: a simple approximation for switching mock years. Production uses its existing school-year picker. */}
+      <div>
+        <label htmlFor={yearId} className={filterLabelCls}>
+          School year
+        </label>
+        {/* The browser's arrow is replaced by the same chevron the other filters use, so all four match. */}
+        <div className="relative">
           <select
             id={yearId}
             value={schoolYear}
             onChange={e => onSchoolYearChange(Number(e.target.value))}
-            className={`${inputCls} !w-44 !py-1.5`}
+            className={`${filterFieldCls} cursor-pointer appearance-none bg-white pr-9 leading-5 text-gray-900 hover:border-gray-300`}
           >
             {GOALS_SCHOOL_YEARS.map(y => (
               <option key={y.schoolYear} value={y.schoolYear}>
@@ -62,64 +60,37 @@ export const GoalsToolbar: React.FC<GoalsToolbarProps> = ({
               </option>
             ))}
           </select>
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden="true" />
         </div>
-
-        <div className="w-44">
-          <MultiSelectDropdown
-            label="Status"
-            options={STATUS_OPTIONS}
-            selected={filters.statuses}
-            onChange={statuses => onFiltersChange({ ...filters, statuses: statuses as GoalState[] })}
-            emptyLabel="All statuses"
-            placeholder="Search statuses..."
-          />
-        </div>
-
-        <div className="w-56">
-          <MultiSelectDropdown
-            label="KPI"
-            options={kpiOptions}
-            selected={filters.kpis}
-            onChange={kpis => onFiltersChange({ ...filters, kpis: kpis as ComparisonKpiKey[] })}
-            emptyLabel="All KPIs"
-            placeholder="Search KPIs..."
-          />
-        </div>
-
-        {/* Sites: matches goals containing any selected site (§4.2). */}
-        <div role="group" aria-labelledby={sitesLabelId} className="flex flex-col gap-1">
-          <span id={sitesLabelId} className={FIELD_LABEL}>
-            Sites
-          </span>
-          <DemoSchoolSelector
-            value={filters.sites}
-            onChange={(sites: SiteSelection) => onFiltersChange({ ...filters, sites })}
-            placeholder="All Sites"
-          />
-        </div>
-
-        {/* Clear filters never changes the school year (§4.2). */}
-        {hasActiveFilters(filters) && (
-          <button
-            type="button"
-            onClick={() => onFiltersChange({ statuses: [], kpis: [], sites: [] })}
-            className="mb-2 text-sm font-semibold text-indigo-600 hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-          >
-            Clear filters
-          </button>
-        )}
       </div>
 
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={onCloneAll} disabled={goals.length === 0} className={btnSecondary}>
-          <Copy className="w-4 h-4" aria-hidden="true" />
-          Clone All Goals
-        </button>
-        <button type="button" onClick={onToggleSelectionMode} aria-pressed={selectionMode} className={selectionMode ? btnPrimary : btnSecondary}>
-          <CheckSquare className="w-4 h-4" aria-hidden="true" />
-          Select
-        </button>
+      <MultiSelectDropdown
+        label="Status"
+        options={STATUS_OPTIONS}
+        selected={filters.statuses}
+        onChange={statuses => onFiltersChange({ ...filters, statuses: statuses as GoalStatus[] })}
+        emptyLabel="All statuses"
+        placeholder="Search statuses..."
+        variant="field"
+      />
+
+      <MultiSelectDropdown
+        label="KPI"
+        options={kpiOptions}
+        selected={filters.kpis}
+        onChange={kpis => onFiltersChange({ ...filters, kpis: kpis as ComparisonKpiKey[] })}
+        emptyLabel="All KPIs"
+        placeholder="Search KPIs..."
+        variant="field"
+      />
+
+      {/* Sites: matches goals containing any selected site (§4.2). */}
+      <div role="group" aria-labelledby={sitesLabelId}>
+        <span id={sitesLabelId} className={filterLabelCls}>
+          Sites
+        </span>
+        <DemoSchoolSelector value={filters.sites} onChange={(sites: SiteSelection) => onFiltersChange({ ...filters, sites })} placeholder="All Sites" variant="field" />
       </div>
-    </div>
+    </FilterCard>
   );
 };

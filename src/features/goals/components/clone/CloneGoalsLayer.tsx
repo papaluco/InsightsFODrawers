@@ -4,6 +4,7 @@
 // then a results list with links to the new goals. Rules live in setup/setupClone.ts.
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useRestoreFocus } from '../layerFocus';
 import { AlertTriangle, CheckCircle2, Copy, PencilLine } from 'lucide-react';
 import { getKpiDefinition } from '../../../../constants/kpiDefinitions';
 import { ConfirmDialog } from '../../../onboarding/components/ui/primitives';
@@ -16,16 +17,16 @@ import {
   formatCloneSummary,
   getActivateAllMessage,
   getCloneBaselineText,
-  getCloneDatesText,
+  getCloneDatesCell,
   getCloneRowStatus,
   summarizeCloneRows,
   type CloneRow,
   type CloneRowStatus,
 } from '../../setup/setupClone';
 import { getMeasureFor } from '../../setup/setupMeasures';
-import { getGoalSites, getTarget, toStatementInput, type SetupAnswers } from '../../setup/setupState';
+import { getGoalSites, getSiteTargets, getTarget, resolveDates, toStatementInput, type SetupAnswers } from '../../setup/setupState';
+import { formatTargetSummary, hasCompleteTarget } from '../../ui/goalTargets';
 import type { Goal, SchoolYear } from '../../types';
-import { formatTargetCondition } from '../../ui/goalCardView';
 import { cadenceNoun } from '../../ui/goalFormat';
 import { buildGoalStatement } from '../../ui/goalStatement';
 import type { SetupRequest } from '../setup/GoalSetup';
@@ -55,9 +56,9 @@ const StatusCell: React.FC<{ status: CloneRowStatus }> = ({ status }) => {
     <span className="flex flex-col">
       <span className="inline-flex items-center gap-1 text-sm font-semibold text-gray-700">
         <PencilLine className="h-4 w-4 shrink-0" aria-hidden="true" />
-        Incomplete — will be saved as a draft
+        Incomplete
       </span>
-      <span className="text-xs text-gray-600">Missing: {status.missing.join(', ').toLowerCase()}</span>
+      <span className="text-xs text-gray-600">Will be saved as a draft · missing {status.missing.join(', ').toLowerCase()}</span>
     </span>
   );
 };
@@ -66,9 +67,12 @@ const StatusCell: React.FC<{ status: CloneRowStatus }> = ({ status }) => {
 function targetText(a: SetupAnswers): string {
   const measure = getMeasureFor(a.kpi, a.wasteUnit);
   const t = getTarget(a);
-  if (!measure || !t || (t.kind === 'range' ? t.min === null || t.max === null : t.value === null)) return 'Not set';
+  if (!measure || !t) return 'Not set';
+  // Per-site targets read "≥ 58–62% by site" (Phase 10 review).
+  const d = { target: t, measure, scope: a.scope, siteTargets: getSiteTargets(a) };
+  if (!hasCompleteTarget(d)) return 'Not set';
   const perInterval = a.patternKind === 'recurring' && a.cadence && measure.aggregation === 'total' && t.kind !== 'range' ? ` per ${cadenceNoun(a.cadence)}` : '';
-  return `${formatTargetCondition(t, measure.unit)}${perInterval}`;
+  return formatTargetSummary(d, perInterval);
 }
 
 interface CloneGoalsLayerProps {
@@ -89,6 +93,8 @@ interface CloneGoalsLayerProps {
 type Phase = { kind: 'review' } | { kind: 'saving' } | { kind: 'done'; created: Goal[] };
 
 export const CloneGoalsLayer: React.FC<CloneGoalsLayerProps> = ({ sources, defaultYear, onReviewRow, onCreated, onClose, onView }) => {
+  // First, so it records the element that opened this layer before the layer moves focus (Phase 10).
+  useRestoreFocus();
   const titleId = useId();
   const yearId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -203,8 +209,9 @@ export const CloneGoalsLayer: React.FC<CloneGoalsLayerProps> = ({ sources, defau
                 </div>
               </div>
 
+              {/* Below ~1100px the table scrolls sideways rather than crushing the Goal column (Phase 10, 768 check). */}
               <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-                <table className="min-w-full text-sm">
+                <table className="w-full min-w-[1080px] text-sm">
                   <thead className="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                     <tr>
                       <th scope="col" className="w-10 px-4 py-3">
@@ -232,7 +239,7 @@ export const CloneGoalsLayer: React.FC<CloneGoalsLayerProps> = ({ sources, defau
                           <td className="px-4 py-3">
                             <input type="checkbox" checked={row.included} onChange={() => toggle(row.source.id)} aria-label={`Include: ${statement}`} className="h-4 w-4 accent-primary" />
                           </td>
-                          <td className="max-w-[320px] px-3 py-3">
+                          <td className="min-w-[220px] max-w-[320px] px-3 py-3">
                             <p className={`text-xs font-semibold ${row.included ? 'text-gray-700' : ''}`}>{getKpiDefinition(row.source.definition.kpi).name}</p>
                             <p className={`line-clamp-2 ${row.included ? 'text-gray-900' : ''}`} title={statement}>
                               {statement}
@@ -242,7 +249,17 @@ export const CloneGoalsLayer: React.FC<CloneGoalsLayerProps> = ({ sources, defau
                             {sites?.label ?? '—'}
                             {sites && sites.siteIds.length > 1 && <span className="block text-xs text-gray-500">{sites.siteIds.length} sites</span>}
                           </td>
-                          <td className="max-w-[260px] px-3 py-3">{getCloneDatesText(row)}</td>
+                          <td className="max-w-[240px] px-3 py-3">
+                            {(() => {
+                              const cell = getCloneDatesCell(row);
+                              return (
+                                <>
+                                  <span className={`block whitespace-nowrap ${status.kind === 'review' && !resolveDates(row.answers) ? 'font-medium text-amber-800' : ''}`}>{cell.dates}</span>
+                                  {cell.detail && <span className="block text-xs text-gray-500">{cell.detail}</span>}
+                                </>
+                              );
+                            })()}
+                          </td>
                           <td className="whitespace-nowrap px-3 py-3">{targetText(row.answers)}</td>
                           <td className="px-3 py-3">
                             <span className={baseline.value === 'Unavailable' ? 'text-gray-500' : ''}>{baseline.value}</span>

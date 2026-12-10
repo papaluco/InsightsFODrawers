@@ -284,6 +284,7 @@ const G1: Goal = {
     baseline: { status: 'available', values: groupBaseline(29.4), periodLabel: 'SY 2025–26', capturedAt: '2026-08-03T10:12:00' },
   },
   results: {
+    health: 'notMeasured', // measured in May
     // Before the window: "Measurement starts May 3, 2027", never a zero actual (§9).
     progress: { variant: 'finalRate', actual: null, isPartial: false, throughDate: null, differenceFromTarget: null },
     intervals: null,
@@ -360,6 +361,8 @@ const G2: Goal = {
     pattern: { kind: 'recurring', cadence: 'monthly', successRequirement: { kind: 'percentOfIntervals', percent: 80 } },
     sites: { selection: ELEMENTARY_FIVE, siteIds: ELEMENTARY_FIVE, label: 'Selected Elementary Sites' },
     scope: 'individual',
+    // Individual goal: each site has its own target (Phase 10 review); the spec gives every site 60%.
+    siteTargets: ELEMENTARY_FIVE.map(siteId => ({ siteId, target: { kind: 'atLeast' as const, value: 60 } })),
     dates: { smartDateLabel: 'Full school year', start: '2026-08-17', end: '2027-05-28' },
     purpose: 'Every elementary site in the pilot should sustain strong lunch participation, not just the group average.',
     baseline: {
@@ -376,6 +379,7 @@ const G2: Goal = {
     },
   },
   results: {
+    health: 'cannotSucceed', // one site can no longer reach 8 of 10 months
     // "3 of 5 sites meeting requirement so far · 1 site can no longer meet it" (§9).
     progress: {
       variant: 'recurringIndividual',
@@ -447,6 +451,7 @@ const G3: Goal = {
     baseline: { status: 'available', values: groupBaseline(60.4), periodLabel: 'SY 2025–26', capturedAt: '2026-08-04T14:45:00' },
   },
   results: {
+    health: 'notMeeting', // 3 of 4 months met, 80% required
     progress: {
       variant: 'recurring',
       recurring: recurringSummary({
@@ -536,6 +541,7 @@ const G4: Goal = {
     baseline: { status: 'available', values: groupBaseline(940), periodLabel: 'same weeks, SY 2025–26', capturedAt: '2026-08-05T09:40:00' },
   },
   results: {
+    health: 'meeting', // 13 of 15 weeks, 87% ≥ 80%
     // "13 of 15 evaluated weeks met · 87% achieved · 80% required" plus "1 awaiting data".
     progress: {
       variant: 'recurring',
@@ -606,6 +612,7 @@ const G5: Goal = {
     baseline: { status: 'available', values: groupBaseline(462), periodLabel: 'same weeks, SY 2025–26', capturedAt: '2026-08-06T13:15:00' },
   },
   results: {
+    health: null,
     // 8 of 10 evaluated (80%) but 10 met weeks are needed; the 2 missing weeks could change the outcome.
     progress: {
       variant: 'recurring',
@@ -660,6 +667,7 @@ const G6: Goal = {
     baseline: { status: 'available', values: groupBaseline(8.6), periodLabel: 'Oct 2025', capturedAt: '2026-09-14T15:00:00' },
   },
   results: {
+    health: null,
     progress: { variant: 'finalRate', actual: 7.1, isPartial: false, throughDate: '2026-10-30', differenceFromTarget: -0.9 },
     intervals: null,
     siteSeries: null,
@@ -730,6 +738,7 @@ const G7: Goal = {
     baseline: { status: 'available', values: groupBaseline(15.8), periodLabel: 'SY 2025–26', capturedAt: '2026-08-10T10:00:00' },
   },
   results: {
+    health: null,
     progress: {
       variant: 'recurring',
       recurring: recurringSummary({
@@ -784,6 +793,7 @@ const G8: Goal = {
   clonedFromGoalId: null,
   definition: { ...G8_BASE_DEFINITION, target: { kind: 'atLeast', value: 29.5 } },
   results: {
+    health: 'notMeeting', // 29.1% (partial), 0.4 pts short
     progress: { variant: 'finalRate', actual: 29.1, isPartial: true, throughDate: '2026-12-08', differenceFromTarget: -0.4 },
     intervals: null,
     siteSeries: null,
@@ -856,6 +866,7 @@ const G9: Goal = {
     baseline: { status: 'available', values: groupBaseline(47320), periodLabel: 'Jan 4 – May 28, SY 2025–26', capturedAt: '2026-11-18T13:00:00' },
   },
   results: {
+    health: 'notMeasured', // starts Jan 4
     progress: { variant: 'finalTotal', runningTotal: null, remainingToTarget: null, isPartial: false, throughDate: null },
     intervals: null,
     siteSeries: null,
@@ -894,6 +905,7 @@ const G10: Goal = {
     baseline: { status: 'available', values: groupBaseline(28400), periodLabel: 'May 29, 2026, end of SY 2025–26', capturedAt: '2026-08-12T11:00:00' },
   },
   results: {
+    health: 'notMeeting', // $26,850, $1,850 over the limit
     progress: { variant: 'finalEndpoint', latestSnapshot: { value: 26850, date: '2026-11-30' }, differenceFromTarget: 1850 },
     intervals: null,
     siteSeries: null,
@@ -951,6 +963,7 @@ const G11: Goal = {
     baseline: { status: 'available', values: groupBaseline(15.2), periodLabel: 'SY 2025–26', capturedAt: '2026-08-12T11:30:00' },
   },
   results: {
+    health: 'meeting', // 11.8 days, inside 10–14, 4 of 4
     progress: {
       variant: 'range',
       latestActual: 11.8,
@@ -1009,6 +1022,7 @@ const G12: Goal = {
     baseline: null,
   },
   results: {
+    health: null,
     progress: { variant: 'draft', missing: ['Measurement pattern', 'Target'] },
     intervals: null,
     siteSeries: null,
@@ -1047,6 +1061,7 @@ const G13: Goal = {
     baseline: { status: 'available', values: groupBaseline(13.8), periodLabel: 'SY 2025–26', capturedAt: '2026-08-05T10:00:00' },
   },
   results: {
+    health: null,
     // Counts as of cancellation. Months after cancellation are not evaluated, so remaining is 0.
     progress: {
       variant: 'recurring',
@@ -1130,6 +1145,7 @@ const G17: Goal = {
     baseline: { status: 'available', values: groupBaseline(1960), periodLabel: 'same weeks, SY 2025–26', capturedAt: '2026-10-26T10:30:00' },
   },
   results: {
+    health: 'meeting', // 5 of 5 weeks
     progress: {
       variant: 'recurring',
       recurring: recurringSummary({
@@ -1185,6 +1201,7 @@ const G14: Goal = {
     baseline: { status: 'available', values: groupBaseline(1174880), periodLabel: 'SY 2024–25', capturedAt: '2025-08-04T09:00:00' },
   },
   results: {
+    health: null,
     progress: { variant: 'finalTotal', runningTotal: 1236410, remainingToTarget: 0, isPartial: false, throughDate: '2026-05-29' },
     intervals: null,
     siteSeries: null,
@@ -1283,6 +1300,8 @@ const G15: Goal = {
     pattern: { kind: 'recurring', cadence: 'monthly', successRequirement: { kind: 'percentOfIntervals', percent: 80 } },
     sites: { selection: HIGH_THREE, siteIds: HIGH_THREE, label: 'Selected High Sites' },
     scope: 'individual',
+    // Individual goal: each site has its own target (Phase 10 review); the spec gives every site 55%.
+    siteTargets: HIGH_THREE.map(siteId => ({ siteId, target: { kind: 'atLeast' as const, value: 55 } })),
     dates: { smartDateLabel: 'Full school year', start: '2025-08-18', end: '2026-05-29' },
     purpose: 'Each of these high sites should keep lunch participation above 55%.',
     baseline: {
@@ -1297,6 +1316,7 @@ const G15: Goal = {
     },
   },
   results: {
+    health: null,
     progress: {
       variant: 'recurringIndividual',
       siteCount: 3,
@@ -1356,6 +1376,7 @@ const G16: Goal = {
     baseline: { status: 'unavailable', periodLabel: 'May 2027', reason: 'SY 2026–27 May results are not recorded yet.' },
   },
   results: {
+    health: null,
     progress: { variant: 'draft', missing: [] },
     intervals: null,
     siteSeries: null,

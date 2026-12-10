@@ -83,8 +83,10 @@ await step('step 6, G2 scenario: 5 elementary sites, Individual, monthly', async
   await click(radioCard('Recurring interval'));
   await click(btn(SETUP, 'Monthly', true));
   await next();
+  // Phase 10 review: an Individual goal sets a target per site; "Set all to" fills every row.
   await type(targetInput, '60');
-  await waitFor(`${setupText}.includes("Each site's baseline") && ${setupText}.includes('57.2%') && ${setupText}.includes('Range: 57.2%–63.1%')`, 'site table');
+  await click(btn(SETUP, 'Apply to all sites'));
+  await waitFor(`${setupText}.includes("Each site's baseline") && ${setupText}.includes('Sites start between 57.2% and 63.1%; 2 sites start below their targets.')`, 'site table');
 });
 await fullShotOf('setup-step6-g2-individual-1440.png', 1440, SCROLLER);
 await step('discard G2 scenario', discard);

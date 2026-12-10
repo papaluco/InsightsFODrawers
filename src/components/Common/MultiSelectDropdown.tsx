@@ -20,6 +20,11 @@ interface MultiSelectDropdownProps {
   emptyLabel?: string;
   /** Keeps the label for screen readers only, for compact toolbars. Off by default. */
   hideLabel?: boolean;
+  /**
+   * 'field': full-height form field matching the Onboarding/Reports filter card (FilterCard, filterFieldCls), so it
+   * lines up with native selects there (Goals filters). 'default' (the default) is unchanged.
+   */
+  variant?: 'default' | 'field';
 }
 
 // Search, Select All/Clear and footer rows around the option list, for deciding whether to open upward.
@@ -35,7 +40,9 @@ export const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = React.mem
   allSelectedLabel,
   emptyLabel,
   hideLabel = false,
+  variant = 'default',
 }) => {
+  const field = variant === 'field';
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
@@ -224,8 +231,8 @@ export const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = React.mem
   ) : null;
 
   return (
-    <div className="flex flex-col gap-1">
-      <label className={hideLabel ? 'sr-only' : 'text-[10px] font-bold text-gray-400 uppercase tracking-widest'}>
+    <div className={field ? 'flex flex-col' : 'flex flex-col gap-1'}>
+      <label className={hideLabel ? 'sr-only' : field ? 'mb-2 block text-[10px] font-bold uppercase tracking-[0.15em] text-gray-400' : 'text-[10px] font-bold text-gray-400 uppercase tracking-widest'}>
         {label}
       </label>
       <button
@@ -233,7 +240,11 @@ export const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = React.mem
         type="button"
         aria-label={hideLabel ? `${label}: ${displayLabel}` : undefined}
         onClick={() => isOpen ? closeDropdown() : openDropdown()}
-        className={`w-full flex items-center justify-between text-sm border rounded-lg px-2 py-1.5 bg-white outline-none transition-colors
+        className={field
+          ? `w-full flex items-center justify-between text-sm leading-5 border rounded-lg px-3 py-2.5 bg-white shadow-sm outline-none transition-colors text-gray-900
+            ${isOpen ? 'border-indigo-400 ring-2 ring-indigo-200' : 'border-gray-200 hover:border-gray-300'}
+            ${selected.length > 0 ? 'font-semibold' : ''}`
+          : `w-full flex items-center justify-between text-sm border rounded-lg px-2 py-1.5 bg-white outline-none transition-colors
           ${isOpen ? 'border-indigo-400 ring-2 ring-indigo-200' : 'border-gray-200 hover:border-gray-300'}
           ${selected.length > 0 ? 'text-indigo-700 font-semibold' : 'text-gray-500'}`}
       >
@@ -245,7 +256,7 @@ export const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = React.mem
             onClick={e => { e.stopPropagation(); clear(); }}
           />
         ) : (
-          <ChevronDown size={13} className="ml-1 flex-shrink-0 text-gray-400" />
+          <ChevronDown size={field ? 16 : 13} className={`ml-1 flex-shrink-0 ${field ? 'text-gray-500' : 'text-gray-400'}`} />
         )}
       </button>
       {dropdown}

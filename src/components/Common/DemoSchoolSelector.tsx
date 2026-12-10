@@ -37,9 +37,15 @@ interface DemoSchoolSelectorProps {
   onChange?: (selection: SiteSelection) => void;
   /** Button text when nothing is selected (controlled mode). */
   placeholder?: string;
+  /**
+   * 'field': full-width form field matching the Onboarding/Reports filter card (filterFieldCls), without the building
+   * icon, so it lines up with the other filters there (Goals). 'default' (the default) is unchanged.
+   */
+  variant?: 'default' | 'field';
 }
 
-export const DemoSchoolSelector: React.FC<DemoSchoolSelectorProps> = ({ onApply, darkMode = false, value, onChange, placeholder }) => {
+export const DemoSchoolSelector: React.FC<DemoSchoolSelectorProps> = ({ onApply, darkMode = false, value, onChange, placeholder, variant = 'default' }) => {
+  const field = variant === 'field';
   const isControlled = value !== undefined;
   const [isOpen, setIsOpen] = useState(false);
   const [pending, setPending] = useState<number[]>(value ?? [0]); // Uncontrolled default: "All Schools"
@@ -92,19 +98,34 @@ export const DemoSchoolSelector: React.FC<DemoSchoolSelectorProps> = ({ onApply,
   const isSelected = (id: number) => pending.includes(id);
 
   return (
-    <div className="relative inline-block text-left" ref={dropdownRef}>
+    <div className={field ? 'relative block w-full text-left' : 'relative inline-block text-left'} ref={dropdownRef}>
       {/* Trigger Button */}
-      <button
-        ref={triggerRef}
-        onClick={handleTriggerClick}
-        className={`flex items-center space-x-2 px-3 py-2 rounded-lg border transition-all ${
-          darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-200 text-gray-700'
-        }`}
-      >
-        <Building2 className="w-4 h-4 text-gray-500" />
-        <span className={`text-sm font-medium truncate max-w-[150px] ${showPlaceholder ? 'text-gray-400' : ''}`}>{getLabel()}</span>
-        <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-      </button>
+      {field ? (
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={handleTriggerClick}
+          aria-expanded={isOpen}
+          className={`flex w-full items-center justify-between rounded-lg border bg-white px-3 py-2.5 text-sm leading-5 text-gray-900 shadow-sm outline-none transition-colors ${
+            isOpen ? 'border-indigo-400 ring-2 ring-indigo-200' : 'border-gray-200 hover:border-gray-300'
+          }`}
+        >
+          <span className={`truncate text-left ${showPlaceholder ? '' : 'font-semibold'}`}>{getLabel()}</span>
+          <ChevronDown className={`ml-1 h-4 w-4 shrink-0 text-gray-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        </button>
+      ) : (
+        <button
+          ref={triggerRef}
+          onClick={handleTriggerClick}
+          className={`flex items-center space-x-2 px-3 py-2 rounded-lg border transition-all ${
+            darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-200 text-gray-700'
+          }`}
+        >
+          <Building2 className="w-4 h-4 text-gray-500" />
+          <span className={`text-sm font-medium truncate max-w-[150px] ${showPlaceholder ? 'text-gray-400' : ''}`}>{getLabel()}</span>
+          <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        </button>
+      )}
 
       {/* Dropdown Menu — portaled so it renders above overlays and isn't clipped */}
       {isOpen && ReactDOM.createPortal(

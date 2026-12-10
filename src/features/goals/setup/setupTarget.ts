@@ -4,7 +4,7 @@
  */
 
 import { getKpiDefinition } from '../../../constants/kpiDefinitions';
-import { addDays, type IsoDate } from '../../../utils/dateOnly';
+import { addDays, diffDays, type IsoDate } from '../../../utils/dateOnly';
 import type { ComparisonKpiKey } from '../../../types/kpiTypes';
 import { DEMO_TODAY } from '../data/goalsCalendar';
 import { getHistoricalValue, getSchoolYearRange, isRecorded, monthsOfSchoolYear } from '../data/goalHistory';
@@ -132,6 +132,46 @@ export function getSiteStartHelper(values: ReadonlyArray<number | null>, target:
   return short ? `${start}; ${sites(short)} ${side} ${t}.` : `${start}; none start ${side} ${t}.`;
 }
 
+/**
+ * Compact change from a site's baseline to its own target, for the per-site target table (Phase 10 review):
+ * "+1.2 pts" for percentages, "+$60 (+6.4%)" for dollars and counts, "+0.20" otherwise. null without both values.
+ */
+export function getTargetDelta(baseline: number | null, target: number | null, unit: MeasureUnit): string | null {
+  if (baseline === null || target === null) return null;
+  const diff = Number((target - baseline).toFixed(4));
+  if (diff === 0) return 'Same as baseline';
+  const sign = (n: number, t: string) => `${n > 0 ? '+' : MINUS}${t}`;
+  if (unit === 'percent') return sign(diff, `${Math.abs(diff).toFixed(1)} pts`);
+  if ((unit === 'dollars' || unit === 'count') && baseline !== 0) {
+    const pct = (diff / baseline) * 100;
+    return `${sign(diff, formatGoalAmount(diff, unit))} (${sign(pct, `${Math.abs(pct).toFixed(1)}%`)})`;
+  }
+  return sign(diff, formatGoalAmount(diff, unit));
+}
+
+/**
+ * Per-site targets (Phase 10 review): where the sites start against their own targets.
+ * "Sites start between 57.2% and 63.1%; 2 sites start below their targets."
+ */
+export function getSiteTargetsStartHelper(rows: ReadonlyArray<{ baseline: number | null; target: TargetCondition | null }>, unit: MeasureUnit): string | null {
+  const known = rows.filter((r): r is { baseline: number; target: TargetCondition | null } => r.baseline !== null);
+  if (known.length < 2) return null;
+  const vals = known.map(r => r.baseline);
+  const start = `Sites start between ${formatGoalValue(Math.min(...vals), unit)} and ${formatGoalValue(Math.max(...vals), unit)}`;
+  const judged = known.filter(r => r.target && (r.target.kind === 'range' ? r.target.min !== null && r.target.max !== null : r.target.value !== null));
+  if (judged.length === 0) return `${start}.`;
+  const short = judged.filter(r => {
+    const t = r.target as TargetCondition;
+    if (t.kind === 'atLeast') return r.baseline < (t.value as number);
+    if (t.kind === 'atMost') return r.baseline > (t.value as number);
+    return r.baseline < (t.min as number) || r.baseline > (t.max as number);
+  }).length;
+  const t0 = judged[0].target as TargetCondition;
+  const where = t0.kind === 'atLeast' ? 'below' : t0.kind === 'atMost' ? 'above' : 'outside';
+  if (!short) return `${start}; every site already starts ${t0.kind === 'range' ? 'inside its band' : `at or ${t0.kind === 'atLeast' ? 'above' : 'below'} its target`}.`;
+  return `${start}; ${short} ${short === 1 ? 'site starts' : 'sites start'} ${where} ${t0.kind === 'range' ? (short === 1 ? 'its band' : 'their bands') : short === 1 ? 'its target' : 'their targets'}.`;
+}
+
 /** Soft note (not an error) when the target is worse than the baseline in the KPI's direction. */
 export function getTargetDirectionNote(kpi: ComparisonKpiKey | null, baseline: number | null, target: TargetCondition | null): string | null {
   if (!kpi || baseline === null || !target || target.kind === 'range' || target.value === null) return null;
@@ -156,6 +196,18 @@ export function getRequirementCount(cadence: Cadence, start: IsoDate, end: IsoDa
   return { eligible, required: percent === null ? eligible : Math.ceil((eligible * percent) / 100) };
 }
 
+/**
+ * When a percentage rounds up to every eligible interval (80% of 4 quarters = 3.2 → all 4), it means the same as
+ * "Every …"; say so and suggest the highest percentage that allows one miss (75% = 3 of 4). null otherwise.
+ */
+export function getRequirementRoundingNote(eligible: number, percent: number | null, noun: string): string | null {
+  if (percent === null || percent >= 100 || eligible < 2) return null;
+  if (Math.ceil((eligible * percent) / 100) < eligible) return null;
+  const nouns = `${noun}s`;
+  const allowOneMiss = Math.floor((100 * (eligible - 1)) / eligible);
+  return `With ${eligible} eligible ${nouns}, ${percent}% rounds up to all ${eligible}, the same as Every ${noun}. To allow one miss, use ${allowOneMiss}% (${eligible - 1} of ${eligible}).`;
+}
+
 // ─── Baseline (step 6) ────────────────────────────────────────────────────────
 
 export type BaselinePeriodKind = 'lastYear' | 'sameDates' | 'thisYearToDate' | 'custom';
@@ -176,6 +228,8 @@ export interface BaselineRequest {
   goalDates: { start: IsoDate; end: IsoDate } | null;
   /** Recurring cadence: totals show a per-interval baseline ("$940 per week"). */
   cadence: Cadence | null;
+  /** Final results over a window (not an endpoint): totals compare against a window of the same length. */
+  measurementWindow?: { start: IsoDate; end: IsoDate } | null;
   period: BaselinePeriodKind;
   customStart: IsoDate | null;
   customEnd: IsoDate | null;
@@ -246,13 +300,45 @@ function valueFor(r: BaselineRequest, siteIds: number[], start: IsoDate, end: Is
   return total === null || n === 0 ? null : Math.round(total / n);
 }
 
+/**
+ * A final cumulative total (Revenue, A La Carte, Reimbursement, Meals, MEQs, Waste $) is only comparable with a total
+ * over the same number of days (Phase 10 review): its baseline is the same window a year earlier (52 weeks, so the
+ * weekdays line up), or a custom period of the same length. "This school year to date" never applies, and there's
+ * no fallback to it: without a same-length window the baseline is Unavailable.
+ */
+export function isSameLengthBaseline(r: Pick<BaselineRequest, 'measure' | 'measurementWindow'>): boolean {
+  return r.measure.aggregation === 'total' && !!r.measurementWindow;
+}
+
+function resolveSameLengthPeriod(r: BaselineRequest, kind: BaselinePeriodKind, today: IsoDate): { range: { start: IsoDate; end: IsoDate; label: string } | null; reason: string } {
+  const w = r.measurementWindow as { start: IsoDate; end: IsoDate };
+  const days = diffDays(w.start, w.end) + 1;
+  if (kind === 'thisYearToDate') {
+    return { range: null, reason: `A total needs a period as long as the measurement window (${days} days), so this year to date can't be used.` };
+  }
+  if (kind === 'custom') {
+    if (!r.customStart || !r.customEnd || r.customStart > r.customEnd || r.customEnd >= today) return { range: null, reason: 'Choose a period that has already ended.' };
+    if (diffDays(r.customStart, r.customEnd) + 1 !== days) return { range: null, reason: `Choose a period of ${days} days, the same length as the measurement window.` };
+    return { range: { start: r.customStart, end: r.customEnd, label: formatGoalDateRange(r.customStart, r.customEnd) }, reason: '' };
+  }
+  // Last school year and Same dates last year: the same window, 52 weeks earlier.
+  const start = addDays(w.start, -364);
+  const end = addDays(w.end, -364);
+  if (end >= today) return { range: null, reason: `The same ${days} days last year (${formatGoalDateRange(start, end)}) aren't recorded yet.` };
+  const sy = getSchoolYearRange(r.goalYear - 1);
+  const label = sy && sy.start === start && sy.end === end ? sy.label : `same dates, ${sy?.label ?? 'last year'}`;
+  return { range: { start, end, label }, reason: '' };
+}
+
 /** The baseline for the chosen period, falling back from last school year to this year to date (§6.2). Never 0 for no data. */
 export function computeBaseline(r: BaselineRequest, today: IsoDate = DEMO_TODAY): BaselineResult {
   const perInterval = r.cadence !== null && r.measure.aggregation === 'total' ? ` per ${r.cadence === 'weekly' ? 'week' : r.cadence === 'daily' ? 'day' : r.cadence === 'monthly' ? 'month' : r.cadence === 'quarterly' ? 'quarter' : 'semester'}` : '';
   let kind = r.period;
-  let range = resolveBaselinePeriod(r, kind, today);
+  const sameLength = isSameLengthBaseline(r) ? resolveSameLengthPeriod(r, kind, today) : null;
+  let range: { start: IsoDate; end: IsoDate; label: string; note?: string } | null = sameLength ? sameLength.range : resolveBaselinePeriod(r, kind, today);
   let note: string | null = range?.note ?? null;
-  if (!range && kind === 'lastYear') {
+  // To date is a fallback for rates, ratios and per-interval averages only, never for a final total.
+  if (!range && kind === 'lastYear' && !sameLength) {
     range = resolveBaselinePeriod(r, 'thisYearToDate', today);
     if (range) {
       kind = 'thisYearToDate';
@@ -271,7 +357,10 @@ export function computeBaseline(r: BaselineRequest, today: IsoDate = DEMO_TODAY)
     perInterval,
     reason,
   });
-  if (!range) return unavailable(r.period === 'custom' ? 'Choose a period that has already ended.' : 'No results are recorded for these sites in last school year or this year to date.');
+  if (!range) {
+    if (sameLength) return unavailable(sameLength.reason);
+    return unavailable(r.period === 'custom' ? 'Choose a period that has already ended.' : 'No results are recorded for these sites in last school year or this year to date.');
+  }
   if (r.scope === 'individual' && r.siteIds.length > 1) {
     const siteValues = r.siteIds.map(id => ({ siteId: id, value: valueFor(r, [id], range.start, range.end) }));
     if (siteValues.every(v => v.value === null)) return unavailable('No results are recorded for these sites in this period.');

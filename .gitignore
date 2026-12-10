@@ -24,3 +24,6 @@ dist-ssr
 
 # Local acceptance-review screenshots (not committed)
 docs/performance-comparison/screenshots/
+
+# Local Goals review screenshots, recreated by docs/goals/tools (not committed)
+docs/goals/screenshots/

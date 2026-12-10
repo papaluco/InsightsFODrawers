@@ -59,6 +59,8 @@ export function buildCancelledGoal(goal: Goal, reason: string, now: string, toda
   const hadResults = r.progress.variant !== 'draft' && r.progress.variant !== 'noResults';
   const results: GoalResults = {
     ...r,
+    // Cancelled goals aren't running, so they leave the "How goals are doing" summary.
+    health: null,
     progress: stoppedProgress(r.progress),
     intervals: finished(r.intervals, today),
     siteSeries: r.siteSeries?.map(s => ({ ...s, intervals: finished(s.intervals, today) ?? [] })) ?? null,

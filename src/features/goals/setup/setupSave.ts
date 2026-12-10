@@ -74,6 +74,8 @@ function emptyResults(d: GoalDefinition, activated: boolean, missing: string[], 
   const progress: GoalProgress = activated ? getActivatedProgress(d) : { variant: 'draft', missing };
   const note = activatedNote(progress);
   return {
+    // Running and nothing recorded yet: "Not measured yet". A goal that ended before activation is Evaluating (no health).
+    health: activated && !(progress.variant === 'evaluating' && progress.ended) ? 'notMeasured' : null,
     progress,
     intervals: null,
     siteSeries: null,

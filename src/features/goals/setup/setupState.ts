@@ -9,7 +9,8 @@ import { ALL_SITES_ID, DEMO_SITES, getSiteById, getSiteIdsForType, resolveSiteSc
 import type { IsoDate } from '../../../utils/dateOnly';
 import type { ComparisonKpiKey } from '../../../types/kpiTypes';
 import { CURRENT_SCHOOL_YEAR, DEMO_TODAY, getGoalsSchoolYear } from '../data/goalsCalendar';
-import type { Cadence, Goal, GoalBaseline, GoalDates, GoalScope, GoalSites, MeasurementPattern, SchoolYear, SuccessRequirement, TargetCondition } from '../types';
+import type { Cadence, Goal, GoalBaseline, GoalDates, GoalScope, GoalSites, MeasurementPattern, SchoolYear, SiteTarget, SuccessRequirement, TargetCondition } from '../types';
+import { describeTargetSentence } from '../ui/goalTargets';
 import { cadenceNoun, formatGoalDate, formatGoalDateRange, formatGoalRange, formatGoalTarget } from '../ui/goalFormat';
 import type { GoalStatementInput } from '../ui/goalStatement';
 import {
@@ -90,6 +91,11 @@ export interface SetupAnswers {
   targetValue: string;
   targetMin: string;
   targetMax: string;
+  /**
+   * Individual goals: each site's own target as typed, by site ID (Phase 10 review). Uses the same condition
+   * (targetKind); `value` for At least / At most, `min`/`max` for Within a range. Kept for sites removed and re-added.
+   */
+  siteTargetTexts: Record<number, SiteTargetText>;
   // Step 7 (recurring only).
   requirementKind: 'every' | 'percent';
   requirementPercent: string;
@@ -124,6 +130,7 @@ export function emptyAnswers(schoolYear: SchoolYear = CURRENT_SCHOOL_YEAR): Setu
     targetValue: '',
     targetMin: '',
     targetMax: '',
+    siteTargetTexts: {},
     requirementKind: 'every',
     requirementPercent: '80',
     purpose: '',
@@ -178,8 +185,58 @@ export function getSuccessRequirement(a: SetupAnswers): SuccessRequirement {
   return { kind: 'everyInterval' };
 }
 
-/** The target condition the answers describe. */
-export const getTarget = (a: SetupAnswers): TargetCondition | null => getTargetCondition(a);
+/** One site's typed target (individual goals). */
+export interface SiteTargetText {
+  value: string;
+  min: string;
+  max: string;
+}
+
+export const EMPTY_SITE_TARGET: SiteTargetText = { value: '', min: '', max: '' };
+
+/** Individual goals with several sites set a target per site (Phase 10 review); everything else has one target. */
+export function usesSiteTargets(a: SetupAnswers): boolean {
+  return siteCount(a) > 1 && a.scope === 'individual';
+}
+
+const siteTargetInputs = (a: SetupAnswers, siteId: number) => {
+  const t = a.siteTargetTexts[siteId] ?? EMPTY_SITE_TARGET;
+  return { targetKind: a.targetKind, targetValue: t.value, targetMin: t.min, targetMax: t.max };
+};
+
+/** Each site's target condition (values null while unentered or invalid); null when the goal has one target. */
+export function getSiteTargets(a: SetupAnswers): SiteTarget[] | null {
+  if (!usesSiteTargets(a) || !a.targetKind) return null;
+  return resolveSiteScope(a.sites).map(siteId => ({ siteId, target: getTargetCondition(siteTargetInputs(a, siteId)) as TargetCondition }));
+}
+
+/**
+ * The target condition the answers describe. With per-site targets it carries the condition kind, and the value only
+ * when every site has the same one (see types GoalDefinition.target).
+ */
+export function getTarget(a: SetupAnswers): TargetCondition | null {
+  const sites = getSiteTargets(a);
+  if (!sites) return getTargetCondition(a);
+  const kind = a.targetKind as TargetKind;
+  const same = <K extends 'value' | 'min' | 'max'>(k: K) => {
+    const vals = sites.map(s => (s.target as unknown as Record<string, number | null>)[k] ?? null);
+    return vals.every(v => v !== null && v === vals[0]) ? vals[0] : null;
+  };
+  return kind === 'range' ? { kind, min: same('min'), max: same('max') } : { kind, value: same('value') };
+}
+
+/** Inline errors for each site's target, by site ID (empty when all are valid). */
+export function getSiteTargetErrors(a: SetupAnswers): Record<number, string> {
+  const measure = getMeasureFor(a.kpi, a.wasteUnit);
+  const out: Record<number, string> = {};
+  if (!measure || !usesSiteTargets(a) || !a.targetKind) return out;
+  for (const siteId of resolveSiteScope(a.sites)) {
+    const e = validateTarget(siteTargetInputs(a, siteId), measure.unit);
+    const first = e.targetValue ?? e.targetMin ?? e.targetMax;
+    if (first) out[siteId] = first;
+  }
+  return out;
+}
 
 /** The measurement pattern the answers resolve to. */
 export function resolvePattern(a: SetupAnswers): MeasurementPattern | null {
@@ -212,6 +269,10 @@ export function computeSetupBaseline(a: SetupAnswers): BaselineResult | null {
     goalYear: a.schoolYear,
     goalDates: dates ? { start: dates.start, end: dates.end } : null,
     cadence: a.patternKind === 'recurring' ? a.cadence : null,
+    measurementWindow: (() => {
+      const p = resolvePattern(a);
+      return p?.kind === 'final' && p.timing.kind === 'window' ? { start: p.timing.start, end: p.timing.end } : null;
+    })(),
     period: a.baselinePeriod,
     customStart: a.baselineCustomStart,
     customEnd: a.baselineCustomEnd,
@@ -234,8 +295,11 @@ export function toStatementInput(a: SetupAnswers): GoalStatementInput {
     // The condition is defaulted from the KPI's direction; the statement only takes it once a value is entered.
     target: (() => {
       const t = getTarget(a);
+      const sites = getSiteTargets(a);
+      if (sites) return sites.every(s => (s.target.kind === 'range' ? s.target.min !== null && s.target.max !== null : s.target.value !== null)) ? t : null;
       return t && (t.kind === 'range' ? t.min !== null && t.max !== null : t.value !== null) ? t : null;
     })(),
+    siteTargets: getSiteTargets(a),
     pattern: resolvePattern(a),
     sites,
     scope: sites && sites.siteIds.length > 1 ? a.scope : null,
@@ -249,7 +313,7 @@ export function toStatementInput(a: SetupAnswers): GoalStatementInput {
 export type SetupErrors = Partial<
   Record<
     | 'kpi' | 'wasteUnit' | 'sites' | 'scope' | 'dates' | 'customStart' | 'customEnd' | 'patternKind' | 'cadence' | 'finalWindow' | 'window'
-    | 'targetKind' | 'targetValue' | 'targetMin' | 'targetMax' | 'requirementPercent' | 'purpose',
+    | 'targetKind' | 'targetValue' | 'targetMin' | 'targetMax' | 'siteTargets' | 'requirementPercent' | 'purpose',
     string
   >
 >;
@@ -299,7 +363,15 @@ export function validateStep(step: SetupStepId, a: SetupAnswers): SetupErrors {
     }
     case 'target': {
       const measure = getMeasureFor(a.kpi, a.wasteUnit);
-      if (measure) Object.assign(e, validateTarget(a, measure.unit));
+      if (!measure) break;
+      if (usesSiteTargets(a)) {
+        // Individual goals: one condition, then a valid target for every site (Phase 10 review).
+        if (!a.targetKind) e.targetKind = 'Choose At least, At most or Within a range.';
+        else {
+          const bad = Object.keys(getSiteTargetErrors(a)).length;
+          if (bad) e.siteTargets = bad === 1 ? 'Enter a valid target for 1 site.' : `Enter a valid target for ${bad} sites.`;
+        }
+      } else Object.assign(e, validateTarget(a, measure.unit));
       break;
     }
     case 'requirement':
@@ -373,6 +445,7 @@ export function getStepSummary(step: SetupStepId, a: SetupAnswers): string | nul
       const t = getTarget(a);
       const measure = getMeasureFor(a.kpi, a.wasteUnit);
       if (!t || !measure || !isStepComplete('target', a)) return null;
+      if (usesSiteTargets(a)) return describeTargetSentence({ target: t, measure, scope: 'individual', siteTargets: getSiteTargets(a) });
       return t.kind === 'range'
         ? `Within ${formatGoalRange(t.min as number, t.max as number, measure.unit)}`
         : `${t.kind === 'atLeast' ? 'At least' : 'At most'} ${formatGoalTarget(t.value as number, measure.unit)}`;
@@ -450,6 +523,9 @@ export type SetupAction =
   | { type: 'setBaselineCustom'; start: IsoDate | null; end: IsoDate | null }
   | { type: 'setTargetKind'; kind: TargetKind }
   | { type: 'setTargetText'; field: 'targetValue' | 'targetMin' | 'targetMax'; text: string }
+  /** Individual goals: one site's target, or every site's at once ("Set all to"). */
+  | { type: 'setSiteTarget'; siteId: number; field: keyof SiteTargetText; text: string }
+  | { type: 'setAllSiteTargets'; field: keyof SiteTargetText; text: string }
   | { type: 'setRequirementKind'; kind: 'every' | 'percent' }
   | { type: 'setRequirementPercent'; text: string }
   | { type: 'setPurpose'; text: string }
@@ -534,6 +610,14 @@ export function answersFromGoal(goal: Goal): SetupAnswers {
       a.targetMax = text(d.target.max);
     } else a.targetValue = text(d.target.value);
   } else a.targetKind = defaultTargetKind(d.kpi);
+  // Individual goals: each site's own target; a goal saved with one target gives every site that target.
+  if (d.scope === 'individual' && d.target) {
+    const text = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n));
+    for (const siteId of d.sites.siteIds) {
+      const t = d.siteTargets?.find(s => s.siteId === siteId)?.target ?? d.target;
+      a.siteTargetTexts[siteId] = t.kind === 'range' ? { value: '', min: text(t.min), max: text(t.max) } : { value: text(t.value), min: '', max: '' };
+    }
+  }
   a.baselineSaved = d.baseline;
   a.purpose = d.purpose ?? '';
   return a;
@@ -557,6 +641,8 @@ const STEP_OF_ACTION: Partial<Record<SetupAction['type'], SetupStepId>> = {
   setBaselineCustom: 'target',
   setTargetKind: 'target',
   setTargetText: 'target',
+  setSiteTarget: 'target',
+  setAllSiteTargets: 'target',
   setRequirementKind: 'requirement',
   setRequirementPercent: 'requirement',
   setPurpose: 'review',
@@ -587,7 +673,22 @@ export function invalidate(prev: SetupAnswers, next: SetupAnswers): { answers: S
     a.targetValue = '';
     a.targetMin = '';
     a.targetMax = '';
+    a.siteTargetTexts = {};
     review.target = 'Your measure change cleared the target. Set a new one.';
+  }
+  // Switching between one target and per-site targets carries the values over (Phase 10 review).
+  const wasPerSite = usesSiteTargets(prev);
+  const isPerSite = usesSiteTargets(a);
+  if (!wasPerSite && isPerSite && (a.targetValue || a.targetMin || a.targetMax)) {
+    const filled = { ...a.siteTargetTexts };
+    for (const siteId of resolveSiteScope(a.sites)) if (!filled[siteId]) filled[siteId] = { value: a.targetValue, min: a.targetMin, max: a.targetMax };
+    a.siteTargetTexts = filled;
+  } else if (wasPerSite && !isPerSite && !a.targetValue && !a.targetMin && !a.targetMax) {
+    const t = getTarget(prev);
+    if (t?.kind === 'range') {
+      a.targetMin = t.min === null ? '' : String(t.min);
+      a.targetMax = t.max === null ? '' : String(t.max);
+    } else if (t) a.targetValue = t.value === null ? '' : String(t.value);
   }
   // A new KPI brings its own default direction while no target value has been typed.
   if (kpiChanged && !a.targetValue && !a.targetMin && !a.targetMax) a.targetKind = defaultTargetKind(a.kpi);
@@ -694,6 +795,15 @@ export function setupReducer(state: SetupState, action: SetupAction): SetupState
       return applyAnswerChange(state, { targetKind: action.kind }, action.type);
     case 'setTargetText':
       return applyAnswerChange(state, { [action.field]: action.text }, action.type);
+    case 'setSiteTarget': {
+      const current = a.siteTargetTexts[action.siteId] ?? EMPTY_SITE_TARGET;
+      return applyAnswerChange(state, { siteTargetTexts: { ...a.siteTargetTexts, [action.siteId]: { ...current, [action.field]: action.text } } }, action.type);
+    }
+    case 'setAllSiteTargets': {
+      const next = { ...a.siteTargetTexts };
+      for (const siteId of resolveSiteScope(a.sites)) next[siteId] = { ...(next[siteId] ?? EMPTY_SITE_TARGET), [action.field]: action.text };
+      return applyAnswerChange(state, { siteTargetTexts: next }, action.type);
+    }
     case 'setRequirementKind':
       return applyAnswerChange(state, { requirementKind: action.kind }, action.type);
     case 'setRequirementPercent':

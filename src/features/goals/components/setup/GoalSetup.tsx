@@ -4,6 +4,7 @@
 // clone table) applied back to its row.
 import React, { useEffect, useId, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useRestoreFocus } from '../layerFocus';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Copy, Minus } from 'lucide-react';
 import { useToast } from '../../../../components/Common/toastContext';
 import { ConfirmDialog, Notice } from '../../../onboarding/components/ui/primitives';
@@ -164,6 +165,8 @@ function initialState(request: SetupRequest, schoolYear: SchoolYear): SetupState
 
 /** The open setup layer; mounted per request so each opening starts from fresh state. */
 const GoalSetupLayer: React.FC<{ request: SetupRequest; schoolYear: SchoolYear; onClose: () => void; onSaved: (saved: SetupSaved) => void }> = ({ request, schoolYear, onClose, onSaved }) => {
+  // First, so it records the element that opened this layer before the layer moves focus (Phase 10).
+  useRestoreFocus();
   const { showToast } = useToast();
   const goal = request.goal;
   const clone = request.clone ?? null;

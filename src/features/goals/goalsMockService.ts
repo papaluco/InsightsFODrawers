@@ -158,6 +158,7 @@ export function getVariantExamples(): Goal[] {
   example.id = 'NEW';
   example.definition.dates = { smartDateLabel: 'Custom', start: '2026-12-07', end: '2027-03-26' };
   example.results = {
+    health: 'notMeasured',
     progress: { variant: 'noResults', expectedAfter: '2026-12-11' },
     intervals: null,
     siteSeries: null,
@@ -177,6 +178,7 @@ export function getVariantExamples(): Goal[] {
   const note = "Results will appear once they're evaluated.";
   ended.results = {
     ...ended.results,
+    health: null,
     progress: { variant: 'evaluating', since: '2026-10-05', ended: true },
     trend: { points: [], label: 'notEnoughData', direction: null, sentence: note, isContextOnly: false },
     observations: [{ tone: 'neutral', text: note }],

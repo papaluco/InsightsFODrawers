@@ -9,8 +9,9 @@
 
 import { getKpiDefinition } from '../../../constants/kpiDefinitions';
 import type { ComparisonKpiKey } from '../../../types/kpiTypes';
-import type { GoalBaseline, GoalDates, GoalMeasure, GoalScope, GoalSites, MeasurementPattern, TargetCondition } from '../types';
-import { cadenceNoun, formatGoalDate, formatGoalDateRange, formatGoalRange, formatGoalTarget, formatGoalValue } from './goalFormat';
+import type { GoalBaseline, GoalDates, GoalMeasure, GoalScope, GoalSites, MeasurementPattern, SiteTarget, TargetCondition } from '../types';
+import { getSiteTargets, statementTargetValue } from './goalTargets';
+import { cadenceNoun, formatGoalDate, formatGoalDateRange, formatGoalValue } from './goalFormat';
 
 /** Participation KPIs read "Lunch participation"; every other KPI uses its display name ("Inventory Turnover Rate"). */
 const PARTICIPATION_KPIS: readonly ComparisonKpiKey[] = ['Breakfast', 'Lunch', 'Snack', 'Supper'];
@@ -30,6 +31,8 @@ export interface GoalStatementInput {
   scope: GoalScope | null;
   dates: GoalDates | null;
   baseline: GoalBaseline | null;
+  /** Individual goals: each site's own target (Phase 10 review). */
+  siteTargets?: SiteTarget[] | null;
 }
 
 /** The group baseline (combined or single site), or every site's value for individual goals. */
@@ -45,7 +48,27 @@ function baselineValues(baseline: GoalBaseline | null): { group: number | null; 
  * Without a baseline the statement assumes a change. Individual goals: a change if any site
  * starts outside the target.
  */
-function needsChange(target: TargetCondition, baseline: GoalBaseline | null): boolean {
+function outside(t: TargetCondition, b: number): boolean {
+  switch (t.kind) {
+    case 'atLeast':
+      return t.value === null || b < t.value;
+    case 'atMost':
+      return t.value === null || b > t.value;
+    case 'range':
+      return t.min === null || t.max === null || b < t.min || b > t.max;
+  }
+}
+
+function needsChange(target: TargetCondition, baseline: GoalBaseline | null, siteTargets: SiteTarget[] | null = null): boolean {
+  // Per-site targets: each site against its own target.
+  if (siteTargets && baseline?.status === 'available') {
+    const bySite = baseline.values.filter(v => v.siteId !== null && v.value !== null);
+    if (bySite.length === 0) return true;
+    return bySite.some(v => {
+      const t = siteTargets.find(s => s.siteId === v.siteId)?.target;
+      return !t || outside(t, v.value as number);
+    });
+  }
   const { group, sites } = baselineValues(baseline);
   const starts = group !== null ? [group] : sites;
   if (starts.length === 0) return true;
@@ -64,30 +87,32 @@ function needsChange(target: TargetCondition, baseline: GoalBaseline | null): bo
 const CHANGE_VERB: Record<TargetCondition['kind'], string> = { atLeast: 'Increase', atMost: 'Reduce', range: 'Bring' };
 
 /** "Increase Lunch participation from 29.4% to at least 30%", "Keep MPLH at or above 16.0", or just the verb and subject when no value is entered. */
-function targetPhrase(subject: string, target: TargetCondition, baseline: GoalBaseline | null, unit: GoalMeasure['unit']): string {
-  const hasValue = target.kind === 'range' ? target.min !== null && target.max !== null : target.value !== null;
-  if (!hasValue) return `${CHANGE_VERB[target.kind]} ${subject}`;
+function targetPhrase(subject: string, target: TargetCondition, baseline: GoalBaseline | null, measure: GoalMeasure, siteTargets: SiteTarget[] | null): string {
+  const unit = measure.unit;
+  // "60%", or "58–62% by site" when each site has its own target (Phase 10 review).
+  const value = statementTargetValue({ target, measure, scope: siteTargets ? 'individual' : null, siteTargets });
+  if (value === null) return `${CHANGE_VERB[target.kind]} ${subject}`;
 
-  if (!needsChange(target, baseline)) {
-    if (target.kind === 'atLeast') return `Keep ${subject} at or above ${formatGoalTarget(target.value as number, unit)}`;
-    if (target.kind === 'atMost') return `Keep ${subject} at or below ${formatGoalTarget(target.value as number, unit)}`;
-    return `Keep ${subject} within ${formatGoalRange(target.min as number, target.max as number, unit)}`;
+  if (!needsChange(target, baseline, siteTargets)) {
+    if (target.kind === 'atLeast') return `Keep ${subject} at or above ${value}`;
+    if (target.kind === 'atMost') return `Keep ${subject} at or below ${value}`;
+    return `Keep ${subject} within ${value}`;
   }
 
   const group = baselineValues(baseline).group;
   const from = group !== null ? ` from ${formatGoalValue(group, unit)}` : '';
-  const condition =
-    target.kind === 'atLeast'
-      ? `at least ${formatGoalTarget(target.value as number, unit)}`
-      : target.kind === 'atMost'
-        ? `at most ${formatGoalTarget(target.value as number, unit)}`
-        : `within ${formatGoalRange(target.min as number, target.max as number, unit)}`;
+  const condition = target.kind === 'atLeast' ? `at least ${value}` : target.kind === 'atMost' ? `at most ${value}` : `within ${value}`;
   return `${CHANGE_VERB[target.kind]} ${subject}${from} to ${condition}`;
 }
 
-/** " per week" for totals checked every interval ("$1,000 per week"); rates need no suffix. */
+/**
+ * " per week" for totals checked by interval when a share of intervals must meet it ("at least $1,000 per week in
+ * at least 80% of weeks"). Every-interval goals already say the interval once ("at least 2,000 every week"), so
+ * they never read "per week every week" (Phase 10 review). Rates need no suffix.
+ */
 function perIntervalSuffix(pattern: MeasurementPattern | null, measure: GoalMeasure | null): string {
   if (pattern?.kind !== 'recurring' || measure?.aggregation !== 'total') return '';
+  if (pattern.successRequirement.kind === 'everyInterval') return '';
   return ` per ${cadenceNoun(pattern.cadence)}`;
 }
 
@@ -121,7 +146,8 @@ export function buildGoalStatement(input: GoalStatementInput): string {
   if (!input.kpi) return '';
   const subject = getGoalKpiSubject(input.kpi);
   const unit = input.measure?.unit ?? 'percent';
-  const lead = input.target ? targetPhrase(subject, input.target, input.baseline, unit) : subject;
+  const siteTargets = input.measure ? getSiteTargets({ target: input.target, measure: input.measure, scope: input.scope, siteTargets: input.siteTargets }) : null;
+  const lead = input.target && input.measure ? targetPhrase(subject, input.target, input.baseline, input.measure, siteTargets) : input.target ? targetPhrase(subject, input.target, input.baseline, { unit, aggregation: 'rate', label: '' }, null) : subject;
   const statement =
     lead +
     (input.target ? perIntervalSuffix(input.pattern, input.measure) : '') +

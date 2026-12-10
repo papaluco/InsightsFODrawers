@@ -7,7 +7,7 @@ import { getMeasureFor } from './setupMeasures';
 import { buildEditedGoal, buildNewGoal, getActivatedProgress, getFirstResultsExpected } from './setupSave';
 import { buildDefinition, classifyEdit, getActivationOutcome, getEvaluationBullets, getMissingForActivation } from './setupReview';
 import { createSetupState, setupReducer, toStatementInput, type SetupAction, type SetupState } from './setupState';
-import { computeBaseline, getRequirementCount, getTargetDirectionNote, getTargetHelper, validateRequirementPercent, validateTarget } from './setupTarget';
+import { computeBaseline, getRequirementCount, getRequirementRoundingNote, getTargetDirectionNote, getTargetHelper, validateRequirementPercent, validateTarget } from './setupTarget';
 
 const goal = (id: string) => MOCK_GOALS.find(g => g.id === id)!;
 const run = (state: SetupState, ...actions: SetupAction[]) => actions.reduce(setupReducer, state);
@@ -103,12 +103,64 @@ describe('baseline from history (spec scenarios reproduce their baselines)', () 
     const r = computeBaseline({ ...base, kpi: 'Lunch', measure: lunch, siteIds: [1], goalYear: 2027, goalDates: null, period: 'thisYearToDate' });
     expect(r).toMatchObject({ status: 'unavailable', value: null });
   });
+  // Phase 10 review: final cumulative totals compare with a window of the same length, never "to date".
+  const meals = getMeasureFor('Meals', null)!;
+  const g9Window = { start: '2027-01-04', end: '2027-05-28' };
+  const g9 = { ...base, kpi: 'Revenue' as const, measure: revenue, siteIds: [9], goalDates: g9Window, measurementWindow: g9Window };
+  it('G9 (final total): last school year = the same window 52 weeks earlier = $47,320', () => {
+    expect(computeBaseline({ ...g9, period: 'lastYear' })).toMatchObject({
+      status: 'available',
+      value: 47320,
+      start: '2026-01-05',
+      end: '2026-05-29',
+      periodLabel: 'same dates, SY 2025–26',
+      perInterval: '',
+    });
+    expect(computeBaseline({ ...g9, period: 'sameDates' }).value).toBe(47320);
+  });
+  it('G14 (final total over a full year): the whole of SY 2024–25', () => {
+    const ids = Array.from({ length: 18 }, (_, i) => i + 1);
+    const w = { start: '2025-08-18', end: '2026-05-29' };
+    expect(computeBaseline({ ...base, kpi: 'Meals', measure: meals, siteIds: ids, goalYear: 2025, goalDates: w, measurementWindow: w, period: 'lastYear' })).toMatchObject({
+      value: 1174880,
+      periodLabel: 'SY 2024–25',
+    });
+  });
+  it('final totals never fall back to this year to date; no same-length window = Unavailable', () => {
+    // G9 cloned into SY 2027–28: the same window in SY 2026–27 isn't over yet.
+    const next = { start: '2028-01-03', end: '2028-05-26' };
+    const r = computeBaseline({ ...g9, goalYear: 2027, goalDates: next, measurementWindow: next, period: 'lastYear' });
+    expect(r).toMatchObject({ status: 'unavailable', value: null, note: null });
+    expect(r.reason).toMatch(/aren't recorded yet/);
+    expect(computeBaseline({ ...g9, period: 'thisYearToDate' })).toMatchObject({ status: 'unavailable' });
+  });
+  it('final totals: a custom period must be the same length as the window', () => {
+    expect(computeBaseline({ ...g9, period: 'custom', customStart: '2026-01-05', customEnd: '2026-03-31' }).reason).toBe('Choose a period of 145 days, the same length as the measurement window.');
+    expect(computeBaseline({ ...g9, period: 'custom', customStart: '2025-12-01', customEnd: '2026-04-24' }).status).toBe('available');
+  });
+  it('rates, ratios and per-interval averages still fall back to to date', () => {
+    const w = { start: '2028-05-01', end: '2028-05-26' };
+    expect(computeBaseline({ ...base, kpi: 'Lunch', measure: lunch, siteIds: [1], goalYear: 2027, goalDates: w, measurementWindow: w, period: 'lastYear' }).periodLabel).toBe('SY 2026–27 to date');
+    expect(computeBaseline({ ...base, kpi: 'Revenue', measure: revenue, siteIds: [12], goalYear: 2027, goalDates: null, cadence: 'weekly', period: 'lastYear' }).periodLabel).toBe('SY 2026–27 to date');
+  });
   it('history is deterministic', () => {
     expect(getHistory('Lunch', lunch, [1, 2], 2026)).toEqual(getHistory('Lunch', lunch, [1, 2], 2026));
   });
 });
 
 describe('success requirement count', () => {
+  it('a percentage that rounds up to every interval says so and suggests one that allows a miss (Phase 10 review)', () => {
+    expect(getRequirementRoundingNote(4, 80, 'quarter')).toBe(
+      'With 4 eligible quarters, 80% rounds up to all 4, the same as Every quarter. To allow one miss, use 75% (3 of 4).',
+    );
+    expect(getRequirementRoundingNote(4, 75, 'quarter')).toBeNull();
+    expect(getRequirementRoundingNote(18, 80, 'week')).toBeNull(); // 15 of 18
+    expect(getRequirementRoundingNote(2, 60, 'semester')).toBe(
+      'With 2 eligible semesters, 60% rounds up to all 2, the same as Every semester. To allow one miss, use 50% (1 of 2).',
+    );
+    expect(getRequirementRoundingNote(1, 80, 'month')).toBeNull();
+    expect(getRequirementRoundingNote(4, 100, 'quarter')).toBeNull();
+  });
   it('G4: 80% of 18 eligible weeks = 15', () => {
     expect(getRequirementCount('weekly', '2026-08-17', '2026-12-18', 2026, 80)).toEqual({ eligible: 18, required: 15 });
   });

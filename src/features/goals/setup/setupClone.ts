@@ -128,16 +128,18 @@ export function getActivateAllMessage(s: CloneSummary): string {
   return drafts ? `${first} ${drafts} will be saved as ${drafts === 1 ? 'a draft' : 'drafts'} to finish later.` : first;
 }
 
-/** "First semester: Aug 17 – Dec 18, 2026 → Aug 16 – Dec 17, 2027"; one range when unchanged. */
-export function getCloneDatesText(row: Pick<CloneRow, 'source' | 'answers'>): string {
+/**
+ * The Dates cell (Phase 10 review): the copy's dates first, then the preset and the source's dates in small text.
+ * { dates: "Aug 16 – Dec 17, 2027", detail: "First semester · was Aug 17 – Dec 18, 2026" }. Unchanged dates (same
+ * year) show only the preset; cleared custom dates read "Choose new dates".
+ */
+export function getCloneDatesCell(row: Pick<CloneRow, 'source' | 'answers'>): { dates: string; detail: string | null } {
   const from = row.source.definition.dates;
   const to = resolveDates(row.answers);
-  const label = from?.smartDateLabel ?? 'Dates';
-  if (!from) return to ? `${to.smartDateLabel}: ${formatGoalDateRange(to.start, to.end)}` : 'Not set';
+  const toText = to ? formatGoalDateRange(to.start, to.end) : from ? 'Choose new dates' : 'Not set';
+  if (!from) return { dates: toText, detail: to?.smartDateLabel ?? null };
   const fromText = formatGoalDateRange(from.start, from.end);
-  if (!to) return `${label}: ${fromText} → choose new dates`;
-  const toText = formatGoalDateRange(to.start, to.end);
-  return fromText === toText ? `${label}: ${fromText}` : `${label}: ${fromText} → ${toText}`;
+  return { dates: toText, detail: fromText === toText ? from.smartDateLabel : `${from.smartDateLabel} · was ${fromText}` };
 }
 
 /** The suggested baseline for a row: "29.4% · SY 2025–26", "57.2%–63.1% by site · SY 2026–27 to date", or "Unavailable". */

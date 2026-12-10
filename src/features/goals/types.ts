@@ -112,11 +112,26 @@ export type GoalBaseline =
 /**
  * A goal's saved answers (BRD §11.1). On Drafts, anything not answered yet is `null`.
  */
+/** One site's own target on an individual goal (Phase 10 review). Same condition kind as the goal's `target`. */
+export interface SiteTarget {
+  siteId: number;
+  target: TargetCondition;
+}
+
 export interface GoalDefinition {
   schoolYear: SchoolYear;
   kpi: ComparisonKpiKey;
   measure: GoalMeasure;
+  /**
+   * The target condition. On an individual goal with per-site targets (`siteTargets`), it carries the condition kind
+   * and the value only when every site has the same target (otherwise the value is null; read `siteTargets`).
+   */
   target: TargetCondition | null;
+  /**
+   * Individual goals (each site measured on its own): each site's own target (Phase 10 review). Absent or null for
+   * combined and single-site goals, which have one target. Read through ui/goalTargets.ts.
+   */
+  siteTargets?: SiteTarget[] | null;
   pattern: MeasurementPattern | null;
   sites: GoalSites;
   /** null when one site is selected (the question isn't asked) or not answered yet. */
@@ -411,8 +426,21 @@ export interface HistoryEntry {
   relatedGoalId: string | null;
 }
 
+/**
+ * How a running goal (Active or Scheduled) is doing today, from its current results against its target. Not a
+ * forecast: it never says whether the goal will succeed, only where it stands now (Phase 10 review).
+ *  - meeting: currently meeting the target or the requirement so far
+ *  - notMeeting: currently short of the target or the requirement, but it can still succeed
+ *  - cannotSucceed: the requirement can no longer be met (e.g. a site of an individual goal can't reach it)
+ *  - notMeasured: nothing to judge yet (before the measurement window or start, or no results recorded)
+ * PRODUCTION NOTE: the engine sets this from the same facts the cards show; the exact rule needs product sign-off.
+ */
+export type GoalHealth = 'meeting' | 'notMeeting' | 'cannotSucceed' | 'notMeasured';
+
 /** Everything the engine would calculate, precomputed for the prototype. */
 export interface GoalResults {
+  /** Running goals only; null for Drafts, finished, cancelled and evaluating goals. */
+  health: GoalHealth | null;
   progress: GoalProgress;
   /** Recurring combined/single-site goals. null otherwise. */
   intervals: IntervalResult[] | null;

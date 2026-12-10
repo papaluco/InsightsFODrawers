@@ -1,12 +1,12 @@
 // NXT-78516 guided setup, steps 6–8 (BRD §5.1, §5.5, §6.2, §7.2, §8.2): baseline and target, success requirement,
 // purpose and review. Rules live in setup/setupTarget.ts, setupState.ts and setupReview.ts.
-import React, { useId } from 'react';
+import React, { useId, useState } from 'react';
 import { AlertTriangle, ArrowRight, Info } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { TREND_AXIS_TICK, TREND_GRID_PROPS, TREND_TARGET_LINE_COLOR, TREND_TOOLTIP_CONTENT_STYLE } from '../../../../components/Common/charts/trendChartStyles';
 import { getSiteById } from '../../../../data/siteRegistry';
 import { Notice, Pill } from '../../../onboarding/components/ui/primitives';
-import { inputCls } from '../../../onboarding/components/ui/styles';
+import { btnSecondary, btnSm, inputCls } from '../../../onboarding/components/ui/styles';
 import { InfoTip } from '../../../performanceComparison/components/InfoTip';
 import { DEMO_TODAY } from '../../data/goalsCalendar';
 import { getHistory, getSchoolYearRange } from '../../data/goalHistory';
@@ -21,18 +21,24 @@ import { getMeasureFor } from '../../setup/setupMeasures';
 import { buildDefinition, getActivationOutcome, getAnswerChanges, getEvaluationBullets, STEP_FOR_QUESTION } from '../../setup/setupReview';
 import {
   computeSetupBaseline,
+  EMPTY_SITE_TARGET,
   getGoalSites,
+  getSiteTargetErrors,
+  getSiteTargets,
   getTarget,
   PURPOSE_MAX,
   resolveDates,
   siteCount,
   toStatementInput,
   type SetupStepId,
+  type SiteTargetText,
 } from '../../setup/setupState';
 import {
   BASELINE_PERIOD_LABELS,
   getRequirementCount,
-  getSiteStartHelper,
+  getRequirementRoundingNote,
+  getSiteTargetsStartHelper,
+  getTargetDelta,
   getTargetDirectionNote,
   getTargetHelper,
   validateRequirementPercent,
@@ -83,12 +89,20 @@ const ADORNMENT: Record<MeasureUnit, { prefix?: string; suffix?: string }> = {
   days: { suffix: 'days' },
 };
 
-const NumberInput: React.FC<{ id: string; value: string; unit: MeasureUnit; onChange: (text: string) => void; invalid: boolean }> = ({ id, value, unit, onChange, invalid }) => {
+const NumberInput: React.FC<{ id: string; value: string; unit: MeasureUnit; onChange: (text: string) => void; invalid: boolean; label?: string; compact?: boolean }> = ({
+  id,
+  value,
+  unit,
+  onChange,
+  invalid,
+  label,
+  compact = false,
+}) => {
   const { prefix, suffix } = ADORNMENT[unit];
   return (
-    <div className={`flex w-48 items-center overflow-hidden rounded-lg border bg-white focus-within:ring-2 focus-within:ring-primary/20 ${invalid ? 'border-red-400' : 'border-gray-300 focus-within:border-primary'}`}>
+    <div className={`flex ${compact ? 'w-32' : 'w-48'} items-center overflow-hidden rounded-lg border bg-white focus-within:ring-2 focus-within:ring-primary/20 ${invalid ? 'border-red-400' : 'border-gray-300 focus-within:border-primary'}`}>
       {prefix && <span className="pl-3 text-sm text-gray-500">{prefix}</span>}
-      <input id={id} inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} aria-invalid={invalid} className="w-full border-0 bg-transparent px-3 py-2 text-sm text-gray-900 outline-none" />
+      <input id={id} aria-label={label} inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} aria-invalid={invalid} className={`w-full border-0 bg-transparent ${compact ? 'px-2.5 py-1.5' : 'px-3 py-2'} text-sm text-gray-900 outline-none`} />
       {suffix && <span className="pr-3 text-sm text-gray-500">{suffix}</span>}
     </div>
   );
@@ -169,6 +183,116 @@ const HistoryChart: React.FC<{ state: StepProps['state']; baseline: BaselineResu
   );
 };
 
+/**
+ * Individual goals (each site measured on its own): each site gets its own target (Phase 10 review). One condition
+ * for the goal, then a row per site with its baseline, its target and the change; "Set all to" fills every row.
+ */
+const SiteTargetsTable: React.FC<StepProps & { perIntervalLabel: string }> = ({ state, dispatch, perIntervalLabel }) => {
+  const a = state.answers;
+  const measure = getMeasureFor(a.kpi, a.wasteUnit) as NonNullable<ReturnType<typeof getMeasureFor>>;
+  const range = a.targetKind === 'range';
+  const [all, setAll] = useState<SiteTargetText>(EMPTY_SITE_TARGET);
+  const allIds = { value: useId(), min: useId(), max: useId() };
+  const siteIds = getGoalSites(a.sites)?.siteIds ?? [];
+  // Baselines: the saved ones (Continue setup, Edit) or the ones suggested for the chosen period.
+  const computed = computeSetupBaseline(a);
+  const saved = a.baselineSaved;
+  const baselineOf = (siteId: number): number | null =>
+    saved?.status === 'available' ? (saved.values.find(v => v.siteId === siteId)?.value ?? null) : (computed?.siteValues.find(v => v.siteId === siteId)?.value ?? null);
+  const siteTargets = getSiteTargets(a) ?? [];
+  const showErrors = !!state.errors.siteTargets;
+  const errors = showErrors ? getSiteTargetErrors(a) : {};
+  const helper = getSiteTargetsStartHelper(
+    siteIds.map(id => ({ baseline: baselineOf(id), target: siteTargets.find(s => s.siteId === id)?.target ?? null })),
+    measure.unit,
+  );
+  const apply = () => {
+    if (range) {
+      if (all.min.trim()) dispatch({ type: 'setAllSiteTargets', field: 'min', text: all.min });
+      if (all.max.trim()) dispatch({ type: 'setAllSiteTargets', field: 'max', text: all.max });
+    } else if (all.value.trim()) dispatch({ type: 'setAllSiteTargets', field: 'value', text: all.value });
+  };
+  const canApply = range ? !!(all.min.trim() || all.max.trim()) : !!all.value.trim();
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">
+        {range ? (
+          <>
+            <div className="flex flex-col gap-1">
+              <label htmlFor={allIds.min} className="text-sm font-medium text-gray-700">
+                Set all: from{perIntervalLabel}
+              </label>
+              <NumberInput id={allIds.min} value={all.min} unit={measure.unit} onChange={t => setAll(x => ({ ...x, min: t }))} invalid={false} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor={allIds.max} className="text-sm font-medium text-gray-700">
+                to
+              </label>
+              <NumberInput id={allIds.max} value={all.max} unit={measure.unit} onChange={t => setAll(x => ({ ...x, max: t }))} invalid={false} />
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-col gap-1">
+            <label htmlFor={allIds.value} className="text-sm font-medium text-gray-700">
+              Set all to{perIntervalLabel}
+            </label>
+            <NumberInput id={allIds.value} value={all.value} unit={measure.unit} onChange={t => setAll(x => ({ ...x, value: t }))} invalid={false} />
+          </div>
+        )}
+        <button type="button" onClick={apply} disabled={!canApply} className={`${btnSecondary} ${btnSm} mb-1`}>
+          Apply to all sites
+        </button>
+        <span className="mb-1.5 text-xs text-gray-500">Then adjust any site below.</span>
+      </div>
+
+      <div className="overflow-x-auto rounded-lg border border-gray-200">
+        <table className="min-w-full text-sm">
+          <thead className="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+            <tr>
+              <th scope="col" className="px-3 py-2">Site</th>
+              <th scope="col" className="px-3 py-2">Baseline</th>
+              <th scope="col" className="px-3 py-2">Target{perIntervalLabel}</th>
+              <th scope="col" className="px-3 py-2">Change</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {siteIds.map(siteId => {
+              const name = getSiteById(siteId)?.siteName ?? `Site ${siteId}`;
+              const text = a.siteTargetTexts[siteId] ?? EMPTY_SITE_TARGET;
+              const base = baselineOf(siteId);
+              const t = siteTargets.find(s => s.siteId === siteId)?.target ?? null;
+              const delta = t && t.kind !== 'range' ? getTargetDelta(base, t.value, measure.unit) : null;
+              const err = errors[siteId];
+              return (
+                <tr key={siteId} className="align-top">
+                  <td className="px-3 py-2 font-medium text-gray-900">{name}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-gray-700">{base === null ? 'Unavailable' : formatGoalValue(base, measure.unit)}</td>
+                  <td className="px-3 py-2">
+                    {range ? (
+                      <div className="flex items-center gap-2">
+                        <NumberInput id={`site-${siteId}-min`} label={`${name} target from`} value={text.min} unit={measure.unit} onChange={v => dispatch({ type: 'setSiteTarget', siteId, field: 'min', text: v })} invalid={!!err} compact />
+                        <span className="text-gray-500">to</span>
+                        <NumberInput id={`site-${siteId}-max`} label={`${name} target to`} value={text.max} unit={measure.unit} onChange={v => dispatch({ type: 'setSiteTarget', siteId, field: 'max', text: v })} invalid={!!err} compact />
+                      </div>
+                    ) : (
+                      <NumberInput id={`site-${siteId}-value`} label={`${name} target`} value={text.value} unit={measure.unit} onChange={v => dispatch({ type: 'setSiteTarget', siteId, field: 'value', text: v })} invalid={!!err} compact />
+                    )}
+                    {err && <span className="mt-1 block text-xs font-medium text-red-600">{err}</span>}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-gray-700">{delta ?? '—'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <FieldError message={state.errors.siteTargets} />
+      {helper && <p className="text-sm text-gray-700">{helper}</p>}
+    </div>
+  );
+};
+
 export const TargetStep: React.FC<StepProps> = ({ state, dispatch }) => {
   const a = state.answers;
   const ids = { value: useId(), min: useId(), max: useId() };
@@ -187,9 +311,6 @@ export const TargetStep: React.FC<StepProps> = ({ state, dispatch }) => {
   const groupBaseline = saved?.status === 'available' ? (saved.values.find(v => v.siteId === null)?.value ?? null) : (baseline?.value ?? null);
   const helper = getTargetHelper(groupBaseline, target, measure.unit, perIntervalLabel);
   const directionNote = getTargetDirectionNote(a.kpi, groupBaseline, target);
-  // Individual goals: where the sites start against the target (Phase 9 review).
-  const siteValues = saved?.status === 'available' ? saved.values.filter(v => v.siteId !== null).map(v => v.value) : (baseline?.siteValues.map(v => v.value) ?? []);
-  const siteHelper = individual ? getSiteStartHelper(siteValues, target, measure.unit) : null;
   const lastYear = getSchoolYearRange(a.schoolYear - 1);
   const errors = state.errors;
 
@@ -257,23 +378,16 @@ export const TargetStep: React.FC<StepProps> = ({ state, dispatch }) => {
           <>
             {baseline.note && <InfoLine>{baseline.note}</InfoLine>}
             {individual ? (
-              <>
-                <p className="text-sm text-gray-800">Each site's baseline for {baseline.periodLabel}:</p>
-                <table className="min-w-full text-sm">
-                  <tbody className="divide-y divide-gray-100">
-                    {baseline.siteValues.map(v => (
-                      <tr key={v.siteId ?? 'group'}>
-                        <td className="py-1.5 pr-4 text-gray-700">{getSiteById(v.siteId as number)?.siteName}</td>
-                        <td className="py-1.5 font-semibold text-gray-900">{v.value === null ? 'Unavailable' : `${formatGoalValue(v.value, measure.unit)}${baseline.perInterval}`}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {(() => {
-                  const vals = baseline.siteValues.map(v => v.value).filter((v): v is number => v !== null);
-                  return vals.length > 1 ? <p className="text-xs text-gray-500">Range: {formatGoalValue(Math.min(...vals), measure.unit)}–{formatGoalValue(Math.max(...vals), measure.unit)}</p> : null;
-                })()}
-              </>
+              // Each site's baseline sits beside its own target in the table below (Phase 10 review).
+              (() => {
+                const vals = baseline.siteValues.map(v => v.value).filter((v): v is number => v !== null);
+                return (
+                  <p className="text-sm text-gray-800">
+                    Each site's baseline for {baseline.periodLabel} is shown with its target below
+                    {vals.length > 1 ? ` (${formatGoalValue(Math.min(...vals), measure.unit)}–${formatGoalValue(Math.max(...vals), measure.unit)})` : ''}.
+                  </p>
+                );
+              })()
             ) : (
               <p className="text-sm text-gray-800">{baselineSentence(subject, sitesPhrase, baseline, measure.unit)}</p>
             )}
@@ -308,7 +422,9 @@ export const TargetStep: React.FC<StepProps> = ({ state, dispatch }) => {
           ))}
         </div>
         <FieldError message={errors.targetKind} />
-        {a.targetKind === 'range' ? (
+        {individual ? (
+          a.targetKind && <SiteTargetsTable state={state} dispatch={dispatch} perIntervalLabel={perIntervalLabel} />
+        ) : a.targetKind === 'range' ? (
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1">
               <label htmlFor={ids.min} className="text-sm font-medium text-gray-700">
@@ -338,7 +454,6 @@ export const TargetStep: React.FC<StepProps> = ({ state, dispatch }) => {
           )
         )}
         {helper && <p className="text-sm font-medium text-gray-700">{helper}</p>}
-        {siteHelper && <p className="text-sm text-gray-700">{siteHelper}</p>}
         {directionNote && <InfoLine>{directionNote}</InfoLine>}
         {recurring && measure.aggregation === 'total' && <InfoLine>Short {cadenceNoun(a.cadence!)}s will use prorated targets based on operating days.</InfoLine>}
       </section>
@@ -361,6 +476,7 @@ export const RequirementStep: React.FC<StepProps> = ({ state, dispatch }) => {
   const eligibleTip = (
     <InfoTip label="About eligible intervals" text={`${noun.charAt(0).toUpperCase()}${noun.slice(1)}s with no operating days (such as winter break) aren't eligible and don't count either way.`} />
   );
+  const roundingNote = getRequirementRoundingNote(every.eligible, pct, noun);
   const countText = (c: { required: number; eligible: number }) => `= ${c.required} of ${c.eligible} eligible ${c.eligible === 1 ? noun : `${noun}s`}`;
   return (
     <div className="flex flex-col gap-3">
@@ -390,6 +506,8 @@ export const RequirementStep: React.FC<StepProps> = ({ state, dispatch }) => {
         </label>
       </fieldset>
       <FieldError message={state.errors.requirementPercent} />
+      {/* Phase 10 review: a percentage that rounds up to every interval is the same as "Every …". */}
+      {roundingNote && <InfoLine>{roundingNote}</InfoLine>}
 
       {siteCount(a) > 1 && a.scope === 'individual' && <InfoLine>Each site must meet this on its own.</InfoLine>}
     </div>

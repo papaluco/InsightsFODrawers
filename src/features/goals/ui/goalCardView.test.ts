@@ -160,10 +160,10 @@ describe('card text', () => {
     expect(getRevisionNote(goal('G1'))).toBeNull();
   });
   it('actions: Edit and Cancel only while Draft, Scheduled or Active', () => {
-    expect(getCardActions('active')).toEqual(['view', 'edit', 'clone', 'cancel']);
-    expect(getCardActions('draft')).toEqual(['view', 'edit', 'clone', 'cancel']);
-    expect(getCardActions('achieved')).toEqual(['view', 'clone']);
-    expect(getCardActions('cancelled')).toEqual(['view', 'clone']);
+    expect(getCardActions(goal('G4'))).toEqual(['view', 'edit', 'clone', 'cancel']);
+    expect(getCardActions(goal('G12'))).toEqual(['view', 'edit', 'clone', 'cancel']);
+    expect(getCardActions(goal('G6'))).toEqual(['view', 'clone']);
+    expect(getCardActions(goal('G13'))).toEqual(['view', 'clone']);
   });
   it('scale keeps every value off the edges', () => {
     const d = getScaleDomain([28.2, 29.5, 29.1]);

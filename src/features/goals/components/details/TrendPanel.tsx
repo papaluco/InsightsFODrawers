@@ -87,7 +87,7 @@ const TrendChart: React.FC<{ model: TrendChartModel; label: string }> = ({ model
         <span className="font-bold text-gray-900">{row.tooltip.title}</span>
         {row.tooltip.lines.map(line => (
           <span key={line} className="flex items-center gap-1">
-            {line === 'Awaiting data' && <Clock className="h-3.5 w-3.5 text-insightsNeutral" aria-hidden="true" />}
+            {line === 'Awaiting Data' && <Clock className="h-3.5 w-3.5 text-insightsNeutral" aria-hidden="true" />}
             {line}
           </span>
         ))}
@@ -190,7 +190,7 @@ const TrendLegend: React.FC<{ model: TrendChartModel; hatchId: string }> = ({ mo
       ),
     ]);
   }
-  if (statuses.has('awaitingData')) items.push(['Awaiting data', <circle cx="6" cy="6" r="4.5" fill="#fff" stroke={colors.neutral} strokeWidth="2" strokeDasharray="2 2" />]);
+  if (statuses.has('awaitingData')) items.push(['Awaiting Data', <circle cx="6" cy="6" r="4.5" fill="#fff" stroke={colors.neutral} strokeWidth="2" strokeDasharray="2 2" />]);
   if (model.showTargetStep || model.referenceLine) {
     items.push([model.referenceLine?.label.startsWith('Limit') ? 'Limit' : 'Target', <line x1="0" y1="6" x2="12" y2="6" stroke={TREND_TARGET_LINE_COLOR} strokeWidth="2" strokeDasharray="4 2" />]);
   }
@@ -223,6 +223,9 @@ export const TrendPanel: React.FC<TrendPanelProps> = ({ goal, siteId, defaultExp
   const header = getTrendHeader(goal, siteId);
   const model = getTrendChartModel(goal, siteId);
   const siteName = goal.results.siteSeries?.find(s => s.siteId === siteId)?.siteName;
+  // A goal with no results yet (new, or evaluating) keeps the sentence but not the "Not enough data" chip (Phase 10 review).
+  const p = goal.results.progress.variant;
+  const showChip = p !== 'noResults' && p !== 'evaluating';
   return (
     <CollapsiblePanel
       title="Trend"
@@ -234,11 +237,13 @@ export const TrendPanel: React.FC<TrendPanelProps> = ({ goal, siteId, defaultExp
       <div className="flex flex-col gap-3">
         {header && (
           <div className="flex flex-col gap-1.5">
-            <span className="inline-flex items-center gap-1.5 self-start rounded-full border border-gray-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-gray-700">
-              {header.direction && header.label !== 'notEnoughData' && <TrendIndicator direction={header.direction} status={header.status} size="small" />}
-              {header.text}
-              {siteName && <span className="font-normal text-gray-500">· {siteName}</span>}
-            </span>
+            {showChip && (
+              <span className="inline-flex items-center gap-1.5 self-start rounded-full border border-gray-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-gray-700">
+                {header.direction && header.label !== 'notEnoughData' && <TrendIndicator direction={header.direction} status={header.status} size="small" />}
+                {header.text}
+                {siteName && <span className="font-normal text-gray-500">· {siteName}</span>}
+              </span>
+            )}
             <p className="text-sm text-gray-700">{header.sentence}</p>
           </div>
         )}

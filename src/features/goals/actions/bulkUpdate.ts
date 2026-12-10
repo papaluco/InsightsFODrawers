@@ -8,7 +8,9 @@
  * Scheduled and Active goals are revised (§8.3): original commitment kept, Revised badge. Drafts aren't.
  */
 
-import type { Goal, GoalState, MeasureUnit, TargetCondition } from '../types';
+import { getSiteById } from '../../../data/siteRegistry';
+import type { Goal, GoalState, MeasureUnit, SiteTarget, TargetCondition } from '../types';
+import { describeTargetSentence, getSiteTargets, hasCompleteTarget } from '../ui/goalTargets';
 import { perIntervalSuffix } from '../ui/goalCardView';
 import { formatGoalAmount, formatGoalTarget } from '../ui/goalFormat';
 import { checkUnitLimits } from '../setup/setupTarget';
@@ -25,7 +27,8 @@ export function getBulkEligibility(goal: Goal): BulkEligibility {
   if (goal.state === 'cancelled') return { eligible: false, reason: "Cancelled goals can't be updated" };
   const t = goal.definition.target;
   if (t?.kind === 'range') return { eligible: false, reason: 'Range targets must be edited individually' };
-  if (!t || t.value === null) return { eligible: false, reason: 'No target set yet' };
+  // Per-site targets (individual goals) count once every site has one (Phase 10 review).
+  if (!t || !hasCompleteTarget(goal.definition)) return { eligible: false, reason: 'No target set yet' };
   return { eligible: true };
 }
 
@@ -149,8 +152,16 @@ export type SingleTarget = Extract<TargetCondition, { kind: 'atLeast' | 'atMost'
 
 export interface BulkPreviewRow {
   goal: Goal;
+  /** The goal-level condition; on per-site goals its value is the common one, or null when sites differ. */
   current: SingleTarget;
   proposed: SingleTarget;
+  /** Individual goals with per-site targets: each site's new target (Phase 10 review); null otherwise. */
+  proposedSiteTargets: SiteTarget[] | null;
+  /** "At least $1,000 per week", "At least 58–62%, by site". */
+  currentText: string;
+  proposedText: string;
+  /** One value before and after, for the worked examples under the input (the first site on per-site goals). */
+  example: { from: number; to: number };
   /** "+1 pt", "+$100 (+10%)". */
   change: string;
   /** Why the row is left out (a KPI limit); null when it will be updated. */
@@ -162,15 +173,48 @@ export function formatSingleTarget(t: SingleTarget, goal: Goal): string {
   return `${t.kind === 'atLeast' ? 'At least' : 'At most'} ${formatGoalTarget(t.value as number, goal.definition.measure.unit)}${perIntervalSuffix(goal)}`;
 }
 
+/** A target in words, from a goal with the given target(s): "At least $1,000 per week", "At least 58–62%, by site". */
+function targetText(goal: Goal, target: SingleTarget, siteTargets: SiteTarget[] | null): string {
+  return describeTargetSentence({ ...goal.definition, target, siteTargets }, perIntervalSuffix(goal)) ?? 'Not set';
+}
+
 export function buildBulkPreview(goals: readonly Goal[], change: BulkChange): BulkPreviewRow[] {
   return goals.map(goal => {
     const current = goal.definition.target as SingleTarget;
     const unit = goal.definition.measure.unit;
+    const sites = getSiteTargets(goal.definition);
+    if (sites) {
+      // Per-site targets: the same change applies to each site's own target (Phase 10 review).
+      const proposedSiteTargets: SiteTarget[] = sites.map(s => ({
+        siteId: s.siteId,
+        target: { kind: current.kind, value: applyBulkChange((s.target as SingleTarget).value as number, unit, change) } as SingleTarget,
+      }));
+      const values = proposedSiteTargets.map(s => (s.target as SingleTarget).value as number);
+      const proposed: SingleTarget = { kind: current.kind, value: values.every(v => v === values[0]) ? values[0] : null };
+      const bad = proposedSiteTargets.find(s => getBulkLimitError((s.target as SingleTarget).value as number, unit));
+      const from = (sites[0].target as SingleTarget).value as number;
+      return {
+        goal,
+        current,
+        proposed,
+        proposedSiteTargets,
+        currentText: targetText(goal, current, sites),
+        proposedText: targetText(goal, proposed, proposedSiteTargets),
+        example: { from, to: values[0] },
+        change: `${change.method === 'percent' ? `${change.direction === 'increase' ? '+' : '−'}${change.value}%` : describeBulkDifference(from, values[0], unit, change.method)} at each site`,
+        error: bad ? `${getSiteById(bad.siteId)?.siteName ?? `Site ${bad.siteId}`}: ${getBulkLimitError((bad.target as SingleTarget).value as number, unit)}` : null,
+      };
+    }
     const value = applyBulkChange(current.value as number, unit, change);
+    const proposed: SingleTarget = { kind: current.kind, value };
     return {
       goal,
       current,
-      proposed: { kind: current.kind, value },
+      proposed,
+      proposedSiteTargets: null,
+      currentText: targetText(goal, current, null),
+      proposedText: targetText(goal, proposed, null),
+      example: { from: current.value as number, to: value },
       change: describeBulkDifference(current.value as number, value, unit, change.method),
       error: getBulkLimitError(value, unit),
     };
@@ -202,18 +246,17 @@ export function buildBulkUpdatedGoal(row: BulkPreviewRow, change: BulkChange, gr
     at: now,
     actor: SETUP_ACTOR,
     action: 'Bulk updated' as const,
-    changes: [{ field: 'Target', from: formatSingleTarget(row.current, goal), to: formatSingleTarget(row.proposed, goal) }],
+    changes: [{ field: 'Target', from: row.currentText, to: row.proposedText }],
     note: `${describeBulkMethod(change, group)}.${revise ? ' Revision: results, including completed intervals, are recalculated using the revised target.' : ''}`,
     relatedGoalId: null,
   };
   return {
     ...goal,
-    definition: { ...goal.definition, target: row.proposed },
+    definition: { ...goal.definition, target: row.proposed, ...(row.proposedSiteTargets ? { siteTargets: row.proposedSiteTargets } : {}) },
     isRevised: goal.isRevised || revise,
     originalDefinition: revise ? (goal.originalDefinition ?? goal.definition) : goal.originalDefinition,
     results: { ...goal.results, history: [history, ...goal.results.history] },
   };
 }
 
-export type BulkResult = { goal: Goal; ok: true } | { goal: Goal; ok: false; reason: string };
 

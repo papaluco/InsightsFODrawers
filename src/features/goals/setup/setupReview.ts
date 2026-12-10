@@ -9,11 +9,14 @@ import { DEMO_TODAY } from '../data/goalsCalendar';
 import type { Goal, GoalDefinition } from '../types';
 import { cadenceNoun, formatGoalDate, formatGoalRange, formatGoalTarget } from '../ui/goalFormat';
 import { getDefinitionAnswers } from '../ui/goalDetailsView';
+import { formatTargetSummary, getSiteTargets as getDefinitionSiteTargets, listSiteTargets, statementTargetValue } from '../ui/goalTargets';
+import { perIntervalSuffix } from '../ui/goalCardView';
 import { previewCadence } from './setupCalendar';
 import { getMeasureFor } from './setupMeasures';
 import {
   getEffectiveBaseline,
   getGoalSites,
+  getSiteTargets,
   getSuccessRequirement,
   getTarget,
   getVisibleSteps,
@@ -35,6 +38,8 @@ export function buildDefinition(a: SetupAnswers): GoalDefinition | null {
     kpi: a.kpi,
     measure,
     target: getTarget(a),
+    // Individual goals: each site's own target (Phase 10 review).
+    siteTargets: getSiteTargets(a),
     pattern: resolvePattern(a),
     sites,
     scope: sites.siteIds.length > 1 ? a.scope : null,
@@ -93,8 +98,11 @@ export function getEvaluationBullets(a: SetupAnswers): string[] {
   const pattern = resolvePattern(a);
   const dates = resolveDates(a);
   if (!measure || !target || !pattern) return [];
-  const targetText =
-    target.kind === 'range'
+  const siteTargets = getSiteTargets(a);
+  const perSite = siteTargets ? statementTargetValue({ target, measure, scope: 'individual', siteTargets }) : null;
+  const targetText = perSite
+    ? `that site's target (${target.kind === 'atLeast' ? 'at least ' : target.kind === 'atMost' ? 'at most ' : 'within '}${perSite.replace(/ by site$/, '')})`
+    : target.kind === 'range'
       ? target.min !== null && target.max !== null
         ? `the ${formatGoalRange(target.min, target.max, measure.unit)} band`
         : 'the target band'
@@ -106,7 +114,7 @@ export function getEvaluationBullets(a: SetupAnswers): string[] {
   if (pattern.kind === 'recurring') {
     const noun = cadenceNoun(pattern.cadence);
     const total = measure.aggregation === 'total';
-    bullets.push(`Each ${noun} is checked against ${targetText}${total && target.kind !== 'range' ? ` per ${noun}` : ''}.`);
+    bullets.push(`Each ${perSite ? `site's ${noun}` : noun} is checked against ${targetText}${total && target.kind !== 'range' ? ` per ${noun}` : ''}.`);
     const preview = dates ? previewCadence(pattern.cadence, dates.start, dates.end, a.schoolYear, total) : null;
     const parts: string[] = [];
     if (total && preview?.short) parts.push(`short ${noun}s use prorated targets`);
@@ -115,12 +123,12 @@ export function getEvaluationBullets(a: SetupAnswers): string[] {
     bullets.push(`${noun.charAt(0).toUpperCase()}${noun.slice(1)}s missing data show Awaiting Data and don't count as met or missed.`);
     const req = getSuccessRequirement(a);
     const reqText = req.kind === 'everyInterval' ? `every ${noun}` : `at least ${req.percent}% of ${noun}s`;
-    bullets.push(individual ? `Every site must meet the target in ${reqText} for the goal to be achieved.` : `The goal is achieved if ${reqText} meet the target.`);
+    bullets.push(individual ? `Every site must meet ${perSite ? 'its' : 'the'} target in ${reqText} for the goal to be achieved.` : `The goal is achieved if ${reqText} meet the target.`);
   } else {
     const when = pattern.timing.kind === 'endpoint' ? `on ${formatGoalDate(pattern.timing.date)}` : 'at the end of the measurement window';
-    bullets.push(`One result is measured ${when} and compared with ${targetText}.`);
+    bullets.push(`${perSite ? 'Each site is' : 'One result is'} measured ${when} and compared with ${targetText}.`);
     if (measure.aggregation === 'total' && pattern.timing.kind === 'window') bullets.push('Totals add up across the window.');
-    if (individual) bullets.push('Every site must meet the target for the goal to be achieved.');
+    if (individual) bullets.push(`Every site must meet ${perSite ? 'its' : 'the'} target for the goal to be achieved.`);
     else if (siteCount(a) > 1) bullets.push('The sites are measured together, using their combined volumes.');
   }
   return bullets.slice(0, 4);
@@ -167,10 +175,38 @@ export function getAnswerChanges(before: GoalDefinition, after: GoalDefinition):
   const was = getDefinitionAnswers(asGoal(before));
   const now = getDefinitionAnswers(asGoal(after));
   const questions = [...new Set([...was.map(x => x.question), ...now.map(x => x.question)])];
-  return questions
+  const changes = questions
     .map(q => ({ q, b: was.find(x => x.question === q)?.answer ?? 'Not set', n: now.find(x => x.question === q)?.answer ?? 'Not set' }))
     .filter(({ b, n }) => b !== n)
     .map(({ q, b, n }) => ({ question: q, field: FIELD_NAMES[q] ?? q, from: b, to: n }));
+  // Per-site targets (Phase 10 review): a change to one site's target is listed for that site, even when the
+  // summary ("At least 58–62%, by site") reads the same.
+  const beforeSites = getDefinitionSiteTargets(before);
+  const afterSites = getDefinitionSiteTargets(after);
+  if (beforeSites || afterSites) {
+    const suffixB = perIntervalSuffix(asGoal(before));
+    const suffixA = perIntervalSuffix(asGoal(after));
+    const listB = beforeSites ? listSiteTargets(before, suffixB) : null;
+    const listA = afterSites ? listSiteTargets(after, suffixA) : null;
+    if (listB && listA) {
+      const perSite: AnswerChange[] = [];
+      for (const s of listA) {
+        const prev = listB.find(x => x.siteId === s.siteId);
+        if (prev && prev.text !== s.text) perSite.push({ question: "What's the target?", field: `Target (${s.name})`, from: prev.text, to: s.text });
+      }
+      if (perSite.length) {
+        const i = changes.findIndex(c => c.question === "What's the target?");
+        if (i >= 0) changes.splice(i, 1, ...perSite);
+        else changes.push(...perSite);
+      }
+    } else {
+      const i = changes.findIndex(c => c.question === "What's the target?");
+      const from = formatTargetSummary(before, suffixB);
+      const to = formatTargetSummary(after, suffixA);
+      if (i < 0 && from !== to) changes.push({ question: "What's the target?", field: 'Target', from, to });
+    }
+  }
+  return changes;
 }
 
 /**

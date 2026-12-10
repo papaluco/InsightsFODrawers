@@ -1,6 +1,6 @@
 # Goals click-through and screenshot scripts
 
-Node scripts that drive the running prototype in headless Chrome over the DevTools protocol (no dependencies; Node 22+, Chrome at the default Windows path). Same approach as `docs/onboarding/tools`. Not part of `npm test`; not linted.
+Node scripts that drive the running prototype in headless Chrome over the DevTools protocol (no dependencies; Node 22+, Chrome at the default Windows path). Same approach as `docs/onboarding/tools`. Not part of `npm test`; not linted. Screenshots are written to `docs/goals/screenshots/`, which is git-ignored (local review captures, like Performance Comparison's); rerun a script to recreate them.
 
 1. `npx vite --port 5199 --strictPort` (leave it running)
 2. `node docs/goals/tools/screenshots-phase4.mjs [outDir]`: card checks (actions menu keyboard, selection), then the SY 2026–27 grid at 1440 and 768 and the Card variants page at 1440. Default output `docs/goals/screenshots/phase4/`.
@@ -10,6 +10,6 @@ Node scripts that drive the running prototype in headless Chrome over the DevToo
 6. `node docs/goals/tools/screenshots-phase8.mjs [outDir]`: guided setup part 2 (step 6 for the G1 and G2 scenarios and with the baseline unavailable in SY 2027–28, step 7 for G4, step 8 with the missing list and the full review, Activate with the new card and toast, editing G4 with a lowered target and the revision dialog, the card and drawer after) and the new goal's "No results yet" drawer. Run `screenshots-phase7.mjs docs/goals/screenshots/phase8` first to refresh steps 1–5. Default output `docs/goals/screenshots/phase8/`.
 7. `node docs/goals/tools/screenshots-phase9.mjs [outDir]`: setup fixes (one site, skipped steps, requirement counts, Save Draft only in the Review footer), a goal activated after it ended, Bulk Update (ineligible list, unit groups, % and $ previews, a simulated failure), cloning G2 and Clone All into SY 2027–28 (table, confirm, results), Clone from the drawer above the drawer, and cancelling G4 (dialog, drawer, card). Default output `docs/goals/screenshots/phase9/`.
 
-Known: two of Phase 5's drawer checks (Definition answers, G17's excluded rows) fail against the current drawer, where those sections start collapsed; they fail on the Phase 8 commit too. Its screenshots are kept from Phase 5.
+Known: two of Phase 5's drawer checks (Definition answers, G17's excluded rows) fail against the current drawer, where those sections start collapsed; they fail on the Phase 8 commit too.
 
 `cdp.mjs` holds the shared helpers (launch, `waitFor`, `step`, keyboard, full-height captures). Each script prints PASS/FAIL per step plus any console errors and exits non-zero on a failure.

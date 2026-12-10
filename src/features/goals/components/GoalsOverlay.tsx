@@ -1,7 +1,8 @@
 // NXT-78505 Goals page (BRD §4.2): a full-screen overlay opened from the Insights dashboard header,
 // mirroring PerformanceComparisonOverlay (slides in from the right, sticky header, scrolling gray body).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, Goal as GoalIcon, Plus, RefreshCw } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Check, ChevronLeft, Goal as GoalIcon, Pencil, Plus, RefreshCw } from 'lucide-react';
 import { ToastProvider } from '../../../components/Common/Toast';
 import { useToast } from '../../../components/Common/toastContext';
 import { EmptyState } from '../../onboarding/components/ui/primitives';
@@ -11,15 +12,18 @@ import { CURRENT_SCHOOL_YEAR, getGoalsSchoolYear } from '../data/goalsCalendar';
 import { cancelGoal, getGoal } from '../goalsMockService';
 import { nowStamp } from '../setup/setupSave';
 import { useGoals, type DemoPageState } from '../hooks/useGoals';
-import type { Goal, GoalState, SchoolYear } from '../types';
+import type { Goal, SchoolYear } from '../types';
 import {
   countGoalsByState,
   filterGoals,
   getAchievementSummary,
   getGoalShortName,
+  HEALTH_FILTER_LABELS,
+  summarizeHealth,
   NO_GOAL_FILTERS,
   sortGoals,
   type GoalFilters,
+  type GoalStatus,
 } from '../ui/goalList';
 import { CARD_VARIANT_LABELS, getCardOutcome, getCardVariant, type GoalCardAction } from '../ui/goalCardView';
 import { CancelGoalDialog } from './actions/CancelGoalDialog';
@@ -28,9 +32,11 @@ import { GoalCard, GoalCardSkeleton } from './card/GoalCard';
 import { CloneGoalsLayer } from './clone/CloneGoalsLayer';
 import { GoalDetailsDrawer } from './details/GoalDetailsDrawer';
 import { GoalSetup, type SetupRequest, type SetupSaved } from './setup/GoalSetup';
-import { GoalsSelectionBar } from './GoalsSelectionBar';
+import { GoalsEditBar } from './GoalsEditBar';
+import { GoalsHealthSummary } from './GoalsHealthSummary';
 import { GoalsStatusSummary } from './GoalsStatusSummary';
 import { GoalsToolbar } from './GoalsToolbar';
+import { useTopmostFocusTrap } from './layerFocus';
 
 const GRID = 'grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3';
 const SKELETON_COUNT = 6;
@@ -65,11 +71,11 @@ function getVariantReviewLabel(goal: Goal): string {
  * PROTOTYPE ONLY: forces the page's loading, empty and error states (BRD §4.2), or shows every
  * card variant side by side (Card variants), so they can be reviewed. Not part of the production design.
  */
-const PrototypeStateControl: React.FC<{ value: DemoPageState; onChange: (value: DemoPageState) => void; raised: boolean }> = ({ value, onChange, raised }) => (
+const PrototypeStateControl: React.FC<{ value: DemoPageState; onChange: (value: DemoPageState) => void }> = ({ value, onChange }) => (
   <div
     role="group"
     aria-label="Prototype: page state"
-    className={`fixed left-4 z-20 flex items-center gap-1 rounded-lg border border-dashed border-amber-300 bg-amber-50 p-1 text-xs shadow-sm ${raised ? 'bottom-20' : 'bottom-4'}`}
+    className="fixed bottom-4 left-4 z-20 flex items-center gap-1 rounded-lg border border-dashed border-amber-300 bg-amber-50 p-1 text-xs shadow-sm"
   >
     <span className="px-1.5 font-bold uppercase tracking-wider text-amber-800">Prototype</span>
     {DEMO_STATES.map(s => (
@@ -88,15 +94,14 @@ const PrototypeStateControl: React.FC<{ value: DemoPageState; onChange: (value: 
   </div>
 );
 
-/** Page body. Mounted only while the overlay is open, so it starts fresh each time. */
-/** Opens the guided setup: a new goal (null) or a Draft's Continue setup. */
+/** Opens the guided setup: a new goal (null), a Draft's Continue setup, or an edit of a Scheduled or Active goal. */
 type OpenSetup = (goal: Goal | null) => void;
 
 /**
  * Page body. Mounted only while the overlay is open, so it starts fresh each time. It hosts the guided setup
  * (NXT-78516) so saved goals land in its list and drawer; the header's Add Goal reaches it through registerOpenSetup.
  */
-const GoalsPageContent: React.FC<{ registerOpenSetup: (open: OpenSetup | null) => void }> = ({ registerOpenSetup }) => {
+const GoalsPageContent: React.FC<{ registerOpenSetup: (open: OpenSetup | null) => void; headerActions: HTMLElement | null }> = ({ registerOpenSetup, headerActions }) => {
   const { showToast } = useToast();
   const [schoolYear, setSchoolYear] = useState<SchoolYear>(CURRENT_SCHOOL_YEAR);
   const [demoState, setDemoState] = useState<DemoPageState>('normal');
@@ -118,13 +123,14 @@ const GoalsPageContent: React.FC<{ registerOpenSetup: (open: OpenSetup | null) =
     registerOpenSetup(onOpenSetup);
     return () => registerOpenSetup(null);
   }, [registerOpenSetup, onOpenSetup]);
-  /** PROTOTYPE ONLY: the Card variants review page (all 17 goals, labeled). */
+  /** PROTOTYPE ONLY: the Card variants review page (all 17 catalog goals plus the two new-goal examples, labeled). */
   const isVariantsReview = demoState === 'variants';
   const showSelection = selectionMode && !isVariantsReview;
 
   const goals = useMemo<Goal[]>(() => (state.status === 'ready' ? state.goals : []), [state]);
   const visibleGoals = useMemo(() => sortGoals(filterGoals(goals, filters)), [goals, filters]);
-  const summaryGoals = useMemo(() => filterGoals(goals, filters, { ignoreStatus: true }), [goals, filters]);
+  // The Summary card and the status pills count with the year, KPI and Sites filters, not their own selections.
+  const summaryGoals = useMemo(() => filterGoals(goals, filters, { ignoreStatus: true, ignoreHealth: true }), [goals, filters]);
   const selectedGoals = useMemo(() => goals.filter(g => selectedIds.includes(g.id)), [goals, selectedIds]);
   const yearLabel = getGoalsSchoolYear(schoolYear)?.label ?? `SY ${schoolYear}`;
 
@@ -142,7 +148,7 @@ const GoalsPageContent: React.FC<{ registerOpenSetup: (open: OpenSetup | null) =
     setSelectedIds([]);
   };
 
-  const toggleStatus = (status: GoalState) =>
+  const toggleStatus = (status: GoalStatus) =>
     setFilters(f => ({ ...f, statuses: f.statuses.includes(status) ? f.statuses.filter(s => s !== status) : [...f.statuses, status] }));
   const clearFilters = () => setFilters(NO_GOAL_FILTERS);
   const toggleSelected = useCallback((id: string) => setSelectedIds(ids => (ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id])), []);
@@ -314,54 +320,73 @@ const GoalsPageContent: React.FC<{ registerOpenSetup: (open: OpenSetup | null) =
 
   return (
     <>
+      {/* Edit / Done in the header, beside Add Goal (Phase 10 review). Edit turns on selection and the edit bar under
+          the status pills; Clone and Update targets act on the selection, Clone all goals is under More. Rendered
+          from here because the page body owns the selection. */}
+      {headerActions &&
+        !isVariantsReview &&
+        createPortal(
+          <button type="button" onClick={() => (selectionMode ? exitSelectionMode() : setSelectionMode(true))} aria-pressed={selectionMode} className={selectionMode ? btnPrimary : btnSecondary}>
+            {selectionMode ? <Check className="h-4 w-4" aria-hidden="true" /> : <Pencil className="h-4 w-4" aria-hidden="true" />}
+            {selectionMode ? 'Done' : 'Edit'}
+          </button>,
+          headerActions,
+        )}
       <div className="flex-1 overflow-y-auto bg-gray-50">
         {/* pb-20 keeps the last row clear of the bottom-left prototype control. */}
         <div className="mx-auto flex max-w-[1400px] flex-col gap-5 px-4 pt-6 pb-20 sm:px-6 lg:px-8">
           {isVariantsReview ? (
             <div className="rounded-lg border border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              <span className="font-semibold">Prototype review: card variants.</span> All 17 goals from SY 2025–26, 2026–27 and 2027–28, labeled by
+              <span className="font-semibold">Prototype review: card variants.</span> All 17 catalog goals from SY 2025–26, 2026–27 and 2027–28, plus two new-goal examples (no results yet, evaluating), labeled by
               spec number and variant. Choose Normal in the Prototype control to return to the page.
             </div>
           ) : (
-            <GoalsToolbar
-              schoolYear={schoolYear}
-              onSchoolYearChange={changeSchoolYear}
-              goals={goals}
-              filters={filters}
-              onFiltersChange={setFilters}
-              selectionMode={selectionMode}
-              onToggleSelectionMode={() => (selectionMode ? exitSelectionMode() : setSelectionMode(true))}
-              onCloneAll={openCloneAll}
-            />
+            <>
+              {/* Summary first: how the year's running goals are doing today (Phase 10 review). */}
+              {state.status === 'ready' && (
+                <GoalsHealthSummary
+                  summary={summarizeHealth(summaryGoals)}
+                  selected={filters.health ?? null}
+                  onSelect={health => setFilters(f => ({ ...f, health }))}
+                  achievement={getAchievementSummary(summaryGoals)}
+                  yearLabel={yearLabel}
+                />
+              )}
+              <GoalsToolbar schoolYear={schoolYear} onSchoolYearChange={changeSchoolYear} goals={goals} filters={filters} onFiltersChange={setFilters} />
+            </>
           )}
           {state.status === 'ready' && !isVariantsReview && (
             <GoalsStatusSummary
               counts={countGoalsByState(summaryGoals)}
               selectedStatuses={filters.statuses}
               onToggleStatus={toggleStatus}
-              achievement={getAchievementSummary(summaryGoals)}
+              onClearStatuses={() => setFilters(f => ({ ...f, statuses: [] }))}
+              healthFilterLabel={filters.health ? HEALTH_FILTER_LABELS[filters.health] : null}
+              onClearHealth={() => setFilters(f => ({ ...f, health: null }))}
+            />
+          )}
+          {showSelection && state.status === 'ready' && (
+            <GoalsEditBar
+              selectedCount={selectedGoals.length}
+              hiddenCount={hiddenSelectedCount}
+              bulkEligibleCount={bulk.eligible}
+              ineligibleReasons={bulk.reasons}
+              visibleCount={visibleGoals.length}
+              yearLabel={yearLabel}
+              canCloneAll={goals.length > 0}
+              onClone={() => setCloneBatch({ sources: sortGoals(selectedGoals), defaultYear: schoolYear })}
+              onBulkUpdate={() => setBulkOpen(true)}
+              onCloneAll={openCloneAll}
+              onSelectAll={() => setSelectedIds(ids => Array.from(new Set([...ids, ...visibleGoals.map(g => g.id)])))}
+              onClear={() => setSelectedIds([])}
             />
           )}
           {body}
         </div>
       </div>
 
-      {showSelection && (
-        <GoalsSelectionBar
-          selectedCount={selectedGoals.length}
-          hiddenCount={hiddenSelectedCount}
-          bulkEligibleCount={bulk.eligible}
-          ineligibleReasons={bulk.reasons}
-          visibleCount={visibleGoals.length}
-          onClone={() => setCloneBatch({ sources: sortGoals(selectedGoals), defaultYear: schoolYear })}
-          onBulkUpdate={() => setBulkOpen(true)}
-          onSelectAll={() => setSelectedIds(ids => Array.from(new Set([...ids, ...visibleGoals.map(g => g.id)])))}
-          onClear={() => setSelectedIds([])}
-          onDone={exitSelectionMode}
-        />
-      )}
 
-      <PrototypeStateControl value={demoState} onChange={setDemoState} raised={showSelection} />
+      <PrototypeStateControl value={demoState} onChange={setDemoState} />
 
       <GoalDetailsDrawer
         goal={details?.goal ?? null}
@@ -420,6 +445,8 @@ export const GoalsOverlay: React.FC<GoalsOverlayProps> = ({ isOpen, onClose }) =
   const registerOpenSetup = useCallback((open: OpenSetup | null) => {
     openSetupRef.current = open;
   }, []);
+  /** Where the page body renders its header actions (Clone All Goals, Edit). */
+  const [headerActions, setHeaderActions] = useState<HTMLDivElement | null>(null);
 
   // Open dropdowns handle Escape first (capture phase) and stop it, so this only runs when none is open.
   useEffect(() => {
@@ -435,6 +462,9 @@ export const GoalsOverlay: React.FC<GoalsOverlayProps> = ({ isOpen, onClose }) =
   useEffect(() => {
     if (isOpen) backButtonRef.current?.focus();
   }, [isOpen]);
+
+  // Tab stays inside the topmost open layer: page, drawer, setup, Clone goals, Update targets, dialogs (Phase 10).
+  useTopmostFocusTrap(isOpen);
 
   return (
     <ToastProvider>
@@ -472,11 +502,12 @@ export const GoalsOverlay: React.FC<GoalsOverlayProps> = ({ isOpen, onClose }) =
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            <div ref={setHeaderActions} className="flex items-center gap-2" />
             <AddGoalButton onClick={() => openSetupRef.current?.(null)} />
           </div>
         </div>
 
-        {isOpen && <GoalsPageContent registerOpenSetup={registerOpenSetup} />}
+        {isOpen && <GoalsPageContent registerOpenSetup={registerOpenSetup} headerActions={headerActions} />}
       </div>
     </ToastProvider>
   );

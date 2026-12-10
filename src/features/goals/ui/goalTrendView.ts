@@ -85,7 +85,7 @@ function intervalRows(goal: Goal, intervals: readonly IntervalResult[]): TrendCh
     const targetText = `${i.target.kind === 'range' ? '' : kind === 'atMost' ? '≤ ' : '≥ '}${formatIntervalTarget(i.target, unit)}`;
     const lines = [formatGoalDateRange(i.start, i.end)];
     if (i.result !== 'excluded') {
-      lines.push(i.actual !== null ? `Actual ${formatGoalValue(i.actual, unit)}` : i.result === 'awaitingData' ? 'Awaiting data' : 'No result yet');
+      lines.push(i.actual !== null ? `Actual ${formatGoalValue(i.actual, unit)}` : i.result === 'awaitingData' ? 'Awaiting Data' : 'No result yet');
       const prorated = i.isProrated && i.operatingDays !== null && i.fullOperatingDays !== null ? ` · Prorated · ${i.operatingDays} of ${i.fullOperatingDays} days` : '';
       lines.push(`Target ${targetText}${prorated}`);
     }

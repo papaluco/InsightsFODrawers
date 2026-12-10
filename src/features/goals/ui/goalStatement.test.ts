@@ -28,12 +28,20 @@ describe('buildGoalStatement', () => {
     G14: 'Increase Meals from 1,174,880 to at least 1,200,000 during Aug 18, 2025 – May 29, 2026 across All Sites',
     G15: 'Increase Lunch participation to at least 55% in at least 80% of months during Aug 18, 2025 – May 29, 2026 at each site in Selected High Sites',
     G16: 'Increase Lunch participation to at least 31% during May 1–26, 2028 across All Sites',
-    G17: 'Increase Meal Equivalents (MEQs) from 1,960 to at least 2,000 per week every week during Nov 2, 2026 – Jan 29, 2027 at Garfield Elementary',
+    G17: 'Increase Meal Equivalents (MEQs) from 1,960 to at least 2,000 every week during Nov 2, 2026 – Jan 29, 2027 at Garfield Elementary',
   };
 
   for (const [id, statement] of Object.entries(expected)) {
     it(id, () => expect(buildGoalStatement(goal(id).definition)).toBe(statement));
   }
+
+  it('never says "per week every week" (Phase 10 review)', () => {
+    for (const g of MOCK_GOALS) expect(buildGoalStatement(g.definition)).not.toMatch(/per (day|week|month|quarter|semester) every /);
+    const g4 = goal('G4').definition;
+    const every = { ...g4, pattern: { kind: 'recurring' as const, cadence: 'weekly' as const, successRequirement: { kind: 'everyInterval' as const } } };
+    expect(buildGoalStatement(every)).toBe('Increase Revenue from $940 to at least $1,000 every week during Aug 17 – Dec 18, 2026 at Roosevelt High');
+    expect(buildGoalStatement(g4)).toContain('at least $1,000 per week in at least 80% of weeks');
+  });
 
   it('grows as answers are given (guided setup)', () => {
     const empty = { kpi: null, measure: null, target: null, pattern: null, sites: null, scope: null, dates: null, baseline: null };

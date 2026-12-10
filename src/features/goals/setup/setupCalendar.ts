@@ -8,7 +8,7 @@
 import { addDays, diffDays, getDateParts, getWeekday, startOfWeek, toIsoDate, type IsoDate } from '../../../utils/dateOnly';
 import { DEMO_TODAY, GOALS_CLOSURES, getGoalsSchoolYear } from '../data/goalsCalendar';
 import type { Cadence, SchoolYear } from '../types';
-import { cadenceNoun, formatGoalDateRange } from '../ui/goalFormat';
+import { cadenceNoun } from '../ui/goalFormat';
 
 // ─── Date presets (§6.1) ──────────────────────────────────────────────────────
 
@@ -179,4 +179,3 @@ export function getLastMonthWindow(start: IsoDate, end: IsoDate): CalendarInterv
   return { start: first < start ? start : first, end };
 }
 
-export const describeRange = (i: CalendarInterval) => formatGoalDateRange(i.start, i.end);

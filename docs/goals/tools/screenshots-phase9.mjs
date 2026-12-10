@@ -135,9 +135,9 @@ await step('back to SY 2026–27', async () => {
 
 // ─── E. Bulk Update (before G4 is cancelled) ──────────────────────────────────
 await step('select G1, G2, G4, G6, G11 and open Bulk Update', async () => {
-  await click(`$btn('Select')`);
+  await click(`$btn('Edit')`);
   for (const id of ['G1', 'G2', 'G4', 'G6', 'G11']) await click(`${cardOf(id)}.querySelector('input[type=checkbox]')`);
-  await click(`[...$dlg().querySelectorAll('button')].find(b => b.innerText.startsWith('Bulk Update'))`);
+  await click(`[...$dlg().querySelectorAll('button')].find(b => b.innerText.startsWith('Update targets'))`);
   await waitFor(`document.querySelector('${LAYER}') && ${layerText}.includes('Update targets')`, 'layer');
   await click(btn(LAYER, "2 goals can't be updated"));
   await waitFor(`${layerText}.includes("Completed goals can't be updated") && ${layerText}.includes('Range targets must be edited individually')`, 'ineligible');
@@ -184,11 +184,14 @@ await step('close the copy', discard);
 
 // ─── D. Clone All ─────────────────────────────────────────────────────────────
 await step('Clone All SY 2026–27 → SY 2027–28: the review table', async () => {
-  await click(`$btn('Clone All Goals')`);
+  // Phase 10 review: Clone all goals is under More in the edit bar.
+  await click(`$btn('Edit')`);
+  await click(`[...$dlg().querySelectorAll('button')].find(b => b.getAttribute('aria-label') === 'More edit actions')`);
+  await click(`[...document.querySelectorAll('[role=menuitem]')].find(b => b.innerText === 'Clone all goals in SY 2026–27')`);
   await waitFor(`document.querySelector('${LAYER}') && ${layerText}.includes('Clone goals')`, 'layer');
   if ((await evalJs(`document.querySelector('${LAYER} select').value`)) !== '2027') throw new Error('default year');
   await waitFor(`${layerText}.includes('8 ready · 5 need review · 1 incomplete')`, 'summary');
-  await waitFor(`${layerText}.includes('First semester: Aug 17 – Dec 18, 2026 → Aug 16 – Dec 17, 2027') && ${layerText}.includes('Custom dates need review') && ${layerText}.includes('SY 2026–27 to date')`, 'rows');
+  await waitFor(`${layerText}.includes('First semester · was Aug 17 – Dec 18, 2026') && ${layerText}.includes('Custom dates need review') && ${layerText}.includes('SY 2026–27 to date')`, 'rows');
 });
 await fullShotOf('clone-all-review-1440.png', 1440, LAYER_SCROLLER);
 await step('Activate All asks to confirm', async () => {
@@ -204,6 +207,7 @@ await fullShotOf('clone-all-results-1440.png', 1440, LAYER_SCROLLER);
 await step('Close shows SY 2027–28 with the copies', async () => {
   await click(btn(LAYER, 'Close', true));
   await waitFor(`!document.querySelector('${LAYER}') && $dlg().querySelector('select').value === '2027' && $cards().length === 15`, 'SY 2027–28');
+  await click(`$btn('Done')`);
   await setYear(2026, 14);
 });
 

@@ -32,6 +32,7 @@ import {
 } from './goalCardView';
 import { cadenceNoun, formatGoalAmount, formatGoalDate, formatGoalDateRange, formatGoalMonthDay, formatGoalValue } from './goalFormat';
 import { getGoalTimingLabel } from './goalTiming';
+import { describeTargetSentence, formatTargetSummary, getSiteTargets } from './goalTargets';
 
 const plural = (noun: string, count: number) => (count === 1 ? noun : `${noun}s`);
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -69,7 +70,8 @@ function timingOrOutcomeTile(goal: Goal, today: IsoDate): SummaryTile {
 
 function targetTile(goal: Goal, label = 'Target'): SummaryTile {
   const t = goal.definition.target;
-  return { label, value: t ? `${formatTargetCondition(t, goal.definition.measure.unit)}${perIntervalSuffix(goal)}` : 'Not set' };
+  // "≥ 60%", or "≥ 58–62% by site" for per-site targets (Phase 10 review).
+  return { label, value: t ? formatTargetSummary(goal.definition, perIntervalSuffix(goal)) : 'Not set' };
 }
 
 function baselineTile(goal: Goal): SummaryTile {
@@ -326,7 +328,8 @@ export function getDefinitionAnswers(goal: Goal): DefinitionAnswer[] {
   }
   answers.push(['When does the goal run?', d.dates ? `${formatGoalDateRange(d.dates.start, d.dates.end)} (${d.dates.smartDateLabel})` : null]);
   answers.push(['How is success measured?', describeHowMeasured(goal)]);
-  answers.push(["What's the target?", describeTarget(d.target, d.measure.unit, perIntervalSuffix(goal))]);
+  // Per-site targets read "At least 58–62%, by site"; each site's own target is in the Sites breakdown (Phase 10 review).
+  answers.push(["What's the target?", getSiteTargets(d) ? describeTargetSentence(d, perIntervalSuffix(goal)) : describeTarget(d.target, d.measure.unit, perIntervalSuffix(goal))]);
   if (d.pattern?.kind === 'recurring') {
     const noun = cadenceNoun(d.pattern.cadence);
     const req = d.pattern.successRequirement;

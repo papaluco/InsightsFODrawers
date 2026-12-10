@@ -67,7 +67,7 @@ export const IntervalStrip: React.FC<IntervalStripProps> = ({ intervals, unit, c
 const LEGEND_ORDER: Array<[IntervalResultStatus, string]> = [
   ['met', 'Met'],
   ['notMet', 'Not met'],
-  ['awaitingData', 'Awaiting data'],
+  ['awaitingData', 'Awaiting Data'],
   ['inProgress', 'In progress'],
   ['pending', 'Pending'],
   ['excluded', 'Excluded (no operating days)'],

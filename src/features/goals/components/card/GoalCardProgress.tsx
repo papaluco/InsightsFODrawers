@@ -23,6 +23,7 @@ import {
 } from '../../ui/goalCardView';
 import { formatGoalDate, formatGoalMonthDay, formatGoalTarget, formatGoalValue, formatNeeded } from '../../ui/goalFormat';
 import { FactLine, GapLine, GoalScale, IntervalStripWithLegend } from './GoalCardParts';
+import { formatTargetSummary, hasCompleteTarget } from '../../ui/goalTargets';
 
 type ProgressOf<V extends GoalProgress['variant']> = Extract<GoalProgress, { variant: V }>;
 
@@ -47,7 +48,7 @@ function groupBaseline(goal: Goal): number | null {
 
 /** "Target ≥ $1,000 per week · Baseline $940 (Same weeks, SY 2025–26)". Shown on every non-draft card (§9). */
 const TargetAndBaseline: React.FC<{ goal: Goal }> = ({ goal }) => {
-  const { target, measure } = goal.definition;
+  const { target } = goal.definition;
   const perInterval = perIntervalSuffix(goal);
   const baseline = getBaselineText(goal);
   const reason = goal.definition.baseline?.status === 'unavailable' ? goal.definition.baseline.reason : undefined;
@@ -55,8 +56,8 @@ const TargetAndBaseline: React.FC<{ goal: Goal }> = ({ goal }) => {
     <FactLine title={reason}>
       {target && (
         <>
-          Target {formatTargetCondition(target, measure.unit)}
-          {perInterval} ·{' '}
+          {/* "Target ≥ 60%", or "Target ≥ 58–62% by site" for per-site targets (Phase 10 review). */}
+          Target {formatTargetSummary(goal.definition, perInterval)} ·{' '}
         </>
       )}
       {baseline}
@@ -288,7 +289,7 @@ const RecurringIndividual: React.FC<{ goal: Goal }> = ({ goal }) => {
 const Draft: React.FC<{ goal: Goal; onContinueSetup: () => void }> = ({ goal, onContinueSetup }) => {
   const p = progressAs(goal, 'draft');
   const { measure, target, pattern } = goal.definition;
-  const hasTargetValue = target && (target.kind === 'range' ? target.min !== null && target.max !== null : target.value !== null);
+  const hasTargetValue = hasCompleteTarget(goal.definition);
   return (
     <>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
@@ -297,7 +298,7 @@ const Draft: React.FC<{ goal: Goal; onContinueSetup: () => void }> = ({ goal, on
         {target && hasTargetValue && (
           <>
             <dt className="text-gray-500">Target</dt>
-            <dd className="text-gray-800">{formatTargetCondition(target, measure.unit)}</dd>
+            <dd className="text-gray-800">{formatTargetSummary(goal.definition)}</dd>
           </>
         )}
         {pattern && (

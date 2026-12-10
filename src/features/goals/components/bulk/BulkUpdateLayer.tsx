@@ -4,6 +4,7 @@
 // actions/bulkUpdate.ts. Designed for Goals (spec §2.7), not copied from the Benchmark bulk-update screen.
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useRestoreFocus } from '../layerFocus';
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Info, Layers, XCircle } from 'lucide-react';
 import { getKpiDefinition } from '../../../../constants/kpiDefinitions';
 import { btnPrimary, btnSecondary } from '../../../onboarding/components/ui/styles';
@@ -12,7 +13,6 @@ import {
   buildBulkPreview,
   buildBulkUpdatedGoal,
   describeBulkInput,
-  formatSingleTarget,
   getBulkMethods,
   getBulkValueUnit,
   getRevisionNote,
@@ -76,6 +76,8 @@ interface BulkUpdateLayerProps {
 }
 
 export const BulkUpdateLayer: React.FC<BulkUpdateLayerProps> = ({ selected, onChangeSelection, onUpdated, onDone }) => {
+  // First, so it records the element that opened this layer before the layer moves focus (Phase 10).
+  useRestoreFocus();
   const titleId = useId();
   const valueId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -259,8 +261,8 @@ export const BulkUpdateLayer: React.FC<BulkUpdateLayerProps> = ({ selected, onCh
                               <React.Fragment key={r.goal.id}>
                                 {i > 0 && ' · '}
                                 <span className="font-medium">
-                                  {formatGoalTarget(r.current.value as number, r.goal.definition.measure.unit)} → {formatGoalTarget(r.proposed.value as number, r.goal.definition.measure.unit)} (
-                                  {describeBulkInput(r.current.value as number, r.proposed.value as number, r.goal.definition.measure.unit, change as BulkChange)})
+                                  {formatGoalTarget(r.example.from, r.goal.definition.measure.unit)} → {formatGoalTarget(r.example.to, r.goal.definition.measure.unit)} (
+                                  {describeBulkInput(r.example.from, r.example.to, r.goal.definition.measure.unit, change as BulkChange)})
                                 </span>
                               </React.Fragment>
                             ))}
@@ -332,8 +334,8 @@ const PreviewTable: React.FC<{ rows: BulkPreviewRow[] }> = ({ rows }) => (
               <td className="px-3 py-3">
                 <GoalStatusChip state={row.goal.state} />
               </td>
-              <td className="whitespace-nowrap px-3 py-3 text-gray-700">{formatSingleTarget(row.current, row.goal)}</td>
-              <td className={`whitespace-nowrap px-3 py-3 ${row.error ? 'text-gray-400 line-through' : 'font-semibold text-gray-900'}`}>{formatSingleTarget(row.proposed, row.goal)}</td>
+              <td className="whitespace-nowrap px-3 py-3 text-gray-700">{row.currentText}</td>
+              <td className={`whitespace-nowrap px-3 py-3 ${row.error ? 'text-gray-400 line-through' : 'font-semibold text-gray-900'}`}>{row.proposedText}</td>
               <td className="px-3 py-3">
                 {row.error ? (
                   <span className="flex items-start gap-1 text-sm font-medium text-insightsUnfavorable">
@@ -380,7 +382,7 @@ const BulkResults: React.FC<{ results: Result[]; headingRef: React.RefObject<HTM
                       Updated
                     </span>
                     <span className="block text-gray-600">
-                      {formatSingleTarget(r.row.current, r.goal)} → {formatSingleTarget(r.row.proposed, r.goal)}
+                      {r.row.currentText} → {r.row.proposedText}
                     </span>
                   </>
                 ) : (

@@ -13,6 +13,8 @@ import { buildGoalStatement } from '../../ui/goalStatement';
 import { getGoalTimingLabel } from '../../ui/goalTiming';
 import { RevisedBadge } from '../card/GoalCard';
 import { GoalStatusChip } from '../GoalStatusChip';
+import { GoalHealthBadge } from '../GoalHealthBadge';
+import { getGoalHealth } from '../../ui/goalList';
 import { getDefaultIntervalSiteId } from '../../ui/goalDetailsView';
 import { getDrawerSections, type DrawerSectionId } from '../../ui/goalDrawerView';
 import { HistoryPanel, ObservationsPanel, OriginalVsCurrentPanel } from './DetailsPart2Panels';
@@ -55,7 +57,7 @@ interface DrawerBodyProps {
 }
 
 const DrawerBody: React.FC<DrawerBodyProps> = ({ goal, onAction, onOpenGoal }) => {
-  const canEdit = getCardActions(goal.state).includes('edit');
+  const canEdit = getCardActions(goal).includes('edit');
   const [siteId, setSiteId] = useState<number | null>(() => (goal.results.siteSeries ? getDefaultIntervalSiteId(goal) : null));
   const sections = getDrawerSections(goal);
   const render = (id: DrawerSectionId, defaultExpanded: boolean): React.ReactNode => {
@@ -131,7 +133,7 @@ export const GoalDetailsDrawer: React.FC<GoalDetailsDrawerProps> = ({ goal, onCl
   }, [isOpen, goal?.id]);
 
   const g = goal ?? shownGoal;
-  const actions = g ? HEADER_ACTIONS.filter(a => getCardActions(g.state).includes(a.action)) : [];
+  const actions = g ? HEADER_ACTIONS.filter(a => getCardActions(g).includes(a.action)) : [];
   const timing = g ? getGoalTimingLabel(g) : null;
   const revisionNote = g ? getRevisionNote(g) : null;
 
@@ -170,6 +172,7 @@ export const GoalDetailsDrawer: React.FC<GoalDetailsDrawerProps> = ({ goal, onCl
               <div className="flex items-center gap-2">
                 <span className="min-w-0 truncate text-xs font-semibold text-gray-700">{getKpiDefinition(g.definition.kpi).name}</span>
                 <GoalStatusChip state={g.state} info={g.state === 'unableToEvaluate' ? getUnableToEvaluateNote(g) : null} evaluating={isEvaluatingEndedGoal(g)} />
+                {g && getGoalHealth(g) && <GoalHealthBadge health={getGoalHealth(g)!} />}
                 {revisionNote && <RevisedBadge note={revisionNote} />}
                 <div className="ml-auto flex shrink-0 items-center gap-1.5">
                   {actions.map(({ action, label, icon: Icon }) => (

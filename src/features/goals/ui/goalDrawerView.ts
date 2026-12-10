@@ -5,7 +5,8 @@
  */
 
 import type { Goal, HistoryEntry } from '../types';
-import { formatTargetCondition, perIntervalSuffix } from './goalCardView';
+import { perIntervalSuffix } from './goalCardView';
+import { formatTargetSummary, getSiteTargets, statementTargetValue } from './goalTargets';
 import { cadenceNoun, formatGoalDate, formatGoalDateRange, formatGoalTarget, formatGoalRange } from './goalFormat';
 import { getDefinitionAnswers } from './goalDetailsView';
 import { getGoalKpiSubject } from './goalStatement';
@@ -58,7 +59,11 @@ export function getDefinitionSummary(goal: Goal): string {
   const parts = [getGoalKpiSubject(goal.definition.kpi)];
   if (target) {
     if (target.kind === 'range' && target.min !== null && target.max !== null) parts.push(`within ${formatGoalRange(target.min, target.max, measure.unit)}`);
-    else if (target.kind !== 'range' && target.value !== null) {
+    else if (target.kind !== 'range' && getSiteTargets(goal.definition)) {
+      // Per-site targets: "at least 58–62% by site" (Phase 10 review).
+      const v = statementTargetValue(goal.definition);
+      if (v) parts.push(`${target.kind === 'atLeast' ? 'at least' : 'at most'} ${v}`);
+    } else if (target.kind !== 'range' && target.value !== null) {
       parts.push(`${target.kind === 'atLeast' ? 'at least' : 'at most'} ${formatGoalTarget(target.value, measure.unit)}${perIntervalSuffix(goal)}`);
     }
   }
@@ -84,11 +89,12 @@ export function getRevisionSummary(goal: Goal): string | null {
   const on = revised ? ` on ${monthDay(revised.at)}` : '';
   const before = goal.originalDefinition.target;
   const after = goal.definition.target;
-  const unit = goal.definition.measure.unit;
-  if (before && after && formatTargetCondition(before, unit) !== formatTargetCondition(after, unit)) {
+  const beforeText = formatTargetSummary(goal.originalDefinition);
+  const afterText = formatTargetSummary(goal.definition);
+  if (before && after && beforeText !== afterText) {
     const comparable = before.kind === after.kind && before.kind !== 'range' && after.kind !== 'range' && before.value !== null && after.value !== null;
     const verb = comparable ? ((after as { value: number }).value < (before as { value: number }).value ? 'lowered' : 'raised') : 'changed';
-    return `Target ${verb} from ${formatTargetCondition(before, unit)} to ${formatTargetCondition(after, unit)}${on}`;
+    return `Target ${verb} from ${beforeText} to ${afterText}${on}`;
   }
   return `Revised${on}`;
 }
