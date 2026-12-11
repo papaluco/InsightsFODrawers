@@ -1,3 +1,4 @@
+import { Fragment, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -9,14 +10,32 @@ import {
   ChefHat,
   Activity,
   HeartPulse,
+  Telescope,
+  FileSearch,
+  ShieldCheck,
 } from 'lucide-react';
+import { canOpenScAdmin } from '../../features/queryReports/access/access';
+import { usePrototypeStore, useQueriositySettings, useViewer } from '../../features/queryReports/store/prototypeStore';
 
 const SidebarMenu = () => {
-  const menuItems = [
+  // Query Reports prototype nav (plan 2.1): Queriosity follows the district's Show Queriosity switch (decision 97);
+  // SC Admin is for CyberSoft roles only (PO answer 5).
+  const viewer = useViewer();
+  const queriosity = useQueriositySettings();
+  const queriosityLoaded = usePrototypeStore((s) => s.queriosity !== null);
+  const loadQueriosity = usePrototypeStore((s) => s.loadQueriosity);
+  useEffect(() => {
+    if (!queriosityLoaded) void loadQueriosity();
+  }, [queriosityLoaded, loadQueriosity]);
+
+  const menuItems: Array<{ name: string; icon: typeof LayoutDashboard; path: string; children?: Array<{ name: string; path: string }> }> = [
     { name: 'Workspace', icon: LayoutDashboard, path: '/' },
     { name: 'Insights', icon: BarChart3, path: '/insights' },
     // { name: 'Menu Analysis', icon: ChefHat, path: '/menu-analysis' },
     { name: 'Reports', icon: FileText, path: '/reports' },
+    ...(queriosity.show_queriosity ? [{ name: 'Queriosity', icon: Telescope, path: '/queriosity' }] : []),
+    { name: 'SC Reports', icon: FileSearch, path: '/sc/reports/query-reports', children: [{ name: 'Query Reports', path: '/sc/reports/query-reports' }] },
+    ...(canOpenScAdmin(viewer) ? [{ name: 'SC Admin', icon: ShieldCheck, path: '/sc/admin' }] : []),
     // { name: 'Learning', icon: BookOpen, path: '/learning' },
     { name: 'AI Assistant', icon: Bot, path: '/chat' },
     { name: 'Usage', icon: Activity, path: '/usage' },
@@ -39,8 +58,8 @@ const SidebarMenu = () => {
       {/* Navigation Links */}
       <nav className="flex-1 px-4 space-y-1 mt-4">
         {menuItems.map((item) => (
+          <Fragment key={item.name}>
           <NavLink
-            key={item.name}
             to={item.path}
             className={({ isActive }) => 
               `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group ${
@@ -62,6 +81,20 @@ const SidebarMenu = () => {
               </>
             )}
           </NavLink>
+          {item.children?.map((child) => (
+            <NavLink
+              key={child.name}
+              to={child.path}
+              className={({ isActive }) =>
+                `ml-12 block rounded-lg px-3 py-1.5 text-xs transition-colors ${
+                  isActive ? 'font-semibold text-indigo-600' : 'text-gray-500 hover:text-gray-900'
+                }`
+              }
+            >
+              {child.name}
+            </NavLink>
+          ))}
+          </Fragment>
         ))}
       </nav>
 
