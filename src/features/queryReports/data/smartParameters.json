@@ -1,0 +1,21 @@
+{
+  "note": "Smart parameters (brief: Smart parameters and cascading filters; admin A6). Resolved by engine/smartParameters.ts in the district's time zone and school-year calendar. Weeks start on Monday (plan 9.2 default).",
+  "parameters": [
+    { "id": "Today", "name": "Today", "meaning": "Date", "resolvesTo": "The district's local calendar day containing now." },
+    { "id": "Yesterday", "name": "Yesterday", "meaning": "Date", "resolvesTo": "The local calendar day before today." },
+    { "id": "ThisWeek", "name": "This week", "meaning": "Date", "resolvesTo": "Monday of this week through today." },
+    { "id": "LastWeek", "name": "Last week", "meaning": "Date", "resolvesTo": "Monday through Sunday of the previous week." },
+    { "id": "Last7Days", "name": "Last 7 days", "meaning": "Date", "resolvesTo": "The 7 local days ending today (today included)." },
+    { "id": "Last30Days", "name": "Last 30 days", "meaning": "Date", "resolvesTo": "The 30 local days ending today (today included)." },
+    { "id": "ThisMonth", "name": "This month", "meaning": "Date", "resolvesTo": "The first of this month through today." },
+    { "id": "LastMonth", "name": "Last month", "meaning": "Date", "resolvesTo": "The whole previous calendar month." },
+    { "id": "ThisSchoolYear", "name": "This school year", "meaning": "Date", "resolvesTo": "The latest school year in the district's calendar that has started (start date through end date)." },
+    { "id": "LastSchoolYear", "name": "Last school year", "meaning": "Date", "resolvesTo": "The school year before This school year." },
+    { "id": "AllSites", "name": "All Sites", "meaning": "Site", "resolvesTo": "No Site filter." },
+    { "id": "AllElementarySites", "name": "All elementary Sites", "meaning": "Site type", "resolvesTo": "Sites whose Site type category is Elementary.", "dependsOn": null },
+    { "id": "AllMiddleSites", "name": "All middle Sites", "meaning": "Site type", "resolvesTo": "Sites whose Site type category is Middle." },
+    { "id": "AllHighSites", "name": "All high Sites", "meaning": "Site type", "resolvesTo": "Sites whose Site type category is High." },
+    { "id": "MyDistrict", "name": "My district", "meaning": "District", "resolvesTo": "The user's district (district users are always locked to it)." },
+    { "id": "AllDistricts", "name": "All districts", "meaning": "District", "resolvesTo": "Every district (Global users only)." }
+  ]
+}

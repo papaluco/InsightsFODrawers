@@ -58,16 +58,17 @@ Customer Support (Global) has all four in every district. Everything is checked 
 | 6 | `DE_ImportHeader.ProcessingMethodId` | Hidden | Show as name → `DE_ProcessingMethod.ProcessingMethod` | File vs API |
 | 7 | `DE_Import` (table) | Needs review, Support only | Global, District + Support | Import names visible to districts |
 | 8 | `DE_SISImport` (table) | Needs review, Support only | Global, District + Support | SIS provider visible to districts |
-| 9 | `DE_Config` (table) | Chained via `DE_APIProviderRegion` | Regional (it has its own `RegionID`) | Simpler, correct scoping |
-| 10 | `DE_Config.VendorName` | Visible | Meaning Vendor | Vendor smart parameter |
-| 11 | `DE_Vendor.Name`, `DE_APIProvider.Name` | Visible | Meaning Vendor | Vendor smart parameter |
-| 12 | `PR_Site.SiteName` (and Site-ID columns shown as names) | — | Meaning Site | Site smart parameters |
-| 13 | `PR_SiteType.Description`, `PR_Site.SiteTypeId` | — | Meaning Site type | "All elementary Sites" |
-| 14 | `PR_Region.Name`, `RegionId` columns | — | Meaning District | District parameter, District name column |
-| 15 | Friendly names and descriptions | None in the seed | For the 30 mirrored tables and the columns the flows use | The Data panel needs readable names |
-| 16 | `PR_AcademicYear`-style school years | — | Not mirrored; the school-year calendar lives in `qr_app.district_calendar` | Prototype configuration |
+| 9 | `DE_Config` (table) | Chained via `DE_APIProviderRegion` | Regional (it has its own `RegionID`) | Simpler, correct scoping; file imports have no provider region |
+| 10 | `DE_Config.RegionID`, `ImportID`, `ConfigTypeID` | Visible raw IDs | Show as name (District, Import, Import or export) | Decision 31: districts never see raw IDs |
+| 11 | `DE_Config.ConfigID` | Visible primary key | Hidden | Decision 31 |
+| 12 | `DE_UserImport` (table) + `ImportKeyId` link | Needs review, Support only, no link | Chained through `DE_ImportHeader`; hand-added link `ImportKeyId → DE_ImportHeader.Id` | PII staging rows belong to an import run |
+| 13 | `DE_VendorRegion.VendorId`, `NF_User.UserStatusId` | Suggested links | Accepted | Vendor and user status names |
+| 14 | Meaning tags | None in the seed | Date, Site, Site type, District, Vendor on the columns the flows use | Smart parameters and cascading filters |
+| 15 | Friendly names and descriptions | None in the seed | For the 32 mirrored tables and the columns the flows use | The Data panel needs readable names |
 
-The exact list in the JSON file is the source of truth; this table summarizes it.
+- **Engine rule, not an override:** a "Show as name" column whose lookup table isn't mirrored (for example `PR_Site.USDASiteTypeId`) behaves as Hidden, because the name can't be shown.
+- **Also for the PM review:** the seed tags some other raw IDs and primary keys as Visible (for example `DE_ImportStatus.ImportStatusID`). Only the ones the flows use are overridden.
+- **Source of truth:** `dictionaryOverrides.json` (120 rows once expanded); this table summarizes it.
 
 ## Query safety in the prototype (production gap)
 - **What the prototype does.**
