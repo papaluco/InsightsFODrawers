@@ -13,7 +13,7 @@ export function loadTestDictionary(): Dictionary {
   if (!cached) {
     const seedPath = resolve(process.cwd(), 'docs/query-reports/data/data-dictionary-seed-system.json');
     const seed = JSON.parse(readFileSync(seedPath, 'utf8')) as DictionarySeed;
-    cached = buildDictionary(seed, expandOverrides(overridesFile as OverridesFile), mirroredFile.tables);
+    cached = buildDictionary(seed, expandOverrides(overridesFile as unknown as OverridesFile), mirroredFile.tables);
   }
   return cached;
 }

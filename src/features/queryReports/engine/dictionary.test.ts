@@ -18,7 +18,7 @@ describe('Data Dictionary seed + prototype overrides (plan 3.7)', () => {
   });
 
   it('marks every override "PM review required"', () => {
-    const rows = expandOverrides(overridesFile as OverridesFile);
+    const rows = expandOverrides(overridesFile as unknown as OverridesFile);
     expect(rows.length).toBeGreaterThan(100);
     expect(rows.every((r) => r.pm_review_required)).toBe(true);
   });
