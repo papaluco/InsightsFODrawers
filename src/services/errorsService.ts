@@ -1,5 +1,5 @@
 import type { ErrorTelemetryEvent, ErrorSeverity, ErrorCategory } from '../telemetry/types';
-import { fetchErrors, type ErrorEventRow } from '../lib/api';
+import { fetchErrors, type ErrorEventRow } from '../lib/edgeApi';
 
 export interface ErrorFilters {
   startDate: string;

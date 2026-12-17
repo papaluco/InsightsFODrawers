@@ -1,48 +1,47 @@
-import React, { useState } from "react";
-import { CopyIcon, CheckIcon } from "./Icons";
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Copy } from 'lucide-react';
+
+// Shared theme-aware styling for copy icon buttons (CopyButton, CopyMenu trigger)
+export const copyIconButtonClassName =
+  'flex items-center justify-center w-9 h-9 rounded-lg border cursor-pointer transition-all group ' +
+  'bg-white border-gray-200 hover:bg-gray-50 hover:shadow-sm ' +
+  'dark:bg-gray-700 dark:border-gray-600 dark:hover:bg-gray-600 dark:hover:border-gray-500 ' +
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-indigo-400 dark:focus-visible:ring-offset-gray-800 ' +
+  'disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:shadow-none dark:disabled:hover:bg-gray-700';
+
+export const copyIconClassName =
+  'w-4 h-4 transition-colors text-gray-500 group-hover:text-indigo-600 dark:text-gray-300 dark:group-hover:text-white';
 
 interface CopyButtonProps {
   onCopy: () => Promise<void> | void;
-  label?: string;
-  copiedLabel?: string;
-  className?: string;
+  title?: string;
+  disabled?: boolean;
 }
 
-export const CopyButton: React.FC<CopyButtonProps> = ({
-  onCopy,
-  label = "Copy",
-  copiedLabel = "Copied",
-  className = "",
-}) => {
+export const CopyButton: React.FC<CopyButtonProps> = ({ onCopy, title = 'Copy to clipboard', disabled = false }) => {
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleCopy = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.stopPropagation();
+  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
 
+  const handleClick = async () => {
     await onCopy();
-
     setCopied(true);
-    window.setTimeout(() => {
-      setCopied(false);
-    }, 1500);
+    timerRef.current = setTimeout(() => setCopied(false), 2000);
   };
 
   return (
     <button
-      type="button"
-      onClick={handleCopy}
-      title={copied ? copiedLabel : label}
-      aria-label={copied ? copiedLabel : label}
-      className={`flex items-center justify-center w-[40px] h-[40px] bg-white rounded-lg hover:shadow-sm transition-all group border-none ${className}`}
+      onClick={handleClick}
+      disabled={disabled}
+      title={copied ? 'Copied!' : title}
+      aria-label={copied ? 'Copied!' : title}
+      className={copyIconButtonClassName}
     >
-      {copied ? (
-        <CheckIcon size={24} className="text-emerald-600 transition-colors" />
-      ) : (
-        <CopyIcon
-          size={24}
-          className="text-gray-500 group-hover:text-indigo-600 transition-colors"
-        />
-      )}
+      {copied
+        ? <Check className="w-4 h-4 text-green-500 dark:text-green-400 transition-colors" />
+        : <Copy className={copyIconClassName} />
+      }
     </button>
   );
 };

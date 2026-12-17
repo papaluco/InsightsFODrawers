@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { FileImage, FileSpreadsheet, FileText } from 'lucide-react';
-import { CopyMenu } from '../../../components/Common/CopyMenu';
+import { CopyMenu } from '../../../components/Common/prototype/CopyMenu';
 import { useToast } from '../../../components/Common/toastContext';
 import { CSVRenderer } from '../../../components/Downloading/CSVGen/CSVRenderer';
 import { ExportMenu } from '../../../components/Downloading/ExportMenu/ExportMenu';

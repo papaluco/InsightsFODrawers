@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, GitCompareArrows } from 'lucide-react';
 import { SchoolieIcon } from '../../../components/Common/Icons';
 import { SCHOOLIE_PANEL_RESERVED_SPACE_CLASS, SchoolieDrawer } from '../../../components/InsightsDashboard/SchoolieDrawer';
-import { ToastProvider } from '../../../components/Common/Toast';
+import { ToastProvider } from '../../../components/Common/prototype/Toast';
 import type { SiteSelection } from '../../../data/siteRegistry';
 import type { TimeframeSelection } from '../../../services/comparisonDataService';
 import { PERFORMANCE_COMPARISON_PROMPT_ID } from '../../../services/schoolieService';

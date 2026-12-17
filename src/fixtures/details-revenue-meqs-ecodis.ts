@@ -1,0 +1,69 @@
+import type { EcoDisadvantage, EcoDisSchoolEligibility, MealEquivalentResponse, RevenuePayload } from "../types";
+import { ACHIEVED, NOT_ACHIEVED, NOT_CONFIGURED, type Scenario } from "./_common";
+
+const revenueBase: Omit<RevenuePayload, "benchmark" | "benchmarkStatusId" | "revenueDifference" | "revenueDifferencePercentage"> = {
+  studentFree: 182340.5, studentReimbursableFree: 96210.25, studentReduced: 14220.0, studentReimbursableReduced: 8120.75,
+  studentPaid: 241880.4, studentReimbursablePaid: 3120.1, studentSecondMeal: 5410.0, adult: 12980.35,
+  totalMeals: 564282.35, totalStudentMealSales: 438440.9, totalStudentMealReimbursement: 107451.1,
+  studentBreakfastItemsAlaCarte: 9120.0, studentLunchItemsAlaCarte: 48210.5, studentSnackItemsAlaCarte: 6310.25,
+  studentSupperItemsAlaCarte: 1220.0, adultItems: 7340.0, totalAlaCarte: 72200.75,
+  cashTaxAmount: 410.2, debitTaxAmount: 1120.4, additionalIncome: 8800.0, totalRevenue: 650813.5, totalRevenueInDecimal: 650813.5,
+  tax: 1530.6, totalOther: 10330.6,
+};
+const mk = (benchmark: number, status: number, diff: number, pct: number): RevenuePayload =>
+  ({ ...revenueBase, benchmark, benchmarkStatusId: status, revenueDifference: diff, revenueDifferencePercentage: pct });
+
+export const revenue: Scenario<RevenuePayload> = {
+  favorable: mk(600000, ACHIEVED, 50813.5, 8.47),
+  unfavorable: mk(720000, NOT_ACHIEVED, -69186.5, -9.61),
+  notConfigured: mk(0, NOT_CONFIGURED, 650813.5, 0),
+  noData: undefined,
+};
+
+const meqList = [
+  { mealType: "Breakfast", mealCount: 48210, saleAmount: "$0.00", mealEquivalentFactor: 0.33, reimbursementRate: "$2.35", meq: 15909.3, mealCategory: "Meals", symbolText: "÷" },
+  { mealType: "Lunch", mealCount: 121450, saleAmount: "$0.00", mealEquivalentFactor: 1, reimbursementRate: "$4.40", meq: 121450, mealCategory: "Meals", symbolText: "×" },
+  { mealType: "Snack", mealCount: 9800, saleAmount: "$0.00", mealEquivalentFactor: 0.25, reimbursementRate: "$1.10", meq: 2450, mealCategory: "Meals", symbolText: "×" },
+  { mealType: "A La Carte", mealCount: 0, saleAmount: "$72,200.75", mealEquivalentFactor: 3.6, reimbursementRate: "$0.00", meq: 20055.76, mealCategory: "A La Carte", symbolText: "÷" },
+];
+const meqMk = (benchmark: number, status: number): MealEquivalentResponse =>
+  ({ mealEquivalentList: meqList, totalMEQ: 159865.06, benchmark, benchmarkStatusId: status });
+export const meqs: Scenario<MealEquivalentResponse> = {
+  favorable: meqMk(150000, ACHIEVED),
+  unfavorable: meqMk(175000, NOT_ACHIEVED),
+  notConfigured: meqMk(0, NOT_CONFIGURED),
+  noData: undefined,
+};
+
+const ecoBase = {
+  freeEligible: 4210, reducedEligible: 640, paid: 5150, totalEnrollment: 10000, totalFreeReduced: 4850,
+  ecoDisPercentage: 48.5, freeEligiblePercentage: "42.1%", reducedEligiblePercentage: "6.4%", paidPercentage: "51.5%",
+  totalEnrollmentPercentage: "100%", ecoDisPercentageByDecimal: 0.485,
+};
+const ecoMk = (benchmark: number | undefined, status: number | undefined, diff: number | undefined): EcoDisadvantage =>
+  ({ ...ecoBase, benchmark, benchmarkStatusId: status, differencePercentage: diff });
+export const ecoDis: Scenario<EcoDisadvantage> = {
+  favorable: ecoMk(45, ACHIEVED, 3.5),
+  unfavorable: ecoMk(55, NOT_ACHIEVED, -6.5),
+  notConfigured: ecoMk(undefined, NOT_CONFIGURED, undefined),
+  noData: undefined,
+};
+
+const school = (siteId: number, siteName: string, total: number, free: number, reduced: number, bm: number, status: number, attention = false): EcoDisSchoolEligibility => {
+  const paid = total - free - reduced; const pct = +(((free + reduced) / total) * 100).toFixed(2);
+  return {
+    siteId, siteName, totalEnrollment: total, freeEligible: free, reducedEligible: reduced, paid, totalFreeReduced: free + reduced,
+    freeEligiblePercentage: +((free / total) * 100).toFixed(2), reducedEligiblePercentage: +((reduced / total) * 100).toFixed(2),
+    paidPercentage: +((paid / total) * 100).toFixed(2), totalEnrollmentPercentage: 100, ecoDisPercentage: pct, ecoDisPercentageByDecimal: pct / 100,
+    benchmark: bm, differencePercentage: +(bm - pct).toFixed(2), benchmarkStatusId: status, isNeedsAttention: attention,
+  };
+};
+export const ecoDisSchoolEligibility: EcoDisSchoolEligibility[] = [
+  school(101, "Lincoln Elementary", 520, 250, 40, 55, ACHIEVED),
+  school(102, "Maple Grove Elementary", 480, 150, 30, 40, ACHIEVED),
+  school(103, "Riverside Elementary", 610, 190, 50, 35, NOT_ACHIEVED, true),
+  school(201, "Jefferson Middle School", 820, 300, 60, 45, ACHIEVED),
+  school(202, "Oakwood Middle School", 760, 210, 40, 30, NOT_ACHIEVED, true),
+  school(301, "Westfield High School", 1450, 380, 90, 35, NOT_ACHIEVED, true),
+  school(302, "Summit High School", 1210, 260, 70, 0, NOT_CONFIGURED),
+];

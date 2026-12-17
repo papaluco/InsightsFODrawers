@@ -1,0 +1,209 @@
+@keyframes ai-fade-in {
+    from { opacity: 0; transform: translateY(3px); }
+    to   { opacity: 1; transform: translateY(0);   }
+}
+
+.htmlContent {
+    font-family: inherit;
+    font-size: 0.875rem;
+    color: #374151;
+    line-height: 1.625;
+    margin-top: -12px;
+    word-break: break-word;
+    animation: ai-fade-in 0.25s ease-out;
+    overflow-x: auto;
+}
+
+.accordion summary {
+    margin: 0;
+    list-style: none;
+}
+
+.accordion summary::-webkit-details-marker {
+    display: none;
+}
+
+.panelCard {
+    background-color: #ffffff;
+    border: 1px solid #e0e7ff;
+    border-radius: 0.5rem;
+    color: #4b5563;
+    font-size: 0.8rem;
+    padding: 1rem 0.5rem 1rem 1rem;
+}
+
+
+.htmlContent h1 {
+    font-size: 1.875rem;
+    font-weight: 700;
+    margin-top: 1.5rem;
+    margin-bottom: 1rem;
+    color: #111827;
+}
+
+.htmlContent h2  {
+    font-size: 1.125rem;
+    font-weight: 500;
+    margin: 0.5em 0;
+    color: rgb(17 24 39 / var(--tw-text-opacity));
+}
+
+.htmlContent h3 {
+    font-size: 1.20rem;
+    font-weight: 500;
+    margin-top: 1.25rem;
+    margin-bottom: 0.75rem;
+    color: #111827;
+}
+
+.htmlContent h4 {
+    font-size: 1.10rem;
+    font-weight: 500;
+    margin-top: 1rem;
+    margin-bottom: 0.5rem;
+    color: #111827;
+}
+
+.htmlContent h5 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-top: 1rem;
+    margin-bottom: 0.5rem;
+    color: #111827;
+}
+
+.htmlContent h6 {
+    font-size: 0.875rem;
+    font-weight: 600;
+    margin-top: 0.75rem;
+    margin-bottom: 0.5rem;
+    color: #111827;
+}
+
+.htmlContent p {
+    margin: 0.5em 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: #374151;
+}
+
+.htmlContent ul {
+    list-style-type: disc;
+    list-style-position: outside;
+    margin-bottom: 1rem;
+    padding-left: 1.2rem;
+}
+
+.htmlContent ul li {
+    margin: 0.2em 0;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: #374151;
+}
+
+.htmlContent ul li::marker {
+    color: rgb(79 70 229 / var(--tw-bg-opacity, 1));
+    font-size: 1rem; /* Match or slightly less than text */
+    line-height: normal; /* Avoid misalignment */
+    vertical-align: middle; /* May not affect ::marker but keeps it tidy */
+}
+
+.htmlContent ol {
+    list-style-type: decimal;
+    list-style-position: outside;
+    margin-bottom: 1rem;
+    padding-left: 1.5rem;
+}
+
+.htmlContent ol li {
+    margin: 0.5em 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: #374151;
+}
+
+.htmlContent li {
+    margin: 0.5em 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: #374151;
+}
+
+.htmlContent li strong {
+    font-weight: 600;
+    color: #111827;
+}
+
+.htmlContent strong {
+    font-weight: 600;
+    color: #111827;
+}
+
+.htmlContent em {
+    font-style: italic;
+}
+
+.htmlContent blockquote {
+    border-left: 4px solid #3b82f6;
+    padding-left: 1rem;
+    font-style: italic;
+    color: #4b5563;
+    margin-bottom: 1rem;
+}
+
+.htmlContent code {
+    background-color: #f3f4f6;
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.875rem;
+    font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}
+
+.htmlContent pre {
+    background-color: #f3f4f6;
+    padding: 1rem;
+    border-radius: 0.25rem;
+    overflow-x: auto;
+    margin-bottom: 1rem;
+}
+
+.htmlContent a {
+    color: #2563eb;
+    text-decoration: underline;
+}
+
+.htmlContent a:hover {
+    color: #1e40af;
+}
+
+.htmlContent svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.htmlContent table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: collapse;
+    border: 1px solid #d1d5db;
+    margin-bottom: 0.625rem;
+    font-size: 0.8125rem;
+}
+
+.htmlContent th,
+.htmlContent td {
+    font-family: inherit;
+    font-size: inherit;
+    white-space: nowrap;
+    border: 1px solid #d1d5db;
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+}
+
+.htmlContent th {
+    font-weight: 600;
+    /* No background-color here — the AI sets background on <tr> via inline style.
+       Adding a background on <th> would paint over the <tr>'s color since
+       background-color does not inherit. */
+}

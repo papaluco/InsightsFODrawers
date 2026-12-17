@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { SchoolieIcon, ChevronDownIcon, ChevronUpIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon } from '../Common/Icons';
-import { CopyMenu } from '../Common/CopyMenu';
+import { CopyMenu } from '../Common/prototype/CopyMenu';
 import { toBlob } from 'html-to-image';
 
 interface SchoolPerformanceData {
