@@ -86,3 +86,16 @@ export async function setQueriositySettings(
   if (error) throw new QueryRunError(error.message, error.code);
   return data as QueriositySettings;
 }
+
+/**
+ * Reset demo data: regenerates the fake qr_demo data and the seeded settings (and saved content, once the 2a reset
+ * migration is applied). PROTOTYPE ONLY: the function is granted to the anon key; production must never expose it.
+ */
+export async function resetDemo(): Promise<Record<string, number>> {
+  const { data, error } = await supabase.rpc('qr_reset_demo');
+  if (error) {
+    const message = error.code === '57014' ? 'The reset took longer than the 3 s API limit and was rolled back. Nothing changed; try again.' : error.message;
+    throw new QueryRunError(message, error.code);
+  }
+  return data as Record<string, number>;
+}

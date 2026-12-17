@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Plus, Settings, Telescope } from 'lucide-react';
+import { ToastProvider } from '../../../components/Common/Toast';
 import { canCreateReports, canOpenAdminTab, canOpenScAdmin } from '../access/access';
 import { DEMO_DISTRICTS, type AdminTab } from '../access/personas';
 import { PrototypeBar } from '../components/PrototypeBar';
@@ -112,6 +113,7 @@ export function QueriosityPage() {
   const settings = useQueriositySettings();
   const district = DEMO_DISTRICTS.find((d) => d.regionId === viewer.regionId)?.name ?? '';
   return (
+    <ToastProvider>
     <div className="min-h-full">
       <PrototypeBar />
       <header className="mb-6">
@@ -139,6 +141,7 @@ export function QueriosityPage() {
         )}
       </div>
     </div>
+    </ToastProvider>
   );
 }
 

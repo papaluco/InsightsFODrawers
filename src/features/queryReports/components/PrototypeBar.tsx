@@ -5,7 +5,11 @@
 // qr_app.queriosity_settings row. In the product only CyberSoft roles change them; here they are a demo
 // convenience for any persona (the change is logged with the persona's user id).
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { useToast } from '../../../components/Common/toastContext';
+import { ConfirmDialog } from '../../onboarding/components/ui/primitives';
+import { resetDemo } from '../service/queryReportsService';
 import { currentUser, isCyberSoft } from '../access/access';
 import { DEMO_DISTRICTS, PERSONAS, type PersonaId } from '../access/personas';
 import { usePrototypeStore, useQueriositySettings, useViewer, type QueriosityKey } from '../store/prototypeStore';
@@ -19,7 +23,11 @@ const SWITCHES: Array<{ key: QueriosityKey; label: string }> = [
 const selectCls =
   'rounded-md border border-amber-300 bg-white px-2 py-1 text-sm text-gray-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20';
 
-export function PrototypeBar() {
+export function PrototypeBar({ compact = false }: { compact?: boolean }) {
+  const { showToast } = useToast();
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
   const viewer = useViewer();
   const { personaId, regionId, piiViewer, queriosity, queriosityError, setPersona, setRegion, setPiiViewer, loadQueriosity, toggleQueriosity } =
     usePrototypeStore();
@@ -31,11 +39,29 @@ export function PrototypeBar() {
     if (!queriosity) void loadQueriosity();
   }, [queriosity, loadQueriosity]);
 
+  const doReset = async () => {
+    setResetting(true);
+    setResetError(null);
+    try {
+      const counts = await resetDemo();
+      await loadQueriosity();
+      setConfirmReset(false);
+      showToast(`Demo data reset: ${Number(counts.importRuns).toLocaleString()} import runs regenerated.`, 'success');
+      window.dispatchEvent(new Event('qr-demo-reset'));
+    } catch (err) {
+      setResetError((err as Error).message);
+    } finally {
+      setResetting(false);
+    }
+  };
+
   return (
     <div
       role="region"
       aria-label="Prototype controls"
-      className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-950"
+      className={`flex flex-wrap items-center gap-x-5 gap-y-2 border border-amber-200 bg-amber-50 text-sm text-amber-950 ${
+        compact ? 'px-4 py-1' : 'mb-4 rounded-lg px-4 py-2.5'
+      }`}
     >
       <span className="font-bold">Prototype</span>
 
@@ -67,6 +93,7 @@ export function PrototypeBar() {
         PII viewer
       </label>
 
+      {!compact && (
       <fieldset className="flex flex-wrap items-center gap-3 border-l border-amber-300 pl-4">
         <legend className="sr-only">Queriosity settings for {districtName}</legend>
         <span className="font-semibold" aria-hidden>
@@ -94,6 +121,28 @@ export function PrototypeBar() {
           );
         })}
       </fieldset>
+      )}
+      <button
+        type="button"
+        onClick={() => setConfirmReset(true)}
+        className="ml-auto flex items-center gap-1.5 rounded-md border border-amber-300 bg-white px-2.5 py-1 font-semibold hover:bg-amber-100"
+      >
+        <RotateCcw size={14} aria-hidden /> Reset demo data
+      </button>
+      {confirmReset && (
+        <ConfirmDialog
+          title="Reset demo data?"
+          confirmLabel="Reset"
+          destructive
+          busy={resetting}
+          error={resetError}
+          onConfirm={() => void doReset()}
+          onClose={() => !resetting && setConfirmReset(false)}
+        >
+          <p>This wipes and regenerates all the fake data (districts, Sites, users, import runs) and puts the Queriosity switches back to their starting values.</p>
+          <p>It can't be undone.</p>
+        </ConfirmDialog>
+      )}
       {queriosityError && <span className="text-red-700">Couldn't load or save the switches: {queriosityError}</span>}
     </div>
   );

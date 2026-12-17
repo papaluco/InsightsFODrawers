@@ -103,7 +103,8 @@ Customer Support (Global) has all four in every district. Everything is checked 
   - `…02` `qr_app` schema.
   - `…03` fake data generator: deterministic, insert-only, runs once.
   - `…04` SELECT-only role, `qr_run_query` and the service RPCs.
-  - `…05` Reset demo data. **Apply this one by hand.** It holds the only destructive statements (`TRUNCATE` of the fake `qr_demo` tables), and the Supabase connector won't run those without an interactive confirmation.
+  - `…05` (the repo file is `20261217200434_qr_reset_demo.sql`, the version Supabase recorded) Reset demo data. It was applied by hand; it holds the only destructive statements (`TRUNCATE` of the fake `qr_demo` tables), and the Supabase connector won't run those without an interactive confirmation. Don't re-apply it.
+  - Migrations 01–04 were recorded by Supabase under their apply-time versions (`20261211174537`, `…174609`, `…200827`, `…200920`); the repo files keep the `20261211000001–04` names. Never `db push` over them.
 - **Reference data** (dictionary seed, overrides, function catalog, smart parameters) is loaded with `node scripts/qr-seed/loadReference.mjs`.
   - Grant execute on `public.qr_load_reference(text, jsonb)` to `anon` for the load and revoke it after (see the script header).
   - Rerun it after editing `dictionaryOverrides.json`, `functionCatalog.json` or `smartParameters.json`.
@@ -128,7 +129,8 @@ Customer Support (Global) has all four in every district. Everything is checked 
 - **Formula editor:** the `formula` calculated column takes a T-SQL expression over `[Field label]` references. The Excel-style syntax (`IF([Status]="A", …)`) needs a parser and is built with the formula editor in Prompt 2.
 - **District name column:** added automatically in Visual mode only. SQL-mode users write their own joins.
 - **The prototype bar's Queriosity switches** can be flipped as any persona, as a demo convenience; each change is logged with the persona's user id. Settings → System Settings → Queriosity (Prompt 3) enforces CyberSoft roles.
-- **Not built yet:** the demo clock override and Reset demo data buttons from plan section 6 (Reset needs migration `…05`).
+- **Reset demo data** (prototype bar) calls `public.qr_reset_demo()` after a confirmation. **It is granted to `anon` for the prototype only; production must never expose a reset to the anon key.** It takes about 2.7 s through the API against the `anon` role's 3 s statement timeout, so a slow database can make it fail (the transaction rolls back and nothing is lost). It regenerates `qr_demo` and the seeded settings; the saved-content part is in the Prompt 2a notes below.
+- **Not built yet:** the demo clock override button from plan section 6.
 - **CodeMirror 6** is approved but not installed yet; it arrives with the SQL editor in Prompt 2.
 
 ## Known prototype gaps

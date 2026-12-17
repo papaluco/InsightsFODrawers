@@ -4,6 +4,7 @@
 // placeholders here (they exist in the real SchoolCafé).
 
 import { useEffect } from 'react';
+import { ToastProvider } from '../../../components/Common/Toast';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -71,6 +72,14 @@ function initials(name: string) {
 }
 
 export function ScFrame() {
+  return (
+    <ToastProvider>
+      <ScFrameInner />
+    </ToastProvider>
+  );
+}
+
+function ScFrameInner() {
   const viewer = useViewer();
   const { pathname } = useLocation();
   const module: 'reports' | 'admin' = pathname.startsWith(QR_ROUTES.scAdmin) ? 'admin' : 'reports';
