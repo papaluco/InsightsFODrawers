@@ -247,7 +247,7 @@ export function ConfigurationPanel({ def, dict, params, panel, readOnly, paramDi
         <div className="flex gap-3">
           <h3 className={rowLabel}>Summarize</h3>
           <div className="min-w-0 flex-1 space-y-3">
-            <ScToggle label={summarize ? 'On' : 'None'} checked={!!summarize} onChange={toggleSummarize} disabled={readOnly || def.fields.length === 0} />
+            <ScToggle label="Group and total the rows" checked={!!summarize} onChange={toggleSummarize} disabled={readOnly || def.fields.length === 0} />
             {summarize && (
               <div className="space-y-4 rounded border border-gray-200 bg-gray-50/60 p-3">
                 <fieldset disabled={readOnly}>

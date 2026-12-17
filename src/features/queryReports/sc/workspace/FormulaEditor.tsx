@@ -38,7 +38,7 @@ export function FormulaEditor({ value, onChange, fieldLabels, allowValue = false
   // The word being typed at the caret: a function name, or text after an open [ for a field.
   const typing = useMemo(() => {
     const before = value.slice(0, caret);
-    const field = /\[([^\]\[]*)$/.exec(before);
+    const field = /\[([^\][]*)$/.exec(before);
     if (field) return { kind: 'field' as const, text: field[1], from: caret - field[1].length };
     const word = /([A-Za-z_][A-Za-z0-9_]*)$/.exec(before);
     return word ? { kind: 'function' as const, text: word[1], from: caret - word[1].length } : null;

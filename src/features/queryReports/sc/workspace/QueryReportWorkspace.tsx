@@ -147,7 +147,7 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
   const [inputs, setInputs] = useState<Record<string, ParameterInput>>(() => reconcileInputs(effectiveParameters(draft), {}));
   useEffect(() => setInputs((cur) => reconcileInputs(defs, cur)), [defs]);
 
-  const now = useMemo(() => demoNow(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const now = useMemo(() => demoNow(), []);
   const resolved = useMemo(() => resolveDraftParameters(draft, inputs, calendar, now), [draft, inputs, calendar, now]);
   const ctx = useMemo(() => ({ ...queryContextFor(viewer, now, regionIds), parameters: resolved.values }), [viewer, now, regionKey, resolved.values]); // eslint-disable-line react-hooks/exhaustive-deps
   const audience = useMemo(() => ({ audience: ctx.audience, piiViewer: ctx.piiViewer }), [ctx.audience, ctx.piiViewer]);
@@ -168,7 +168,7 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
     void listDistrictUsers(viewer, regionIds[0]).then(setUsers).catch(() => undefined);
   }, [viewer, regionIds]);
   useEffect(() => {
-    if (cyber) void loadDistrictChoices(dict, regionIds, now).then(setDistricts).catch(() => undefined);
+    if (cyber) void loadDistrictChoices(dict, [...MAIN_IDS, ...BACKGROUND_REGION_IDS], now).then(setDistricts).catch(() => undefined);
   }, [cyber, dict]); // eslint-disable-line react-hooks/exhaustive-deps
   const needsSites = defs.some((d) => d.type === 'site');
   useEffect(() => {

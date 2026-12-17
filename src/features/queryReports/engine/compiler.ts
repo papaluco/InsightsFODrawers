@@ -841,13 +841,14 @@ export function compileSql(tsql: string, dict: Dictionary, ctx: QueryContext): C
   try {
     ast = parser.astify(tsql, { database: 'transactsql' });
   } catch (err) {
-    const first = String((err as Error).message ?? '').split('\n')[0].slice(0, 160);
-    const offset = (err as { location?: { start?: { offset?: number } } }).location?.start?.offset;
+    const loc = (err as { location?: { start?: { offset?: number; line?: number; column?: number } } }).location?.start;
+    const offset = loc?.offset;
+    const where = loc?.line ? ` at line ${loc.line}, column ${loc.column}` : '';
     return empty([{
       severity: 'error',
       code: 'PARSE',
       ...(typeof offset === 'number' ? { offset } : {}),
-      message: `This SQL couldn't be read. Check the syntax, or it may use T-SQL the prototype doesn't support (for example EXCEPT, TRY_CAST or TOP … WITH TIES). Parser: ${first}`,
+      message: `This SQL couldn't be read${where}. Check the syntax, or it may use T-SQL the prototype doesn't support (for example EXCEPT, TRY_CAST or TOP … WITH TIES).`,
     }]);
   }
   const statements = Array.isArray(ast) ? ast : [ast];

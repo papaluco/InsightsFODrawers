@@ -8,14 +8,13 @@ import { sqlTypeOf } from '../../engine/compiler';
 import type { Dictionary } from '../../engine/dictionary';
 import type { SqlType } from '../../engine/functions';
 import { DATE_SMART_CHOICES, SITE_TYPE_CHOICES, type ParameterDef } from '../../engine/parameters';
-import type { FilterOperator, FilterValue, VisualCondition, VisualDefinition } from '../../engine/visual';
+import { linkPath, type FilterOperator, type FilterValue, type VisualCondition, type VisualDefinition } from '../../engine/visual';
 import type { PanelField, PanelNode } from '../../workspace/dataPanel';
 import { valueSource } from '../../workspace/hooks';
 import {
   OPERATOR_LABEL,
   fieldLabel,
   fieldMeaning,
-  chooseBase,
   fieldType,
   newParameterFor,
   operatorNeedsValue,
@@ -74,6 +73,7 @@ export function FilterMenu({ def, dict, params, panel, editing, readOnly, loadOp
   const candidates = useMemo<Candidate[]>(() => {
     const out: Candidate[] = [];
     const seen = new Set<string>();
+    const base = def.baseTable ? dict.tables.get(def.baseTable.replace(/^dbo\./i, '').toLowerCase()) : undefined;
     for (const f of def.fields) {
       const src = f.source ? dict.tables.get(f.source.table.replace(/^dbo\./i, '').toLowerCase()) : undefined;
       const col = src?.columns.find((c) => c.name.toLowerCase() === f.source!.column.toLowerCase());
@@ -86,8 +86,8 @@ export function FilterMenu({ def, dict, params, panel, editing, readOnly, loadOp
     for (const { node, field } of flatten(panel)) {
       const k = `${field.table.key}.${field.column.name}${field.raw ? '#id' : ''}`.toLowerCase();
       if (seen.has(k)) continue;
-      // Only fields the report can reach from its base table (Data Dictionary links).
-      if (!chooseBase(def, dict, node.root, field.table).ok) continue;
+      // Only fields the report can reach from its base table over Data Dictionary links (a filter never changes the base).
+      if (!base || !linkPath(dict, base, field.table)) continue;
       seen.add(k);
       out.push({
         key: `p:${node.root.key}>${field.key}`, label: field.label, group: field.table.friendlyName, type: field.column.visibility === 'ResolveToName' && !field.raw ? 'text' : sqlTypeOf(field.column.type),

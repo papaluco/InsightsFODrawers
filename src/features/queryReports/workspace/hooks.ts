@@ -129,10 +129,12 @@ export function useRunner(viewer: Viewer, reportId: string | null) {
     setState(IDLE);
   }, []);
 
+  // Only the pending preview is dropped on unmount. An in-flight request is left to finish (its result lands on an
+  // unmounted component and is ignored): aborting here would also abort a Run started by an effect that React StrictMode
+  // runs, unmounts and runs again in development.
   useEffect(
     () => () => {
       clearTimeout(timer.current);
-      controller.current?.abort();
     },
     [],
   );

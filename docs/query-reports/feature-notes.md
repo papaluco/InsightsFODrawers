@@ -137,3 +137,18 @@ Customer Support (Global) has all four in every district. Everything is checked 
 - **Browser-side safety checks**: see "Query safety in the prototype" above.
 - **PII is rejected anywhere in a query** for non-PII viewers (filters too, so a filter can't probe PII), not masked.
 - **Hidden columns are allowed in joins, filters and counts** for district users; only output is checked, traced through aliases. `COUNT(x)` doesn't expose `x`'s values; `MIN`/`MAX`/`SUM`/`AVG` do.
+
+## Prompt 2a: SchoolCafé core (where things are)
+- **Saved objects:** `supabase/migrations/20261217210000_qr_saved_objects.sql` (functions `qr_list_reports`, `qr_get_report`, `qr_save_report`, `qr_clone_report`, `qr_delete_report`, templates, favorites, run log) and `…220000_qr_seed_content.sql` (10 reports, 5 templates). Both applied. Permissions are enforced in SQL from `qr_app.persona`, a mirror of `access/access.ts`; keep the two in step. The service wrapper is `service/reportsService.ts`.
+- **Hand-apply:** `20261217230000_qr_reset_saved_content.sql` holds the destructive part of "Reset demo data" for saved content. The Supabase connector declines it, so apply it by hand. Until then Reset demo data regenerates `qr_demo` only.
+- **UI:** `sc/QueryReportsListPage.tsx` (screens 1–2), `sc/workspace/*` (screens 3–5), `sc/ui/*` (SchoolCafé form, drawer and grid kit). Workspace logic is pure TS in `workspace/` (model, data panel, draft, format, hooks) and `engine/` (`visual.ts`, `formula.ts`, `parameters.ts`).
+- **Interpretations to confirm:**
+  - SQL-mode reports can be cloned only with the Edit permission.
+  - View History and Distribute Now go with edit rights.
+  - A saved report's module is locked; only new reports can change module (with the warning).
+  - Visual→SQL can go back only while the report is unedited and unsaved.
+  - Excel-style formulas are translated to T-SQL (`engine/formula.ts`); `[Value]` means the current column.
+  - "Date/time format" is a transform in the chain; "Format as" is a display setting.
+  - SQL-mode parameters are `@Name` placeholders.
+  - Preview rows are unordered; the browser back button isn't guarded.
+- **Email Now, Distribute Now, View Configuration, Recently Run Reports, View History and Print** show "Coming in 2b".

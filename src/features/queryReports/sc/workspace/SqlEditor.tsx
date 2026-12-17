@@ -4,7 +4,7 @@
 // catalog; the underlines come from the same compiler Run uses (engine/compiler.ts), so what is underlined is what is blocked.
 
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
-import { autocompletion, completionKeymap, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
+import { autocompletion, closeCompletion, completionKeymap, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { MSSQL, sql } from '@codemirror/lang-sql';
 import { bracketMatching, indentOnInput, syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language';
@@ -164,7 +164,7 @@ export const SqlEditor = forwardRef<SqlEditorHandle, Props>(function SqlEditor(
           EditorView.editable.of(!readOnly),
           EditorView.contentAttributes.of({ 'aria-label': ariaLabel, 'aria-multiline': 'true' }),
           // Ctrl/Cmd+Enter runs; Esc leaves the editor (so Tab can move on, WCAG 2.1.2).
-          Prec.highest(keymap.of([{ key: 'Mod-Enter', run: () => { live.current.onRun?.(); return true; } }])),
+          Prec.highest(keymap.of([{ key: 'Mod-Enter', run: (v) => { closeCompletion(v); live.current.onRun?.(); return true; } }])),
           keymap.of([...completionKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.updateListener.of((u) => {
             if (u.docChanged) live.current.onChange?.(u.state.doc.toString());
