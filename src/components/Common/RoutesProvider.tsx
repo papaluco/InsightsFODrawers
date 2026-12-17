@@ -10,10 +10,10 @@ import InsightsSettingsPage from '../../pages/InsightsSettingsPage';
 import JsonPayloadDemoPage from '../../pages/JsonPayloadDemoPage';
 import OnboardingDemoPage from '../../pages/OnboardingDemoPage';
 import { ScFrame } from '../../features/queryReports/sc/ScFrame';
+import { QueryReportsListPage } from '../../features/queryReports/sc/QueryReportsListPage';
 import {
   QueriosityIndexRedirect,
   QueriosityPage,
-  QueryReportsListPage,
   QueryReportWorkspacePage,
   ScAdminPage,
 } from '../../features/queryReports/pages/placeholders';

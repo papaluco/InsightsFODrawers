@@ -1,65 +1,16 @@
 // Placeholder pages for every Query Reports route (Prompt 1). Each names the prompt that builds it.
 
-import { useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Plus, Settings, Telescope } from 'lucide-react';
+import { Navigate, useParams } from 'react-router-dom';
+import { Telescope } from 'lucide-react';
 import { ToastProvider } from '../../../components/Common/Toast';
-import { canCreateReports, canOpenAdminTab, canOpenScAdmin } from '../access/access';
+import { canOpenAdminTab, canOpenScAdmin } from '../access/access';
 import { DEMO_DISTRICTS, type AdminTab } from '../access/personas';
 import { PrototypeBar } from '../components/PrototypeBar';
-import { ComingSoon, ScButton, ScPageHeader, ScTabs } from '../sc/ui/ScUi';
+import { ComingSoon, ScPageHeader } from '../sc/ui/ScUi';
 import { useQueriositySettings, useViewer } from '../store/prototypeStore';
 import { ADMIN_TABS, QR_ROUTES } from '../routes';
 
 const REPORTS_CRUMBS = [{ label: 'Reports' }, { label: 'Dashboard' }];
-
-// --- SchoolCafé: Query Reports list (screens 1–2) ----------------------------------------------------
-export function QueryReportsListPage() {
-  const viewer = useViewer();
-  const navigate = useNavigate();
-  const [tab, setTab] = useState<'reports' | 'templates'>('reports');
-  return (
-    <>
-      <ScPageHeader
-        crumbs={REPORTS_CRUMBS}
-        title="Query Reports"
-        actions={
-          <>
-            {canOpenScAdmin(viewer) && (
-              <button
-                type="button"
-                onClick={() => navigate(QR_ROUTES.scAdmin)}
-                className="flex h-10 w-10 items-center justify-center rounded text-primary hover:bg-primary/10"
-                aria-label="SC Admin"
-                title="SC Admin"
-              >
-                <Settings size={22} />
-              </button>
-            )}
-            {canCreateReports(viewer) && (
-              <ScButton onClick={() => navigate(QR_ROUTES.scQueryReportNew)}>
-                <Plus size={16} aria-hidden /> New
-              </ScButton>
-            )}
-          </>
-        }
-      />
-      <ScTabs
-        tabs={[
-          { id: 'reports', label: 'Query Reports' },
-          { id: 'templates', label: 'Templates' },
-        ]}
-        active={tab}
-        onChange={setTab}
-      />
-      <div className="mt-4">
-        <ComingSoon prompt={2} title={tab === 'reports' ? 'Query Reports list' : 'Templates list'}>
-          Filters (Name, Module, Mode, Scheduled, Distributed, Owner), the grid with ★, the edit pencil and the actions menu.
-        </ComingSoon>
-      </div>
-    </>
-  );
-}
 
 // --- SchoolCafé: workspace overlay (screen 3) ------------------------------------------------------
 export function QueryReportWorkspacePage() {

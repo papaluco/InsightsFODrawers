@@ -228,6 +228,16 @@ export function linkBetween(dict: Dictionary, child: DictTable, parent: DictTabl
   );
 }
 
+/**
+ * Name shown for a column in the Data panel and as the default column heading. IDs that show as names drop the "Id"
+ * ("Config Id" → "Config"); a raw ID (CyberSoft roles only) says so.
+ */
+export function columnDisplayName(col: DictColumn, raw = false): string {
+  if (raw) return `${col.friendlyName} (ID)`;
+  if (col.visibility === 'ResolveToName') return col.friendlyName.replace(/\s*(Id|ID)$/, '') || col.friendlyName;
+  return col.friendlyName;
+}
+
 /** Tables a report builder may use: mirrored and approved, not Blocked, audience not None. */
 export function isUsableTable(t: DictTable): boolean {
   return t.mirrored && isApproved(t.status) && t.tenantScope !== 'Blocked' && t.audience !== 'None';

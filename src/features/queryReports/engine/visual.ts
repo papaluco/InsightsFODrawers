@@ -4,6 +4,7 @@
 // Settings are stored; SQL is generated on every run, never saved.
 
 import {
+  columnDisplayName,
   effectiveVisibility,
   findColumn,
   findTable,
@@ -14,7 +15,9 @@ import {
   type DictColumn,
   type DictTable,
 } from './dictionary';
-import { compileSql } from './compiler';
+import { compileSql, sqlTypeOf } from './compiler';
+import { translateFormula } from './formula';
+import type { SqlType } from './functions';
 import { siteTypeCategoryFor } from './smartParameters';
 import type { CompileResult, Diagnostic, ParameterValue, QueryContext } from './types';
 
@@ -40,11 +43,34 @@ export type VisualCalc =
   /** T-SQL expression over other fields written as [Field label]; functions must be in the catalog. */
   | { kind: 'formula'; expression: string };
 
+/**
+ * Point-and-click transforms of a column (screen 4). One chain per column, applied in order.
+ * Map values and If blank keep the original value when nothing matches.
+ */
+export type ColumnTransform =
+  | { kind: 'trim' }
+  | { kind: 'mapValues'; rows: Array<{ when: string; then: string }>; otherwise?: string }
+  | { kind: 'dateFormat'; pattern: string }
+  | { kind: 'ifBlank'; value: string }
+  /** Excel-style formula; [Value] is the result of the previous step. */
+  | { kind: 'formula'; expression: string };
+
+/** Display formatting is a column setting, not a transform: it changes how a value looks, never the query (brief). */
+export interface ColumnFormat {
+  kind: 'number' | 'currency' | 'percent' | 'date' | 'text';
+  decimals?: number;
+  /** Date styles: short (12/9/2026), medium (Dec 9, 2026), long (December 9, 2026), dateTime (Dec 9, 2026, 8:15 AM). */
+  dateStyle?: 'short' | 'medium' | 'long' | 'dateTime';
+}
+
 export interface VisualField {
   id: string;
+  /** The display name (screen 4). Defaults to the dictionary's friendly name. */
   label?: string;
   source?: FieldSource;
   calc?: VisualCalc;
+  transforms?: ColumnTransform[];
+  format?: ColumnFormat;
   /** Kept for filters or sorting, not shown (column settings: Hide from output). */
   hidden?: boolean;
 }
@@ -110,6 +136,33 @@ const str = (v: string) => `'${v.replace(/'/g, "''")}'`;
 
 class VisualError extends Error {}
 
+/**
+ * Many-to-one join path from `base` to `target` over Data Dictionary links (foreign keys and links added by hand;
+ * unaccepted suggestions are ignored), up to 3 hops. null when there is none. Also used by the Data panel.
+ */
+export function linkPath(dict: Dictionary, base: DictTable, target: DictTable): DictTable[] | null {
+  if (target === base) return [base];
+  const queue: DictTable[][] = [[base]];
+  const seen = new Set([base.key]);
+  while (queue.length) {
+    const path = queue.shift()!;
+    if (path.length > 4) break;
+    const last = path[path.length - 1];
+    const parents = dict.relationships
+      .filter((r) => r.child === last.key && r.source !== 'suggested')
+      .map((r) => findTable(dict, r.parent))
+      .filter((t): t is DictTable => !!t && t.mirrored);
+    for (const p of parents) {
+      if (seen.has(p.key)) continue;
+      const next = [...path, p];
+      if (p === target) return next;
+      seen.add(p.key);
+      queue.push(next);
+    }
+  }
+  return null;
+}
+
 interface Join {
   alias: string;
   sql: string;
@@ -138,28 +191,9 @@ class VisualEmitter {
     throw new VisualError(message);
   }
 
-  /** Many-to-one join path from the base table to `target` over dictionary links (breadth-first, up to 3 hops). */
+  /** Many-to-one join path from the base table to `target` over dictionary links. */
   pathTo(target: DictTable): DictTable[] {
-    if (target === this.base) return [this.base];
-    const queue: DictTable[][] = [[this.base]];
-    const seen = new Set([this.base.key]);
-    while (queue.length) {
-      const path = queue.shift()!;
-      if (path.length > 4) break;
-      const last = path[path.length - 1];
-      const parents = this.dict.relationships
-        .filter((r) => r.child === last.key)
-        .map((r) => findTable(this.dict, r.parent))
-        .filter((t): t is DictTable => !!t && t.mirrored);
-      for (const p of parents) {
-        if (seen.has(p.key)) continue;
-        const next = [...path, p];
-        if (p === target) return next;
-        seen.add(p.key);
-        queue.push(next);
-      }
-    }
-    return this.fail(`${target.name} isn't linked to ${this.base.name} in the Data Dictionary.`);
+    return linkPath(this.dict, this.base, target) ?? this.fail(`${target.name} isn't linked to ${this.base.name} in the Data Dictionary.`);
   }
 
   /** Alias of a table reached along a path, adding LEFT JOINs as needed. */
@@ -223,7 +257,7 @@ class VisualEmitter {
     if (f.source) {
       const table = findTable(this.dict, f.source.table);
       const col = table ? findColumn(table, f.source.column) : undefined;
-      return col?.friendlyName ?? f.source.column;
+      return col ? columnDisplayName(col, f.source.raw && this.ctx.audience === 'cybersoft') : f.source.column;
     }
     return f.id;
   }
@@ -235,11 +269,52 @@ class VisualEmitter {
     const f = this.def.fields.find((x) => x.id === id);
     if (!f) this.fail(`Field ${id} isn't defined.`);
     let sql: string;
-    if (f!.source) sql = this.sourceSql(f!.source).sql;
-    else if (f!.calc) sql = this.calc(f!.calc, [...stack, id]);
+    let type: SqlType = 'unknown';
+    if (f!.source) {
+      const src = this.sourceSql(f!.source);
+      sql = src.sql;
+      type = src.col.visibility === 'ResolveToName' && !f!.source.raw ? 'text' : sqlTypeOf(src.col.type);
+    } else if (f!.calc) sql = this.calc(f!.calc, [...stack, id]);
     else return this.fail(`Field ${id} has no source.`);
+    for (const t of f!.transforms ?? []) {
+      const r = this.transform(sql, type, t, [...stack, id]);
+      sql = r.sql;
+      type = r.type;
+    }
     this.fieldSql.set(id, sql);
     return sql;
+  }
+
+  /** One step of a column's transform chain (screen 4). */
+  transform(x: string, type: SqlType, t: ColumnTransform, stack: string[]): { sql: string; type: SqlType } {
+    const lit = (v: string, as: SqlType) => (as === 'number' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? v.trim() : str(v));
+    switch (t.kind) {
+      case 'trim':
+        return { sql: `TRIM(${x})`, type: 'text' };
+      case 'dateFormat':
+        return { sql: `FORMAT(${x}, ${str(t.pattern)})`, type: 'text' };
+      case 'ifBlank':
+        return { sql: type === 'text' ? `ISNULL(NULLIF(${x}, ''), ${str(t.value)})` : `ISNULL(${x}, ${lit(t.value, type)})`, type };
+      case 'mapValues': {
+        if (t.rows.length === 0) return { sql: x, type };
+        const whens = t.rows.map((r) => `WHEN ${lit(r.when, type)} THEN ${str(r.then)}`).join(' ');
+        const other = t.otherwise !== undefined && t.otherwise !== '' ? str(t.otherwise) : `CAST(${x} AS varchar(4000))`;
+        return { sql: `CASE ${x} ${whens} ELSE ${other} END`, type: 'text' };
+      }
+      case 'formula': {
+        const r = translateFormula(t.expression, (label) => (label.toLowerCase() === 'value' ? x : this.refSql(label, stack)));
+        if (!r.ok) return this.fail(`Formula: ${r.error}`);
+        return { sql: `(${r.tsql})`, type: 'unknown' };
+      }
+      default:
+        return this.fail('Unknown transform.');
+    }
+  }
+
+  /** SQL for a field referenced by its display name or id inside a formula. */
+  refSql(labelOrId: string, stack: string[]): string | null {
+    const ref = this.def.fields.find((x) => x.id === labelOrId || this.defaultLabel(x).toLowerCase() === labelOrId.toLowerCase());
+    return ref ? this.field(ref.id, stack) : null;
   }
 
   calc(c: VisualCalc, stack: string[]): string {
@@ -275,11 +350,11 @@ class VisualEmitter {
         return `DATEDIFF(${c.part}, ${this.field(c.start, stack)}, ${this.field(c.end, stack)})`;
       case 'round':
         return `ROUND(${this.field(c.field, stack)}, ${Math.trunc(Number(c.decimals))})`;
-      case 'formula':
-        return `(${c.expression.replace(/\[([^\]]+)\]/g, (whole, label: string) => {
-          const ref = this.def.fields.find((x) => this.defaultLabel(x).toLowerCase() === label.toLowerCase() || x.id === label);
-          return ref ? this.field(ref.id, stack) : whole;
-        })})`;
+      case 'formula': {
+        const r = translateFormula(c.expression, (label) => this.refSql(label, stack));
+        if (!r.ok) return this.fail(`Formula: ${r.error}`);
+        return `(${r.tsql})`;
+      }
       default:
         return this.fail('Unknown calculated column.');
     }
@@ -318,6 +393,9 @@ class VisualEmitter {
       if (p === 'AllSites' || p === 'AllDistricts' || p === 'MyDistrict') return null; // no filter (scope still applies)
       v = p as FilterValue;
     }
+    // A parameter that holds several values (Sites) turns = into IN.
+    if (Array.isArray(v) && c.operator === 'equals') return `${f} IN (${this.value(v)})`;
+    if (Array.isArray(v) && c.operator === 'notEquals') return `${f} NOT IN (${this.value(v)})`;
     switch (c.operator) {
       case 'equals': return `${f} = ${this.value(v)}`;
       case 'notEquals': return `${f} <> ${this.value(v)}`;
@@ -434,6 +512,11 @@ class VisualEmitter {
     return lines.join('\n');
   }
 
+  /** Output label of each field and measure (unique), so results can be matched back to column settings. */
+  labelsById(): Record<string, string> {
+    return Object.fromEntries(this.fieldLabel);
+  }
+
   /** PR_Region.Name reached along the base table's region path. */
   districtName(): string | null {
     const regionTable = findTable(this.dict, 'PR_Region')!;
@@ -461,7 +544,11 @@ class VisualEmitter {
 }
 
 /** Visual definition → T-SQL (for View SQL and the Visual | SQL toggle). */
-export function visualToTsql(def: VisualDefinition, dict: Dictionary, ctx: QueryContext): { tsql: string | null; diagnostics: Diagnostic[] } {
+export function visualToTsql(
+  def: VisualDefinition,
+  dict: Dictionary,
+  ctx: QueryContext,
+): { tsql: string | null; diagnostics: Diagnostic[]; fieldLabels: Record<string, string> } {
   const emitter = (() => {
     try {
       return new VisualEmitter(dict, ctx, def);
@@ -470,21 +557,22 @@ export function visualToTsql(def: VisualDefinition, dict: Dictionary, ctx: Query
       throw err;
     }
   })();
-  if (!emitter) return { tsql: null, diagnostics: [{ severity: 'error', code: 'BLOCKED', message: `${def.baseTable} isn't available.` }] };
+  if (!emitter) return { tsql: null, diagnostics: [{ severity: 'error', code: 'BLOCKED', message: `${def.baseTable} isn't available.` }], fieldLabels: {} };
   try {
-    return { tsql: emitter.emit(), diagnostics: emitter.diagnostics };
+    const tsql = emitter.emit();
+    return { tsql, diagnostics: emitter.diagnostics, fieldLabels: emitter.labelsById() };
   } catch (err) {
-    if (err instanceof VisualError) return { tsql: null, diagnostics: emitter.diagnostics };
+    if (err instanceof VisualError) return { tsql: null, diagnostics: emitter.diagnostics, fieldLabels: {} };
     throw err;
   }
 }
 
 /** Visual definition → checked, scoped Postgres (the same compiler as SQL mode). */
-export function compileVisual(def: VisualDefinition, dict: Dictionary, ctx: QueryContext): CompileResult {
-  const { tsql, diagnostics } = visualToTsql(def, dict, ctx);
+export function compileVisual(def: VisualDefinition, dict: Dictionary, ctx: QueryContext): CompileResult & { fieldLabels: Record<string, string> } {
+  const { tsql, diagnostics, fieldLabels } = visualToTsql(def, dict, ctx);
   if (!tsql) {
-    return { ok: false, diagnostics, tsql: '', postgres: null, outputs: [], dependencies: { tables: [], columns: [] }, containsPii: false };
+    return { ok: false, diagnostics, tsql: '', postgres: null, outputs: [], dependencies: { tables: [], columns: [] }, containsPii: false, fieldLabels };
   }
   const result = compileSql(tsql, dict, ctx);
-  return { ...result, diagnostics: [...diagnostics, ...result.diagnostics] };
+  return { ...result, diagnostics: [...diagnostics, ...result.diagnostics], fieldLabels };
 }

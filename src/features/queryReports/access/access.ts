@@ -93,3 +93,30 @@ export const canEditQueriositySettings = (v: Viewer) => isCyberSoft(v);
 
 /** Settings → System Settings → Reports (PDF title and subtitle): district admins (PO answer 5; plan 9.2 default). */
 export const canEditPdfTitle = (v: Viewer) => v.persona.districtAdmin;
+
+/** Permission view of a saved report (shape from service/reportsService.ts) for canEditReport / canDeleteReport. */
+export function reportRef(r: {
+  ownerUserId: number;
+  regionIds: number[];
+  scopeLevel: ReportRef['scopeLevel'];
+  mode: ReportRef['mode'];
+}): ReportRef {
+  return { ownerUserId: r.ownerUserId, regionIds: r.regionIds, scopeLevel: r.scopeLevel, mode: r.mode };
+}
+
+/** Actions menu on the list (screen 1): View sees Run, View Configuration, Recently Run Reports and Email Now (brief). */
+export type ReportAction = 'run' | 'viewConfiguration' | 'viewHistory' | 'recentRuns' | 'emailNow' | 'distributeNow' | 'clone' | 'delete';
+
+export function reportActions(v: Viewer, r: ReportRef, hasDistribution: boolean): ReportAction[] {
+  const out: ReportAction[] = [];
+  if (!canViewReports(v)) return out;
+  out.push('run', 'viewConfiguration');
+  const editable = canEditReport(v, r);
+  // View History and Distribute Now go with the right to change the report (open question for the PO, see 2a report).
+  if (editable || canCreateReports(v)) out.push('viewHistory');
+  out.push('recentRuns', 'emailNow');
+  if (hasDistribution && editable) out.push('distributeNow');
+  if (canCreateReports(v)) out.push('clone');
+  if (canDeleteReport(v, r)) out.push('delete');
+  return out;
+}

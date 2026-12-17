@@ -105,3 +105,9 @@ export function localDate(instant: Date, timeZone: string): CalendarDate {
 export function startOfLocalDay(d: CalendarDate, timeZone: string): Date {
   return zonedToUtc(d.year, d.month, d.day, 0, 0, timeZone);
 }
+
+// --- The demo clock ticks from the fixed "today" -----------------------------------------------------------
+// The prototype's "now" starts at QR_DEMO_NOW when the page loads and moves forward in real time, so saves and runs get
+// distinct timestamps that still fall on the demo day. Rules never read this directly: they take `now` as an argument.
+const APP_STARTED = Date.now();
+export const demoNow = (): Date => new Date(QR_DEMO_NOW.getTime() + (Date.now() - APP_STARTED));
