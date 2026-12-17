@@ -83,7 +83,8 @@ export function ScChipPicker({ label, options, value, onChange, minChars = 0, pl
           />
         </div>
       </div>
-      {open && !disabled && (
+      {/* With a minimum length, the list (and its "Type 3+ characters" hint) appears once the person starts typing. */}
+      {open && !disabled && (minChars === 0 || q.length > 0) && (
         <ul id={`${id}-list`} role="listbox" aria-label={`${label} matches`} className="absolute left-0 right-0 z-20 mt-1 max-h-56 overflow-auto rounded border border-gray-200 bg-white py-1 shadow-lg">
           {!ready ? (
             <li className="px-3 py-2 text-[13px] text-gray-600">Type {minChars}+ characters to search.</li>

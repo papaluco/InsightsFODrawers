@@ -18,6 +18,7 @@ const viewOnly = viewerFor('district-view', 101, false);
 const it101 = viewerFor('district-it', 101, true);
 const itNoPii = viewerFor('district-it', 101, false);
 const support = viewerFor('customer-support', 101, true);
+const mesaViewer = viewerFor('district-view', 103, false); // Harper Galloway: the smoke test's inbox message goes to a district the demos don't use
 
 describe.skipIf(!enabled)('Supabase smoke test: distribution, runs, history, inbox, PDF settings', () => {
   let report: SavedReport;
@@ -75,11 +76,11 @@ describe.skipIf(!enabled)('Supabase smoke test: distribution, runs, history, inb
     runId = await recordDelivery(it101, {
       run: { reportId: report.id, regionIds: [101], trigger: 'Distribute Now', status: 'Success', rowCount: 3, containsPii: true, detail: { format: 'CSV', recipients: [{ name: 'Riley Ashdown', channel: 'Inbox', outcome: 'Sent without PII columns', skippedColumns: ['Email'] }] } },
       file: { fileName: 'full.csv', mime: 'text/csv', encoding: 'gzip', sizeBytes: 10, contentB64: 'AAAA', plain: { fileName: 'plain.csv', mime: 'text/csv', encoding: 'gzip', sizeBytes: 5, contentB64: 'BBBB' } },
-      inbox: [{ userId: 101001, subject, body: 'Three rows.', link: 'qr-run:{runId}' }],
+      inbox: [{ userId: 103001, subject, body: 'Three rows.', link: 'qr-run:{runId}' }],
     });
     const runs = await listRuns(viewOnly, report.id);
     expect(runs[0]).toMatchObject({ id: runId, trigger: 'Distribute Now', containsPii: true, fileName: 'full.csv', hasPlainFile: true, runBy: 'Morgan Calloway' });
-    const inbox = await listInbox(viewerFor('district-view', 101, false));
+    const inbox = await listInbox(mesaViewer);
     expect(inbox.find((m) => m.subject === subject)?.link).toBe(`qr-run:${runId}`);
   });
 
@@ -95,10 +96,16 @@ describe.skipIf(!enabled)('Supabase smoke test: distribution, runs, history, inb
     expect((await getRunFile(it101, noCopy)).fileName).toBe('only-full.csv');
   });
 
+  it('the file of a run of an unsaved report belongs to the person who ran it', async () => {
+    const id = await recordDelivery(support, { run: { reportId: null, regionIds: [101], trigger: 'Full download', status: 'Success', rowCount: 1 }, file: { fileName: 'unsaved.csv', mime: 'text/csv', encoding: 'gzip', sizeBytes: 1, contentB64: 'DDDD' } });
+    expect((await getRunFile(support, id)).fileName).toBe('unsaved.csv');
+    await expect(getRunFile(it101, id)).rejects.toMatchObject({ kind: 'notFound' });
+  });
+
   it('system runs show "System" as the person; inbox messages can be marked read', async () => {
     await recordDelivery(it101, { run: { reportId: report.id, regionIds: [101], trigger: 'Scheduled', status: 'Success', system: true, rowCount: 0 } });
     expect((await listRuns(it101, report.id))[0].runBy).toBe('System');
-    const v = viewerFor('district-view', 101, false);
+    const v = mesaViewer;
     const msg = (await listInbox(v)).find((m) => !m.read)!;
     await markInboxRead(v, msg.id);
     expect((await listInbox(v)).find((m) => m.id === msg.id)?.read).toBe(true);
