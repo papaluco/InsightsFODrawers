@@ -1,5 +1,6 @@
 // Query Reports list (brief screen 1) and Templates list (screen 2): filtering, sorting, labels. Pure TypeScript.
 
+import type { ExportTable } from '../engine/files';
 import type { ReportMode, ReportModule, SavedReport } from '../service/reportsService';
 
 export interface ListFilters {
@@ -97,4 +98,21 @@ export function scheduleSummary(r: SavedReport): string | null {
   const time = `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
   const days = s.days.length === 7 ? 'daily' : s.days.length === 5 && !s.days.includes('Sat') && !s.days.includes('Sun') ? 'on weekdays' : `on ${s.days.join(', ')}`;
   return `${s.kind === 'Once' ? 'Once' : 'Recurring'} ${days} at ${time}`;
+}
+
+/** The list as a table for "Export the list": the columns the grid shows, as text. */
+export function listExportTable(rows: SavedReport[], tab: 'reports' | 'templates', timeZone: string): ExportTable {
+  const yn = (b: boolean) => (b ? 'Yes' : 'No');
+  const defs: Array<[string, (r: SavedReport) => string]> =
+    tab === 'reports'
+      ? [
+          ['Name', (r) => r.name], ['Module', (r) => MODULE_LABEL[r.module]], ['Mode', (r) => r.mode], ['Scheduled', (r) => yn(r.scheduled)],
+          ['Distributed', (r) => yn(r.distributedMethods.length > 0)], ['Owner', (r) => r.ownerName ?? ''], ['Last run', (r) => formatDateTime(r.lastRun, timeZone)],
+        ]
+      : [
+          ['Name', (r) => r.name], ['Module', (r) => MODULE_LABEL[r.module]], ['Description', (r) => r.description ?? ''],
+          ['Version', (r) => String(r.templateVersion ?? '')], ['Updated', (r) => formatDate(r.updatedOn ?? r.createdOn, timeZone)],
+        ];
+  const text = rows.map((r) => defs.map(([, f]) => f(r)));
+  return { columns: defs.map(([name]) => ({ name, kind: 'text' as const, pii: false })), raw: text, text };
 }

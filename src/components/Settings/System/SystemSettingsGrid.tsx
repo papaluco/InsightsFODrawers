@@ -339,13 +339,15 @@ export const SystemSettingsGrid: React.FC<SystemSettingsGridProps> = ({ settings
                   })}
                   <td className="px-4 py-2.5 text-right whitespace-nowrap">
                     <div className="flex items-center justify-end gap-1">
-                      <button
-                        onClick={() => onEdit(s)}
-                        title="Edit"
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-                      >
-                        <Edit2 size={14} />
-                      </button>
+                      {s.editable !== false && (
+                        <button
+                          onClick={() => onEdit(s)}
+                          title="Edit"
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+                        >
+                          <Edit2 size={14} />
+                        </button>
+                      )}
                       <button
                         onClick={() => onViewDetails(s)}
                         title="Details"

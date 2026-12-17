@@ -12,6 +12,7 @@ import { ConfirmDialog } from '../../onboarding/components/ui/primitives';
 import { resetDemo } from '../service/queryReportsService';
 import { currentUser, isCyberSoft } from '../access/access';
 import { DEMO_DISTRICTS, PERSONAS, type PersonaId } from '../access/personas';
+import { PrototypeInbox, RunDueSchedulesButton } from './PrototypeInbox';
 import { usePrototypeStore, useQueriositySettings, useViewer, type QueriosityKey } from '../store/prototypeStore';
 
 const SWITCHES: Array<{ key: QueriosityKey; label: string }> = [
@@ -122,13 +123,17 @@ export function PrototypeBar({ compact = false }: { compact?: boolean }) {
         })}
       </fieldset>
       )}
-      <button
-        type="button"
-        onClick={() => setConfirmReset(true)}
-        className="ml-auto flex items-center gap-1.5 rounded-md border border-amber-300 bg-white px-2.5 py-1 font-semibold hover:bg-amber-100"
-      >
-        <RotateCcw size={14} aria-hidden /> Reset demo data
-      </button>
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        <PrototypeInbox />
+        {!compact && <RunDueSchedulesButton />}
+        <button
+          type="button"
+          onClick={() => setConfirmReset(true)}
+          className="flex items-center gap-1.5 rounded-md border border-amber-300 bg-white px-2.5 py-1 font-semibold hover:bg-amber-100"
+        >
+          <RotateCcw size={14} aria-hidden /> Reset demo data
+        </button>
+      </div>
       {confirmReset && (
         <ConfirmDialog
           title="Reset demo data?"

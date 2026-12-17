@@ -13,6 +13,10 @@ export interface SystemSetting {
   description: string;
   lastUpdatedBy: string;
   lastUpdatedAt: string;
+  /** False hides the Edit button (a setting the current user can read but not change). Default true. */
+  editable?: boolean;
+  /** A String setting may be saved blank (Query Reports PDF subtitle). Default false. */
+  allowEmpty?: boolean;
 }
 
 export const MOCK_SYSTEM_SETTINGS: SystemSetting[] = [

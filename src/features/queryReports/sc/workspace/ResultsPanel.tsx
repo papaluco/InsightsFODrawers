@@ -1,9 +1,10 @@
-// Results (brief screen 3): tabs Table | Print (Print is built in 2b), a status line (rows, run time, data as of, and the
-// row-limit notice), View SQL (read-only, with Copy), Export (2b), and the Table: sortable columns using the display names
-// and formats. Blocked queries say which column or statement and why.
+// Results (brief screen 3): tabs Table | Print, a status line (rows, run time, data as of, and the row-limit notice),
+// View SQL (read-only, with Copy), the Export menu (Excel, CSV, delimited, PDF, Download full data), and the Table: sortable
+// columns using the display names and formats. Blocked queries say which column or statement and why.
 
-import { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowDown, ArrowUp, Copy, Download, Loader2, ShieldAlert } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Copy, Download, Loader2, ShieldAlert } from 'lucide-react';
+import { ActionMenu, type ActionMenuItem } from '../../../goals/components/ActionMenu';
 import type { ColumnFormat } from '../../engine/visual';
 import type { RunState } from '../../workspace/hooks';
 import { cellKind, formatCell, sortKey } from '../../workspace/format';
@@ -25,17 +26,22 @@ interface Props {
   audience: PanelAudience;
   hasContent: boolean;
   missingRequired: boolean;
-  onExport: () => void;
+  /** The Print tab's content (PrintPanel), built by the workspace. */
+  print: ReactNode;
+  /** Items of the Export menu; empty hides it until there is something to export. */
+  exportItems: Array<ActionMenuItem<string>>;
+  onExport: (id: string) => void;
   onCopied: () => void;
 }
 
 const PAGE_SIZES = [25, 50, 100];
 
-export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, audience, hasContent, missingRequired, onExport, onCopied }: Props) {
+export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, audience, hasContent, missingRequired, print, exportItems, onExport, onCopied }: Props) {
   const [sort, setSort] = useState<{ col: string; dir: 'asc' | 'desc' } | null>(null);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(50);
   const [showSql, setShowSql] = useState(false);
+  const [tab, setTab] = useState<'table' | 'print'>('table');
 
   const result = run.result;
   const cols = useMemo(() => (result?.columns ?? []).map((c) => ({ ...c, kind: cellKind(c.type) })), [result]);
@@ -66,9 +72,21 @@ export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, au
   return (
     <section aria-label="Results" className="rounded border border-gray-200 bg-white">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-gray-200 px-4">
-        <div role="tablist" className="flex">
-          <button role="tab" aria-selected type="button" className="-mb-px border-b-2 border-primary px-4 py-3 text-[14px] font-semibold uppercase tracking-wide text-primary">Table</button>
-          <button role="tab" aria-selected={false} aria-disabled type="button" title="Print layout, with the district's header and footer, is coming in 2b" onClick={onExport} className="-mb-px cursor-not-allowed border-b-2 border-transparent px-4 py-3 text-[14px] font-semibold uppercase tracking-wide text-gray-400">Print</button>
+        <div role="tablist" aria-label="Results view" className="flex">
+          {(['table', 'print'] as const).map((t) => (
+            <button
+              key={t}
+              role="tab"
+              id={`results-tab-${t}`}
+              aria-selected={tab === t}
+              aria-controls="results-tabpanel"
+              type="button"
+              onClick={() => setTab(t)}
+              className={`-mb-px border-b-2 px-4 py-3 text-[14px] font-semibold uppercase tracking-wide ${tab === t ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-primary'}`}
+            >
+              {t === 'table' ? 'Table' : 'Print'}
+            </button>
+          ))}
         </div>
         <div className="flex flex-1 flex-wrap items-center justify-end gap-x-4 gap-y-1 text-[13px] text-gray-700" aria-live="polite">
           {run.status === 'running' && <span className="flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" aria-hidden /> {isPreview ? 'Updating preview…' : 'Running…'}</span>}
@@ -81,7 +99,18 @@ export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, au
             </>
           )}
           {viewSql && <button type="button" onClick={() => setShowSql((s) => !s)} aria-expanded={showSql} className="font-semibold text-primary hover:underline">View SQL</button>}
-          <button type="button" onClick={onExport} className="flex items-center gap-1 font-semibold text-primary hover:underline"><Download size={14} aria-hidden /> Export</button>
+          {exportItems.length > 0 ? (
+            <ActionMenu
+              items={exportItems}
+              onSelect={onExport}
+              label="Export"
+              trigger={<><Download size={14} aria-hidden /> Export <ChevronDown size={14} aria-hidden /></>}
+              triggerClassName="flex items-center gap-1 font-semibold text-primary hover:underline"
+              menuWidth="w-60"
+            />
+          ) : (
+            <button type="button" disabled title="Run the report to export it" className="flex items-center gap-1 font-semibold text-gray-400"><Download size={14} aria-hidden /> Export</button>
+          )}
         </div>
       </div>
 
@@ -101,7 +130,7 @@ export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, au
         </div>
       )}
 
-      {run.status === 'error' && (
+      {tab === 'table' && run.status === 'error' && (
         <div role="alert" className="m-4 rounded border border-red-200 bg-red-50 p-4">
           <p className="flex items-center gap-2 text-[14px] font-semibold text-red-900"><ShieldAlert size={18} aria-hidden /> This query can't run</p>
           <ul className="mt-2 list-disc space-y-1 pl-6 text-[14px] text-red-900">
@@ -110,7 +139,7 @@ export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, au
         </div>
       )}
 
-      {run.status === 'idle' && (
+      {tab === 'table' && run.status === 'idle' && (
         <div className="px-4 py-14 text-center">
           <p className="text-[16px] font-semibold text-gray-900">{run.cancelled ? 'Run cancelled' : hasContent ? 'Ready to run' : 'Nothing to show yet'}</p>
           <p className="mx-auto mt-1 max-w-md text-[14px] text-gray-600">
@@ -122,8 +151,10 @@ export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, au
         </div>
       )}
 
-      {result && (run.status === 'done' || run.status === 'running') && (
-        <>
+      {tab === 'print' && <div id="results-tabpanel" role="tabpanel" aria-labelledby="results-tab-print">{print}</div>}
+
+      {tab === 'table' && result && (run.status === 'done' || run.status === 'running') && (
+        <div id="results-tabpanel" role="tabpanel" aria-labelledby="results-tab-table">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] border-collapse">
               <thead>
@@ -171,7 +202,7 @@ export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, au
               </div>
             </div>
           )}
-        </>
+        </div>
       )}
     </section>
   );

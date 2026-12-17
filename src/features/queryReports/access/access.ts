@@ -57,6 +57,15 @@ export function canDeleteReport(v: Viewer, r: ReportRef): boolean {
   return v.persona.permissions.create && r.ownerUserId === currentUser(v).userId;
 }
 
+/**
+ * Distribute and Distribute Now (PO answer, Prompt 2b step 0): the Edit permission, or ownership of the report with Create.
+ * A template is never distributed; clone it first.
+ */
+export function canDistributeReport(v: Viewer, r: ReportRef): boolean {
+  if (r.scopeLevel === 'Template' || !inMyDistrict(v, r)) return false;
+  return v.persona.permissions.edit || (v.persona.permissions.create && r.ownerUserId === currentUser(v).userId);
+}
+
 // --- Districts and data ---------------------------------------------------------------------------
 /** District users are locked to their RegionId; Global users pick one, several or all (decision 33). */
 export const canPickDistricts = (v: Viewer) => isCyberSoft(v);
@@ -111,11 +120,10 @@ export function reportActions(v: Viewer, r: ReportRef, hasDistribution: boolean)
   const out: ReportAction[] = [];
   if (!canViewReports(v)) return out;
   out.push('run', 'viewConfiguration');
-  const editable = canEditReport(v, r);
-  // View History and Distribute Now go with the right to change the report (open question for the PO, see 2a report).
-  if (editable || canCreateReports(v)) out.push('viewHistory');
-  out.push('recentRuns', 'emailNow');
-  if (hasDistribution && editable) out.push('distributeNow');
+  // PO answer (Prompt 2b step 0): View History needs only the ability to view the report; Distribute Now needs Edit, or
+  // ownership with Create.
+  out.push('viewHistory', 'recentRuns', 'emailNow');
+  if (hasDistribution && canDistributeReport(v, r)) out.push('distributeNow');
   if (canCreateReports(v)) out.push('clone');
   if (canDeleteReport(v, r)) out.push('delete');
   return out;

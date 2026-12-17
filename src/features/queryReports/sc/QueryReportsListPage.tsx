@@ -18,6 +18,9 @@ import {
   type ReportAction,
 } from '../access/access';
 import { DEMO_DISTRICTS } from '../access/personas';
+import { demoNow } from '../engine/demoClock';
+import { toDelimited } from '../engine/files';
+import { downloadBytes, textBytes } from '../workspace/fileStore';
 import { QR_ROUTES } from '../routes';
 import {
   cloneReport,
@@ -37,6 +40,7 @@ import {
   formatDate,
   formatDateTime,
   healthTooltip,
+  listExportTable,
   MODULE_LABEL,
   nextSort,
   sortReports,
@@ -44,6 +48,7 @@ import {
   type SortKey,
   type SortState,
 } from './listModel';
+import { ReportActionHost, type HostAction } from './workspace/ReportActionHost';
 import { ScSelect, ScTextField } from './ui/ScForm';
 import { ScBadge, ScPager, ScStar, ScTh, ScYesNo, scTd } from './ui/ScGrid';
 import { ScButton, ScCard, ScPageHeader, ScTabs } from './ui/ScUi';
@@ -63,8 +68,8 @@ const ACTION_LABEL: Record<ReportAction, string> = {
   delete: 'Delete',
 };
 
-/** Actions whose drawers are built in Prompt 2b. */
-const COMING_IN_2B: ReadonlySet<string> = new Set(['viewConfiguration', 'viewHistory', 'recentRuns', 'emailNow', 'distributeNow']);
+/** Actions that open a report drawer (screens 7–11), handled by ReportActionHost. */
+const DRAWER_ACTIONS: ReadonlySet<string> = new Set(['viewConfiguration', 'viewHistory', 'recentRuns', 'emailNow', 'distributeNow']);
 
 export function QueryReportsListPage() {
   const viewer = useViewer();
@@ -87,6 +92,7 @@ export function QueryReportsListPage() {
   const [pageSize, setPageSize] = useState(10);
   const [pendingDelete, setPendingDelete] = useState<SavedReport | null>(null);
   const [busy, setBusy] = useState(false);
+  const [drawer, setDrawer] = useState<{ action: HostAction; report: SavedReport } | null>(null);
 
   const district = DEMO_DISTRICTS.find((d) => d.regionId === viewer.regionId);
   const timeZone = district?.timeZone ?? 'America/Chicago';
@@ -173,6 +179,13 @@ export function QueryReportsListPage() {
     }
   };
 
+  /** The grid as a real CSV file, with the current filters and sort. */
+  const exportList = () => {
+    const name = tab === 'reports' ? 'Query Reports' : 'Query Report templates';
+    downloadBytes(`${name} ${demoNow().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8', textBytes(toDelimited(listExportTable(rows, tab, timeZone), 'CSV', true)));
+    showToast(`Exported ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}.`, 'success');
+  };
+
   const onAction = (r: SavedReport, action: string) => {
     if (action === 'run') navigate(`${QR_ROUTES.scQueryReport(r.id)}?run=1`);
     else if (action === 'clone') void clone(r);
@@ -185,7 +198,7 @@ export function QueryReportsListPage() {
           return load();
         })
         .catch((err) => showToast((err as Error).message));
-    } else if (COMING_IN_2B.has(action)) showToast(`${ACTION_LABEL[action as ReportAction]} is coming in 2b.`);
+    } else if (DRAWER_ACTIONS.has(action)) setDrawer({ action: action as HostAction, report: r });
   };
 
   const reportMenu = (r: SavedReport): Array<ActionMenuItem<string>> =>
@@ -327,7 +340,7 @@ export function QueryReportsListPage() {
             type="button"
             aria-label="Export the list"
             title="Export the list"
-            onClick={() => showToast('Exporting the list is coming in 2b.')}
+            onClick={exportList}
             className="rounded p-2 text-gray-700 hover:bg-gray-100"
           >
             <Download size={22} />
@@ -489,6 +502,8 @@ export function QueryReportsListPage() {
         )}
         {source !== null && rows.length > 0 && <ScPager page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={setPageSize} />}
       </ScCard>
+
+      {drawer && <ReportActionHost action={drawer.action} report={drawer.report} onClose={() => setDrawer(null)} onDone={() => void load()} />}
 
       {pendingDelete && (
         <ConfirmDialog

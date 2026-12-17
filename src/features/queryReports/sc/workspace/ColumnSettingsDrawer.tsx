@@ -1,4 +1,4 @@
-// Screen 4: Column settings drawer. Display name, a transform chain (Trim, Map values, Date/time format, If blank show,
+// Screen 4: Column settings drawer. Display name, a transform chain (Trim, Map values, Convert date to text, If blank show,
 // Formula; applied in order), display format, sort and its order across columns, and Hide from output.
 // Changes apply to the configuration as you make them; Done closes the drawer.
 
@@ -23,7 +23,7 @@ interface Props {
 const TRANSFORM_LABEL: Record<ColumnTransform['kind'], string> = {
   trim: 'Trim',
   mapValues: 'Map values',
-  dateFormat: 'Date/time format',
+  dateFormat: 'Convert date to text',
   ifBlank: 'If blank, show',
   formula: 'Formula',
 };
@@ -135,6 +135,10 @@ export function ColumnSettingsDrawer({ def, dict, fieldId, readOnly, onChange, o
                 )}
                 {t.kind === 'dateFormat' && (
                   <div className="space-y-3">
+                    <p className="text-[13px] text-gray-700">
+                      Turns the date into <strong>text</strong> in a fixed pattern, for example 2026-12-09. The column is text from here on, so it sorts and
+                      filters as text and exports with that exact pattern. To only change how a date looks and keep it a date, use <strong>Format</strong> below.
+                    </p>
                     <ScSelect label="Style" value={DATE_PATTERNS.includes(t.pattern) ? t.pattern : ''} onChange={(e) => e.target.value && setStep(i, { ...t, pattern: e.target.value })}>
                       {DATE_PATTERNS.map((p) => <option key={p} value={p}>{p}</option>)}
                       {!DATE_PATTERNS.includes(t.pattern) && <option value="">Custom</option>}
@@ -164,7 +168,7 @@ export function ColumnSettingsDrawer({ def, dict, fieldId, readOnly, onChange, o
         </section>
 
         <section aria-label="Format" className="space-y-3">
-          <ScSelect label="Format" value={field.format?.kind ?? ''} onChange={(e) => setFormat(e.target.value)} hint="How the value looks in results. It doesn't change the query.">
+          <ScSelect label="Format" value={field.format?.kind ?? ''} onChange={(e) => setFormat(e.target.value)} hint={type === 'date' ? "How the date looks in results. The value stays a date, so it still sorts and filters as a date. To turn it into text in a fixed pattern, add Convert date to text above." : "How the value looks in results. It doesn't change the query."}>
             <option value="">Default</option>
             {type === 'number' && (
               <>

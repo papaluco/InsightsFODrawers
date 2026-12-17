@@ -16,6 +16,12 @@ import type { Compiled } from './draft';
 // --- Data Dictionary --------------------------------------------------------------------------
 let dictionaryPromise: ReturnType<typeof loadDictionary> | null = null;
 
+/** The Data Dictionary for code outside React (the "Run due schedules now" job). */
+export function loadDictionaryOnce(): ReturnType<typeof loadDictionary> {
+  dictionaryPromise ??= loadDictionary();
+  return dictionaryPromise;
+}
+
 export function useDictionary(): { dict: Dictionary | null; calendars: DistrictCalendar[]; error: string | null } {
   const [state, setState] = useState<{ dict: Dictionary | null; calendars: DistrictCalendar[]; error: string | null }>({ dict: null, calendars: [], error: null });
   useEffect(() => {

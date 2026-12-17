@@ -54,3 +54,13 @@ describe('formatting', () => {
     expect(scheduleSummary(r({}))).toBeNull();
   });
 });
+
+describe('Export the list', () => {
+  it('writes the grid columns as text', async () => {
+    const { listExportTable } = await import('./listModel');
+    const r = { name: 'Weekly, runs', module: 'DataExchange', mode: 'Visual', scheduled: true, distributedMethods: ['Email'], ownerName: 'Morgan Calloway', lastRun: null } as never;
+    const t = listExportTable([r], 'reports', 'America/Chicago');
+    expect(t.columns.map((c) => c.name)).toEqual(['Name', 'Module', 'Mode', 'Scheduled', 'Distributed', 'Owner', 'Last run']);
+    expect(t.text[0].slice(0, 6)).toEqual(['Weekly, runs', 'Data Exchange', 'Visual', 'Yes', 'Yes', 'Morgan Calloway']);
+  });
+});

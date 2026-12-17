@@ -3,6 +3,7 @@ import { QR_DEMO_NOW } from '../engine/demoClock';
 import {
   canCreateReports,
   canDeleteReport,
+  canDistributeReport,
   canEditDictionary,
   canEditPdfTitle,
   canEditQueriositySettings,
@@ -12,6 +13,7 @@ import {
   canUseSqlMode,
   currentUser,
   queryContextFor,
+  reportActions,
   viewerFor,
   type ReportRef,
 } from './access';
@@ -93,5 +95,30 @@ describe('Query context', () => {
 
   it('lets Global users pick districts', () => {
     expect(queryContextFor(support, QR_DEMO_NOW, [102, 103])).toMatchObject({ audience: 'cybersoft', regionIds: [102, 103], piiViewer: true });
+  });
+});
+
+describe('Distribute and the list actions (PO answers, Prompt 2b)', () => {
+  const owned: ReportRef = { ownerUserId: 101002, regionIds: [101], scopeLevel: 'District', mode: 'Visual' };
+  const others: ReportRef = { ...owned, ownerUserId: 101003 };
+  const template: ReportRef = { ownerUserId: 1001, regionIds: [], scopeLevel: 'Template', mode: 'Visual' };
+
+  it('Distribute needs Edit, or ownership with Create', () => {
+    expect(canDistributeReport(it101, others)).toBe(true); // Edit
+    expect(canDistributeReport(editor, owned)).toBe(true); // owner with Create
+    expect(canDistributeReport(editor, others)).toBe(false); // Create alone doesn't reach other people's reports
+    expect(canDistributeReport(viewer, owned)).toBe(false);
+    expect(canDistributeReport(support, others)).toBe(true);
+  });
+  it('is limited to the viewer\'s district, and never for a template', () => {
+    expect(canDistributeReport(viewerFor('district-it', 102, true), owned)).toBe(false);
+    expect(canDistributeReport(support, template)).toBe(false);
+  });
+  it('View History needs only View; Distribute Now needs the right to distribute and a distribution', () => {
+    expect(reportActions(viewer, owned, true)).toEqual(['run', 'viewConfiguration', 'viewHistory', 'recentRuns', 'emailNow']);
+    expect(reportActions(editor, owned, true)).toContain('distributeNow');
+    expect(reportActions(editor, others, true)).not.toContain('distributeNow');
+    expect(reportActions(it101, others, false)).not.toContain('distributeNow');
+    expect(reportActions(it101, others, true)).toEqual(expect.arrayContaining(['viewHistory', 'distributeNow', 'clone', 'delete']));
   });
 });

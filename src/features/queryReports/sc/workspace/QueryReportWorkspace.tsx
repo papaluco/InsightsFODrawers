@@ -12,14 +12,21 @@ import { useToast } from '../../../../components/Common/toastContext';
 import { ActionMenu, type ActionMenuItem } from '../../../goals/components/ActionMenu';
 import { ConfirmDialog } from '../../../onboarding/components/ui/primitives';
 import {
-  canCreateReports, canEditReport, canUseSqlMode, canDeleteReport, currentUser, isCyberSoft, queryContextFor, reportRef,
+  canCreateReports, canDistributeReport, canEditReport, canUseSqlMode, canDeleteReport, currentUser, isCyberSoft, queryContextFor, reportRef,
 } from '../../access/access';
 import { BACKGROUND_REGION_IDS, DEMO_DISTRICTS } from '../../access/personas';
 import { PrototypeBar } from '../../components/PrototypeBar';
 import { demoNow } from '../../engine/demoClock';
 import { isUsableTable } from '../../engine/dictionary';
 import { SITE_TYPE_CHOICES, DATE_SMART_CHOICES, type ParameterDef, type ParameterInput } from '../../engine/parameters';
+import { buildExportTable, exportFileName, FORMAT_INFO, type ExportFormat } from '../../engine/files';
+import { DEFAULT_TEMPLATE_HTML, parametersUsedText, renderPdfChrome } from '../../engine/pdfTemplate';
+import { DEFAULT_PRINT, type PrintOptions } from '../../engine/printLayout';
 import { QR_ROUTES } from '../../routes';
+import {
+  createExportJob, getPdfSettings, getRunFile, recordDelivery, setExportJob, type PdfSettings,
+} from '../../service/distributionService';
+import { ROW_LIMIT } from '../../service/queryReportsService';
 import {
   cloneReport, deleteReport, getReport, listDistrictUsers, saveReport, type DistrictUser, type SavedReport,
 } from '../../service/reportsService';
@@ -32,6 +39,9 @@ import {
 import {
   loadDistrictChoices, loadSiteChoices, loadValueOptions, useDictionary, useRunner, type DistrictChoice, type SiteChoice,
 } from '../../workspace/hooks';
+import { columnFormats, makeFileBytes, performFullDownload, type DeliverySource } from '../../workspace/deliver';
+import { downloadBytes, downloadStored } from '../../workspace/fileStore';
+import { deliveryDeps, notifyInboxChanged } from '../export/deliveryDeps';
 import { addSourceField, isColumnShown, findFieldBySource, removeField, moduleLocked } from '../../workspace/model';
 import { formatDate, MODULE_LABEL, scheduleSummary } from '../listModel';
 import { ScSelect } from '../ui/ScForm';
@@ -42,6 +52,9 @@ import { DataPanel } from './DataPanel';
 import { DistrictPicker } from './DistrictPicker';
 import { ParametersBar } from './ParametersBar';
 import { ResultsPanel } from './ResultsPanel';
+import { DownloadFullDrawer } from './DownloadFullDrawer';
+import { PrintPanel } from './PrintPanel';
+import { ReportActionHost, type HostAction } from './ReportActionHost';
 import { SaveDrawer, type SaveValues } from './SaveDrawer';
 import { SqlEditor, type SqlEditorHandle } from './SqlEditor';
 
@@ -133,6 +146,13 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
   const [districts, setDistricts] = useState<DistrictChoice[]>([]);
   const [showMissing, setShowMissing] = useState(false);
   const editor = useRef<SqlEditorHandle>(null);
+  // Drawers (screens 7–12). Distribute saves the report first; this remembers what to open once the save is done.
+  const [host, setHost] = useState<HostAction | null>(null);
+  const afterSave = useRef<HostAction | null>(null);
+  const [fullOpen, setFullOpen] = useState(false);
+  const [runsKey, setRunsKey] = useState(0);
+  const [printOpts, setPrintOpts] = useState<PrintOptions>(DEFAULT_PRINT);
+  const [pdfSettings, setPdfSettings] = useState<PdfSettings | null>(null);
 
   // --- Query context ---------------------------------------------------------------------------------
   const regionIds = useMemo(() => (!cyber ? [viewer.regionId] : draft.allDistricts ? [...MAIN_IDS, ...BACKGROUND_REGION_IDS] : draft.regionIds.length ? draft.regionIds : [viewer.regionId]), [cyber, viewer.regionId, draft.allDistricts, draft.regionIds]);
@@ -286,6 +306,11 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
       setConvertedFrom(null);
       setSaveOpen(false);
       showToast(wasNew ? `Saved "${out.name}".` : `Saved changes to "${out.name}".`, 'success');
+      if (afterSave.current) {
+        const next = afterSave.current;
+        afterSave.current = null;
+        setHost(next);
+      }
       // The report now has an address; update the URL without remounting (results stay on screen).
       if (wasNew) window.history.replaceState(null, '', QR_ROUTES.scQueryReport(out.id));
       return null;
@@ -317,12 +342,12 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
     }
   };
 
-  const later = (what: string) => showToast(`${what} is coming in 2b.`);
+  // View Configuration, Recently Run Reports and View History need only the right to view (PO answer, 2b step 0).
   const menuItems: Array<ActionMenuItem<string>> = saved
     ? [
         { id: 'viewConfiguration', label: 'View Configuration' },
         { id: 'recentRuns', label: 'Recently Run Reports' },
-        ...(canEdit || canCreateReports(viewer) ? [{ id: 'viewHistory', label: 'View History' }] : []),
+        { id: 'viewHistory', label: 'View History' },
         ...(canCreateReports(viewer) ? [{ id: 'clone', label: 'Clone' }] : []),
         ...(canDeleteReport(viewer, reportRef(saved)) ? [{ id: 'delete', label: 'Delete', danger: true }] : []),
       ]
@@ -330,7 +355,20 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
   const onMenu = (id: string) => {
     if (id === 'clone') void clone();
     else if (id === 'delete') setModal({ kind: 'delete' });
-    else later(menuItems.find((m) => m.id === id)?.label ?? id);
+    else setHost(id as HostAction);
+  };
+
+  /** Distribute: "a new report is saved first" (brief screen 7). */
+  const openDistribute = () => {
+    if (!saved || dirty) {
+      afterSave.current = 'distribute';
+      setSaveOpen(true);
+    } else setHost('distribute');
+  };
+  const openEmail = () => {
+    if (!content) return showToast('Choose a module and build a query first.');
+    if (missing.length) return setShowMissing(true);
+    setHost('emailNow');
   };
 
   const paramDisplay = (name: string): string | undefined => {
@@ -341,14 +379,83 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
     return Array.isArray(i.value) ? i.value.join(', ') : String(i.value);
   };
 
-  const formats = useMemo(() => {
-    const out: Record<string, NonNullable<Draft['visual']['fields'][number]['format']>> = {};
-    if (draft.mode === 'Visual' && compiled && 'fieldLabels' in compiled) {
-      for (const f of draft.visual.fields) if (f.format && compiled.fieldLabels[f.id]) out[compiled.fieldLabels[f.id]] = f.format;
-    }
-    return out;
-  }, [draft, compiled]);
+  const formats = useMemo(() => (compiled && 'fieldLabels' in compiled ? columnFormats(draft, compiled.fieldLabels) : {}), [draft, compiled]);
   const viewSql = useMemo(() => (draft.mode === 'Visual' && content ? generatedTsql(draft, dict, ctx).tsql : null), [draft, content, dict, ctx]);
+
+  // --- Export, Print and full downloads (brief screen 3 Export menu, screens 12) -----------------------------------
+  useEffect(() => {
+    void getPdfSettings(viewer).then(setPdfSettings).catch(() => undefined);
+  }, [viewer]);
+  const reportTitle = saved?.name ?? (draft.name.trim() || 'Query Report');
+  const districtName = DEMO_DISTRICTS.find((d) => d.regionId === regionIds[0])?.name ?? `District ${regionIds[0]}`;
+  const parametersUsed = useMemo(() => parametersUsedText(defs.map((d) => ({ label: d.label, value: resolved.labels[d.name] ?? '' }))), [defs, resolved.labels]);
+  const piiLabels = useMemo(() => new Set((run.compiled?.outputs ?? []).filter((o) => o.pii).map((o) => o.name)), [run.compiled]);
+  // Print and Export work from a Run, not the 100-row preview.
+  const exportTable = useMemo(() => (run.status === 'done' && run.kind === 'run' && run.result ? buildExportTable(run.result, formats, timeZone, piiLabels) : null), [run, formats, timeZone, piiLabels]);
+  const chrome = useMemo(
+    () => renderPdfChrome(pdfSettings?.templateHtml ?? DEFAULT_TEMPLATE_HTML, {
+      title: pdfSettings?.title || districtName, subtitle: pdfSettings?.subtitle ?? '', reportName: reportTitle, parametersUsed,
+      runDateTime: new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(run.asOf ?? now), containsPii: !!run.compiled?.containsPii,
+    }),
+    [pdfSettings, districtName, reportTitle, parametersUsed, run.asOf, run.compiled, timeZone, now],
+  );
+  const source: DeliverySource = useMemo(() => ({ reportId: saved?.id ?? null, name: reportTitle, draft, inputs, regionIds }), [saved, reportTitle, draft, inputs, regionIds]);
+
+  const EXPORT_IDS: Record<string, ExportFormat> = { excel: 'EXCEL', csv: 'CSV', tab: 'TAB-DELIMITED', pipe: 'PIPED-DELIMITED', pdf: 'PDF' };
+  const exportItems: Array<ActionMenuItem<string>> = [
+    ...(exportTable ? [
+      { id: 'excel', label: 'Excel (.xlsx)' }, { id: 'csv', label: 'CSV' }, { id: 'tab', label: 'Tab-delimited' }, { id: 'pipe', label: 'Pipe-delimited' },
+      { id: 'pdf', label: 'PDF (Print layout)' },
+    ] : []),
+    ...(content ? [{ id: 'full', label: 'Download full data' }] : []),
+  ];
+
+  const exportAs = async (id: string): Promise<void> => {
+    if (id === 'full') {
+      if (missing.length) return setShowMissing(true);
+      return setFullOpen(true);
+    }
+    const format = EXPORT_IDS[id];
+    if (!format || !exportTable) return;
+    try {
+      const at = demoNow();
+      const bytes = await makeFileBytes({ table: exportTable, format, includeHeaders: true, reportName: reportTitle, formats, timeZone, now: at, parametersUsed, containsPii: !!run.compiled?.containsPii, districtName, print: printOpts }, deliveryDeps(viewer));
+      const name = exportFileName({ reportName: reportTitle, format, now: at });
+      downloadBytes(name, FORMAT_INFO[format].mime, bytes);
+      showToast(`Downloaded ${name}.`, 'success');
+      // Every export that contains PII is logged (decision 61).
+      if (run.compiled?.containsPii) {
+        void recordDelivery(viewer, { run: { reportId: saved?.id ?? null, regionIds, trigger: 'Manual', status: 'Success', rowCount: run.result?.rowCount ?? null, containsPii: true, detail: { format, subject: `Exported as ${FORMAT_INFO[format].label}` } } })
+          .then(() => setRunsKey((k) => k + 1)).catch(() => undefined);
+      }
+    } catch (err) {
+      showToast(`The file couldn't be made: ${(err as Error).message}`);
+    }
+  };
+
+  /** Download full data (decision 77): queued, runs in the background with no row limit, then a toast with a link, an inbox
+   *  message and a run-log entry. The prototype waits a few seconds to stand in for the queue. */
+  const startFullDownload = async (format: ExportFormat) => {
+    let jobId: number;
+    try {
+      jobId = await createExportJob(viewer, saved?.id ?? null, format);
+    } catch (err) {
+      return showToast((err as Error).message);
+    }
+    showToast("We're preparing your download. We'll tell you when it's ready.");
+    window.setTimeout(() => {
+      void (async () => {
+        await setExportJob(viewer, jobId, 'Running').catch(() => undefined);
+        const outcome = await performFullDownload(viewer, { source, dict, calendar, timeZone, now: demoNow(), districtName, format, jobId, print: printOpts }, me.userId, deliveryDeps(viewer));
+        notifyInboxChanged();
+        setRunsKey((k) => k + 1);
+        if (outcome.ok && outcome.runId) {
+          const runId = outcome.runId;
+          showToast(`Your full download is ready (${outcome.message}).`, 'success', { label: 'Download', onClick: () => void getRunFile(viewer, runId).then(downloadStored).catch((e) => showToast((e as Error).message)) });
+        } else showToast(`The download didn't finish: ${outcome.message}`);
+      })();
+    }, 3000);
+  };
 
   // --- Render ----------------------------------------------------------------------------------------------
   const title = saved ? saved.name : 'New Query Report';
@@ -385,8 +492,10 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
               {(state === 'new' || (dirty && canEdit)) && (
                 <ScButton variant="outline" onClick={() => setSaveOpen(true)} disabled={!draft.module || !content}>Save</ScButton>
               )}
-              {canEdit && <ScButton variant="outline" onClick={() => later('Distribute')}>Distribute</ScButton>}
-              <ScButton variant="outline" onClick={() => later('Email Now')}>Email Now</ScButton>
+              {(saved ? canDistributeReport(viewer, reportRef(saved)) : canCreateReports(viewer)) && (
+                <ScButton variant="outline" onClick={openDistribute} disabled={!content}>Distribute</ScButton>
+              )}
+              <ScButton variant="outline" onClick={openEmail} disabled={!content}>Email Now</ScButton>
             </>
           )}
           {saved && (
@@ -537,7 +646,20 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
           audience={audience}
           hasContent={content}
           missingRequired={missing.length > 0}
-          onExport={() => later('Export and Print')}
+          print={
+            <PrintPanel
+              table={exportTable}
+              formats={formats}
+              timeZone={timeZone}
+              chrome={chrome}
+              options={printOpts}
+              onOptions={setPrintOpts}
+              onDownload={() => exportAs('pdf')}
+              containsPii={!!run.compiled?.containsPii}
+            />
+          }
+          exportItems={exportItems}
+          onExport={(id) => void exportAs(id)}
           onCopied={() => showToast('SQL copied.', 'success')}
         />
       </div>
@@ -555,9 +677,21 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
           me={me}
           scopeNote={scopeNote}
           onSave={save}
-          onClose={() => setSaveOpen(false)}
+          onClose={() => { afterSave.current = null; setSaveOpen(false); }}
         />
       )}
+
+      {host && (
+        <ReportActionHost
+          action={host}
+          report={saved}
+          source={host === 'emailNow' ? source : undefined}
+          onClose={() => setHost(null)}
+          onDone={() => setRunsKey((k) => k + 1)}
+          runsRefreshKey={runsKey}
+        />
+      )}
+      {fullOpen && <DownloadFullDrawer reportName={source.name} rowLimit={ROW_LIMIT} wasCutOff={!!run.result?.truncated} onConfirm={(f) => { setFullOpen(false); void startFullDownload(f); }} onClose={() => setFullOpen(false)} />}
 
       {modal?.kind === 'close' && (
         <ConfirmDialog title="Discard unsaved changes?" confirmLabel="Discard" destructive onConfirm={() => navigate(QR_ROUTES.scQueryReports)} onClose={() => setModal(null)}>

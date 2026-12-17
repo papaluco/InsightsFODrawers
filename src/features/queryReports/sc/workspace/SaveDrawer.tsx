@@ -63,16 +63,24 @@ export function SaveDrawer({ isNew, isTemplate, initial, module, users, me, scop
       }
     >
       <form className="space-y-7" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <ScTextField label="Name" required value={name} maxLength={200} onChange={(e) => setName(e.target.value)} error={error && /name/i.test(error) ? error : null} />
-        <ScTextArea label="Description" value={description} maxLength={250} counter={`${description.length}/250`} onChange={(e) => setDescription(e.target.value)} />
+        <ScTextField
+          label="Name"
+          required
+          value={name}
+          maxLength={200}
+          onChange={(e) => { setName(e.target.value); if (error) setError(null); }}
+          error={error && /name/i.test(error) ? error : null}
+          hint="Must be unique within the district."
+        />
+        <ScTextArea label="Description" value={description} maxLength={250} counter={`${description.length}/250`} onChange={(e) => setDescription(e.target.value.slice(0, 250))} />
         {!isTemplate && (
-          <ScSelect label="Owner" required value={owner} onChange={(e) => setOwner(Number(e.target.value))} hint="Changing the owner reassigns the report.">
+          <ScSelect label="Owner" required value={owner} onChange={(e) => setOwner(Number(e.target.value))} hint="Changing the owner reassigns the report. The new owner can change and delete it with the Create permission.">
             {people.map((u) => (
               <option key={u.userId} value={u.userId}>{u.name}{u.userId === me.userId ? ' (you)' : ''}{u.active ? '' : ' (inactive)'}</option>
             ))}
           </ScSelect>
         )}
-        <ScTextField label="Module" value={MODULE_LABEL[module]} readOnly disabled />
+        <ScTextField label="Module" value={MODULE_LABEL[module]} readOnly disabled hint="A saved report keeps its module. Clone it to use another." />
         {isNew && scopeNote && <p className="text-[13px] text-gray-600">Saved for: <strong className="text-gray-900">{scopeNote}</strong></p>}
         {error && !/name/i.test(error) && <p role="alert" className="text-[13px] text-red-700">{error}</p>}
       </form>
