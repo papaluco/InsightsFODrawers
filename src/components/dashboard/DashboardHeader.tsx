@@ -10,6 +10,7 @@ import { APP_NAMES } from "../../constants";
 import DownloadDropdown from "../common/DownloadDropdown";
 import { Filters } from "../../types";
 import { canViewPerformanceComparison } from "../../lib/kpi/rbacVisibility";
+import { PrototypeHeaderActions } from "../../prototype/PrototypeHeaderActions"; // prototype only
 
 
 interface DashboardHeaderProps {
@@ -90,6 +91,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                 <GitCompareArrows className="w-5 h-5" />
               </button>
             )}
+            <PrototypeHeaderActions /> {/* prototype only: Compare + Goals overlays */}
             <DownloadDropdown
               darkMode={darkMode}
               exportMeta={{
