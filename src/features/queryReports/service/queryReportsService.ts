@@ -36,9 +36,12 @@ export class QueryRunError extends Error {
 }
 
 /** Runs engine-built Postgres through the SELECT-only query function. */
-export async function runQuery(postgres: string, rowLimit = ROW_LIMIT): Promise<QueryRunResult> {
-  const { data, error } = await supabase.rpc('qr_run_query', { p_sql: postgres, p_row_limit: rowLimit });
+export async function runQuery(postgres: string, rowLimit = ROW_LIMIT, signal?: AbortSignal): Promise<QueryRunResult> {
+  let call = supabase.rpc('qr_run_query', { p_sql: postgres, p_row_limit: rowLimit });
+  if (signal) call = call.abortSignal(signal);
+  const { data, error } = await call;
   if (error) {
+    if (signal?.aborted) throw new QueryRunError('Cancelled', 'cancelled');
     const message = error.code === '57014' ? 'The query took too long and was stopped.' : error.message;
     throw new QueryRunError(message, error.code);
   }

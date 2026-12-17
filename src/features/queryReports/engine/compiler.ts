@@ -129,12 +129,16 @@ const NEVER_ALLOWED: Array<[RegExp, string]> = [
 function preCheck(sql: string): Diagnostic[] {
   const text = stripForScan(sql);
   const diags: Diagnostic[] = [];
+  const where = (re: RegExp) => {
+    const m = new RegExp(re.source, re.flags.replace('g', '')).exec(sql);
+    return m ? { offset: m.index } : {};
+  };
   const statements = text.replace(/;\s*$/, '').split(';').filter((s) => s.trim().length > 0);
   if (statements.length > 1) {
     diags.push({ severity: 'error', code: 'BLOCKED', message: 'Only one statement can run. Remove everything after the ";".' });
   }
   for (const [re, message] of NEVER_ALLOWED) {
-    if (re.test(text)) diags.push({ severity: 'error', code: 'BLOCKED', message });
+    if (re.test(text)) diags.push({ severity: 'error', code: 'BLOCKED', message, ...where(re) });
   }
   if (/\bDECLARE\b/i.test(text)) {
     diags.push({ severity: 'error', code: 'LIMITATION', message: `${PROTOTYPE_LIMITATION}: variables (DECLARE). Use @Parameters instead.` });
@@ -838,9 +842,11 @@ export function compileSql(tsql: string, dict: Dictionary, ctx: QueryContext): C
     ast = parser.astify(tsql, { database: 'transactsql' });
   } catch (err) {
     const first = String((err as Error).message ?? '').split('\n')[0].slice(0, 160);
+    const offset = (err as { location?: { start?: { offset?: number } } }).location?.start?.offset;
     return empty([{
       severity: 'error',
       code: 'PARSE',
+      ...(typeof offset === 'number' ? { offset } : {}),
       message: `This SQL couldn't be read. Check the syntax, or it may use T-SQL the prototype doesn't support (for example EXCEPT, TRY_CAST or TOP … WITH TIES). Parser: ${first}`,
     }]);
   }

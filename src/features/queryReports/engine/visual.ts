@@ -175,11 +175,15 @@ class VisualEmitter {
   private readonly fieldSql = new Map<string, string>();
   private readonly fieldLabel = new Map<string, string>();
   private readonly base: DictTable;
+  /** Parameter name → type (set by the caller for placeholder mode). */
+  paramTypes: Record<string, string> = {};
 
   constructor(
     private readonly dict: Dictionary,
     private readonly ctx: QueryContext,
     private readonly def: VisualDefinition,
+    /** View SQL and the Visual → SQL toggle show @Parameters; running uses the resolved values. */
+    private readonly placeholders = false,
   ) {
     const base = findTable(dict, def.baseTable);
     if (!base || !isUsableTable(base)) this.fail(`${def.baseTable} isn't available.`);
@@ -380,6 +384,17 @@ class VisualEmitter {
   condition(c: VisualCondition): string | null {
     const f = this.field(c.field);
     let v = c.value;
+    if (this.placeholders && v && typeof v === 'object' && !Array.isArray(v) && 'param' in v) {
+      const n = v.param;
+      const defType = this.paramTypes[n];
+      if (defType === 'dateRange') return `${f} >= @${n}_start AND ${f} < @${n}_end`;
+      if (defType === 'text' || defType === 'number' || defType === 'select') {
+        const ops: Partial<Record<FilterOperator, string>> = { equals: '=', notEquals: '<>', greaterThan: '>', greaterOrEqual: '>=', lessThan: '<', lessOrEqual: '<=' };
+        if (ops[c.operator]) return `${f} ${ops[c.operator]} @${n}`;
+        if (c.operator === 'contains') return `${f} LIKE '%' + @${n} + '%'`;
+        if (c.operator === 'startsWith') return `${f} LIKE @${n} + '%'`;
+      }
+    }
     if (v && typeof v === 'object' && !Array.isArray(v) && 'param' in v) {
       const p = this.paramValue(v.param);
       if (p && typeof p === 'object' && !Array.isArray(p)) {
@@ -548,10 +563,13 @@ export function visualToTsql(
   def: VisualDefinition,
   dict: Dictionary,
   ctx: QueryContext,
+  opts: { placeholders?: boolean; parameterTypes?: Record<string, string> } = {},
 ): { tsql: string | null; diagnostics: Diagnostic[]; fieldLabels: Record<string, string> } {
   const emitter = (() => {
     try {
-      return new VisualEmitter(dict, ctx, def);
+      const e = new VisualEmitter(dict, ctx, def, !!opts.placeholders);
+      e.paramTypes = opts.parameterTypes ?? {};
+      return e;
     } catch (err) {
       if (err instanceof VisualError) return null;
       throw err;

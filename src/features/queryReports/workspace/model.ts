@@ -161,7 +161,7 @@ export function moveSort(def: VisualDefinition, id: string, delta: -1 | 1): Visu
 // ---------------------------------------------------------------------------------------------
 // Data types and operators (screen 5: "Operator filtered by data type with the existing business rule")
 // ---------------------------------------------------------------------------------------------
-export function fieldType(def: VisualDefinition, dict: Dictionary, f: VisualField): SqlType {
+export function fieldType(dict: Dictionary, f: VisualField): SqlType {
   if (f.transforms?.some((t) => ['trim', 'mapValues', 'dateFormat'].includes(t.kind))) return 'text';
   if (f.source) {
     const t = findTable(dict, f.source.table);
@@ -238,7 +238,7 @@ export function allConditions(def: VisualDefinition): Array<{ ref: ConditionRef;
   return out;
 }
 
-export function fieldLabel(def: VisualDefinition, dict: Dictionary, f: VisualField): string {
+export function fieldLabel(dict: Dictionary, f: VisualField): string {
   if (f.label) return f.label;
   if (f.source) {
     const t = findTable(dict, f.source.table);
@@ -265,7 +265,7 @@ const valueText = (v: FilterValue | undefined, params: ParameterDef[], paramDisp
 /** The text of a filter chip: "Run started: Last week", "Site type is Elementary". */
 export function describeCondition(def: VisualDefinition, dict: Dictionary, c: VisualCondition, params: ParameterDef[], paramDisplay?: (name: string) => string | undefined): string {
   const f = def.fields.find((x) => x.id === c.field);
-  const label = f ? fieldLabel(def, dict, f) : c.field;
+  const label = f ? fieldLabel(dict, f) : c.field;
   const isParam = !!c.value && typeof c.value === 'object' && !Array.isArray(c.value) && 'param' in c.value;
   const pdef = isParam ? params.find((p) => p.name === (c.value as { param: string }).param) : undefined;
   if (isParam && pdef?.type === 'dateRange') return `${label}: ${valueText(c.value, params, paramDisplay)}`;
@@ -298,7 +298,7 @@ export function syncParameters(def: VisualDefinition, existing: ParameterDef[]):
 }
 
 /** Meaning of the column behind a field (Date, Site, Site type, District, Vendor), for smart parameter defaults. */
-export function fieldMeaning(def: VisualDefinition, dict: Dictionary, f: VisualField): Meaning | null {
+export function fieldMeaning(dict: Dictionary, f: VisualField): Meaning | null {
   if (!f.source) return null;
   const t = findTable(dict, f.source.table);
   const col = t && findColumn(t, f.source.column);

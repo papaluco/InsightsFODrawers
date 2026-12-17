@@ -11,10 +11,10 @@ import JsonPayloadDemoPage from '../../pages/JsonPayloadDemoPage';
 import OnboardingDemoPage from '../../pages/OnboardingDemoPage';
 import { ScFrame } from '../../features/queryReports/sc/ScFrame';
 import { QueryReportsListPage } from '../../features/queryReports/sc/QueryReportsListPage';
+import { QueryReportWorkspacePage } from '../../features/queryReports/sc/workspace/QueryReportWorkspace';
 import {
   QueriosityIndexRedirect,
   QueriosityPage,
-  QueryReportWorkspacePage,
   ScAdminPage,
 } from '../../features/queryReports/pages/placeholders';
 

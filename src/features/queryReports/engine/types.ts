@@ -36,6 +36,8 @@ export interface Diagnostic {
   message: string;
   table?: string;
   column?: string;
+  /** Character offset in the SQL text, when known (the editor underlines there). */
+  offset?: number;
 }
 
 export interface OutputColumn {

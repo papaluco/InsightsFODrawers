@@ -10,24 +10,6 @@ import { ComingSoon, ScPageHeader } from '../sc/ui/ScUi';
 import { useQueriositySettings, useViewer } from '../store/prototypeStore';
 import { ADMIN_TABS, QR_ROUTES } from '../routes';
 
-const REPORTS_CRUMBS = [{ label: 'Reports' }, { label: 'Dashboard' }];
-
-// --- SchoolCafé: workspace overlay (screen 3) ------------------------------------------------------
-export function QueryReportWorkspacePage() {
-  const { id } = useParams();
-  return (
-    <>
-      <ScPageHeader
-        crumbs={[...REPORTS_CRUMBS, { label: 'Query Reports', to: QR_ROUTES.scQueryReports }]}
-        title={id ? `Query Report ${id}` : 'New Query Report'}
-      />
-      <ComingSoon prompt={2} title="Workspace">
-        The full-page workspace: Module, Visual | SQL, the Data panel, Columns, Filters, Summarize, parameters, and Table | Print results.
-      </ComingSoon>
-    </>
-  );
-}
-
 // --- SC Admin (A1–A7, D2–D4) ---------------------------------------------------------------------
 export function ScAdminPage() {
   const viewer = useViewer();

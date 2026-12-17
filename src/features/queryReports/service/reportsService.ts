@@ -116,7 +116,9 @@ export const deleteReport = (viewer: Viewer, id: string) => call<{ id: string; d
 export const toggleFavorite = (viewer: Viewer, id: string) => call<boolean>('qr_toggle_favorite', { p_ctx: viewerCtx(viewer), p_id: id });
 export const setTemplateStatus = (viewer: Viewer, id: string, status: 'Draft' | 'Published') =>
   call<SavedReport>('qr_set_template_status', { p_ctx: viewerCtx(viewer), p_id: id, p_status: status });
-export const listDistrictUsers = (viewer: Viewer) => call<DistrictUser[]>('qr_list_district_users', { p_ctx: viewerCtx(viewer) });
+/** Users of a district (the viewer's by default; Global users can ask for the district they are working in). */
+export const listDistrictUsers = (viewer: Viewer, regionId?: number) =>
+  call<DistrictUser[]>('qr_list_district_users', { p_ctx: { ...viewerCtx(viewer), ...(regionId ? { regionId } : {}) } });
 
 export interface RunLogInput {
   reportId?: string | null;
