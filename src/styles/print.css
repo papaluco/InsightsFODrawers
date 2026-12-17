@@ -1,0 +1,435 @@
+/* =============================================================
+   PRINT / PDF EXPORT STYLES — Schoolie Insights
+   Applied via @media print AND .print-page layout class.
+   ============================================================= */
+
+/* ---- A4 landscape: fits 4 KPI cards comfortably AND the wide school-
+        performance table without horizontal clipping.                    ---- */
+@page {
+  size: A4 landscape;
+  margin: 10mm 12mm;
+}
+
+@media print {
+  /* Force exact colour reproduction for backgrounds, gradients, shadows */
+  *,
+  *::before,
+  *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  /* Kill all motion — charts must render in final state */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+
+  /* Base reset */
+  html,
+  body {
+    width: 100%;
+    height: auto;
+    overflow: visible !important;
+    background: #ffffff !important;
+    font-size: 10pt;
+  }
+
+  /* ---- Hide chrome that must not appear in PDF ---- */
+  .print-hidden,
+  .no-print {
+    display: none !important;
+  }
+
+  /* ---- Print-only report header — show during print, hidden on screen ---- */
+  .print-report-header {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding-bottom: 14px;
+    border-bottom: 2px solid #e5e7eb;
+    margin-bottom: 20px;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* ---- Dashboard content: remove sidebar margin offset during print ---- */
+  [class*="ml-[60px]"],
+  .space-y-5,
+  .space-y-6 {
+    margin-left: 0 !important;
+  }
+
+  /* Hide all fixed/sticky overlays — modals, toasts, popovers, drawers.
+     position:static would flow them into the page; display:none removes them. */
+  .fixed,
+  [class*="fixed"] {
+    display: none !important;
+  }
+
+  /* Sticky elements (table headers etc.) become static so they don't
+     repeat at the top of every printed page. */
+  .sticky,
+  [class*="sticky"] {
+    position: static !important;
+  }
+
+  /* ---- Page-break helpers ---- */
+  .print-break-before {
+    page-break-before: always;
+    break-before: page;
+  }
+
+  .print-break-after {
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .print-avoid-break {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* ---- KPI cards must never split across pages ---- */
+  [data-print="kpi-card"],
+  [data-print="chart-section"],
+  [data-print="stat-card"] {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* ---- SVG charts (Recharts renders pure SVG — prints perfectly) ---- */
+  svg {
+    overflow: visible !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* ---- Tables ---- */
+  table {
+    page-break-inside: auto;
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-footer-group;
+  }
+
+  /* ---- Link hygiene ---- */
+  a[href]::after {
+    content: none !important;
+  }
+
+  /* ---- Tailwind overrides for print ---- */
+  /* Ensure rounded borders print */
+  [class*="rounded"] {
+    border-radius: inherit;
+  }
+
+  /* Keep background colours on cards */
+  [class*="bg-"] {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* ---- Font normalization: device-independent rendering ---- */
+  /* Pin base font size so rem/em values resolve identically on every
+     machine regardless of browser default or OS accessibility settings.
+     Font smoothing is set explicitly to avoid ClearType vs. antialiased
+     variance between Windows laptops and macOS displays. */
+  [data-print="kpi-card"],
+  [data-print="kpi-grid"],
+  [data-print="chart-section"] {
+    font-size: 14px !important;
+    -webkit-font-smoothing: antialiased !important;
+    -moz-osx-font-smoothing: grayscale !important;
+    text-rendering: optimizeLegibility !important;
+  }
+
+  /* ---- FIX 1: KPI grid — force 4-column layout ---- */
+  /* Tailwind's md:/lg: breakpoints are screen-only; in print the grid
+     collapses to grid-cols-1. This targets the actual data attribute
+     added to DashboardKpiCards and hard-codes the 4-column structure. */
+  [data-print="kpi-grid"] {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 16px !important;
+    width: 100% !important;
+  }
+
+  [data-print="kpi-grid"] > * {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    min-width: 0 !important;
+  }
+
+  /* ---- FIX 4: KPI cards — PDF-optimised flat design ---- */
+  /* 4px solid top border + explicit hex colors ensure crisp rendering
+     after browser print pipeline. No shadow, 10px radius. Scoped to
+     print wrappers only — live dashboard styles are not affected. */
+  [data-print="kpi-card"] .grid > *,
+  [data-print="kpi-grid"] > * {
+    box-shadow: none !important;
+    border-radius: 10px !important;
+    border: 1px solid #CBD5E1 !important;
+    border-top-width: 4px !important;
+    border-top-style: solid !important;
+  }
+
+  /* Positive (green) */
+  [data-print="kpi-card"] .grid > .border-green-500,
+  [data-print="kpi-card"] .grid > .border-green-400,
+  [data-print="kpi-grid"] > .border-green-500,
+  [data-print="kpi-grid"] > .border-green-400 {
+    border-top-color: #22C55E !important;
+  }
+
+  /* Negative (red) */
+  [data-print="kpi-card"] .grid > .border-red-500,
+  [data-print="kpi-card"] .grid > .border-red-400,
+  [data-print="kpi-grid"] > .border-red-500,
+  [data-print="kpi-grid"] > .border-red-400 {
+    border-top-color: #EF4444 !important;
+  }
+
+  /* Neutral (gray) */
+  [data-print="kpi-card"] .grid > .border-gray-500,
+  [data-print="kpi-card"] .grid > .border-gray-400,
+  [data-print="kpi-grid"] > .border-gray-500,
+  [data-print="kpi-grid"] > .border-gray-400 {
+    border-top-color: #6B7280 !important;
+  }
+
+  /* ---- FIX 2: School performance table — remove scroll clip ---- */
+  /* overflow-x-auto hides columns beyond the visible viewport width.
+     In print there is no scrolling; make the full table visible. */
+  .overflow-x-auto {
+    overflow: visible !important;
+    overflow-x: visible !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Compact table cells so all columns fit on the landscape page */
+  .overflow-x-auto table {
+    min-width: 100% !important;
+    font-size: 8.5pt !important;
+    table-layout: fixed !important;
+  }
+
+  .overflow-x-auto table th,
+  .overflow-x-auto table td {
+    padding: 4px 8px !important;
+    white-space: nowrap !important;
+    vertical-align: middle !important;
+  }
+
+  /* ---- FIX 5: School column — wider with controlled wrapping ---- */
+  /* 28% lets school names breathe without squeezing metric columns.
+     Two-line wrap keeps full names readable without truncation. */
+  .overflow-x-auto table th:first-child,
+  .overflow-x-auto table td:first-child {
+    width: 28% !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    line-height: 1.4 !important;
+  }
+
+  /* KPI metric data cells: compact, no-wrap, centred */
+  .overflow-x-auto table td:not(:first-child) {
+    text-align: right !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  /* KPI metric header cells: multi-line wrapping */
+  .overflow-x-auto table thead th:not(:first-child) {
+    white-space: normal !important;
+    word-break: break-word !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    text-align: right !important;
+    vertical-align: bottom !important;
+    line-height: 1.2 !important;
+    font-size: 9px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.4px !important;
+    padding-top: 8px !important;
+    padding-bottom: 6px !important;
+  }
+
+  /* ---- FIX 3: Chart container — prevent loading overlay from printing ---- */
+  /* The spinner overlay sits inside [data-chart-loading]. Hide it so the
+     underlying SVG chart always prints, never the loading state. */
+  [data-chart-loading] > .absolute {
+    display: none !important;
+  }
+
+  /* Fixed chart height can clip SVG content in print; let it expand */
+  [data-chart-loading] {
+    height: auto !important;
+    min-height: 300px;
+  }
+
+  /* ---- Layout chrome: unlock the main content area ---- */
+  /* The flex wrapper that normally fills the viewport height */
+  .flex.pt-16 {
+    display: block !important;
+    height: auto !important;
+    padding-top: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* Main content column: full width, no scroll clip */
+  main.flex-1 {
+    overflow: visible !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Panels / overlays that might still be in the DOM */
+  [role="dialog"],
+  [data-radix-portal] {
+    display: none !important;
+  }
+
+  /* ── Selective section printing ──────────────────────────────────────────
+     When body.print-selective is set, every [data-print-section] is hidden
+     by default; only sections whose include-class is also on <body> render. */
+  body.print-selective [data-print-section] {
+    display: none !important;
+  }
+
+  body.print-include-kpi-cards [data-print-section="kpi-cards"],
+  body.print-include-school-performance [data-print-section="school-performance"],
+  body.print-include-performance-trends [data-print-section="performance-trends"] {
+    display: block !important;
+  }
+}
+
+/* ── Hidden on screen; only shown inside @media print above ── */
+.print-report-header {
+  display: none;
+}
+
+/* =============================================================
+   PRINT PAGE LAYOUT  (.print-page applied to the route root)
+   ============================================================= */
+
+.print-page {
+  background: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #111827;
+  min-height: 100vh;
+  padding: 24px 28px;
+}
+
+/* ---- Header ---- */
+.print-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 14px;
+  border-bottom: 2px solid #e5e7eb;
+  margin-bottom: 24px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.print-page-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
+}
+
+.print-page-subtitle {
+  font-size: 12px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+.print-page-meta {
+  text-align: right;
+  font-size: 11px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+/* ---- Section spacing ---- */
+.print-section {
+  margin-bottom: 28px;
+}
+
+.print-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+/* ---- Loading overlay (screen only) ---- */
+.print-loading-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.95);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+.print-loading-spinner {
+  width: 48px;
+  height: 48px;
+  border: 4px solid #6366f1;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: print-spin 0.8s linear infinite;
+}
+
+@keyframes print-spin {
+  to { transform: rotate(360deg); }
+}
+
+.print-loading-text {
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #374151;
+}
+
+.print-loading-subtext {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #9ca3af;
+}
+
+@media print {
+  .print-loading-overlay {
+    display: none !important;
+  }
+
+  .print-page {
+    padding: 0;
+  }
+}

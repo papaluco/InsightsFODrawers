@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronLeft, Goal as GoalIcon, Pencil, Plus, RefreshCw } from 'lucide-react';
-import { ToastProvider } from '../../../components/Common/Toast';
+import { ToastProvider } from '../../../components/Common/prototype/Toast';
 import { useToast } from '../../../components/Common/toastContext';
 import { EmptyState } from '../../onboarding/components/ui/primitives';
 import { btnPrimary, btnSecondary } from '../../onboarding/components/ui/styles';

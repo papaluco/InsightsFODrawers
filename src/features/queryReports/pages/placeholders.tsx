@@ -2,7 +2,7 @@
 
 import { Navigate, useParams } from 'react-router-dom';
 import { Telescope } from 'lucide-react';
-import { ToastProvider } from '../../../components/Common/Toast';
+import { ToastProvider } from '../../../components/Common/prototype/Toast';
 import { canOpenAdminTab, canOpenScAdmin } from '../access/access';
 import { DEMO_DISTRICTS, type AdminTab } from '../access/personas';
 import { PrototypeBar } from '../components/PrototypeBar';

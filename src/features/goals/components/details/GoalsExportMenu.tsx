@@ -2,7 +2,7 @@
 // CopyMenu like TrendExportControls). PROTOTYPE: nothing is exported; each action shows a success toast.
 import React from 'react';
 import { FileSpreadsheet } from 'lucide-react';
-import { CopyMenu } from '../../../../components/Common/CopyMenu';
+import { CopyMenu } from '../../../../components/Common/prototype/CopyMenu';
 import { useToast } from '../../../../components/Common/toastContext';
 
 /** Same look as the ExportMenu download items (CSVExpButton / PDFExpButton). */

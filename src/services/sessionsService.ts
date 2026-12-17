@@ -1,5 +1,5 @@
 import type { TelemetryEvent, SessionHealth } from '../telemetry/types';
-import { fetchSessions, fetchSessionTimeline, type SessionSummaryRow } from '../lib/api';
+import { fetchSessions, fetchSessionTimeline, type SessionSummaryRow } from '../lib/edgeApi';
 
 export interface SessionRow {
   sessionId: string;

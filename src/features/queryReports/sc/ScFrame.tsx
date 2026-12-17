@@ -4,7 +4,7 @@
 // placeholders here (they exist in the real SchoolCafé).
 
 import { useEffect } from 'react';
-import { ToastProvider } from '../../../components/Common/Toast';
+import { ToastProvider } from '../../../components/Common/prototype/Toast';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,

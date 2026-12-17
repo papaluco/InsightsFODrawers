@@ -1,4 +1,4 @@
-import { fetchReliability } from '../lib/api';
+import { fetchReliability } from '../lib/edgeApi';
 
 export interface ReliabilityKpis {
   errorFreeSessionRate: number;

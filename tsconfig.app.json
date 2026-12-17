@@ -16,6 +16,7 @@
 
     /* Linting */
     "strict": true,
+    "forceConsistentCasingInFileNames": false, // production files import ../common, the prototype folder is Common (same folder on Windows)
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true

@@ -1,6 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import LayoutMenu from './LayoutMen'; // Corrected import name
-import InsightsPage from '../../pages/InsightsPage';
 import SettingsPage from '../../pages/SettingPage';
 import ReportsPage from '../../pages/ReportsPage';
 import UsagePage from '../../pages/UsagePage';
@@ -17,10 +16,14 @@ import {
   QueriosityPage,
   ScAdminPage,
 } from '../../features/queryReports/pages/placeholders';
+// /insights is production's own Layout + Dashboard (see prototype/ProductionInsightsRoute.tsx)
+import { productionInsightsRoutes } from '../../prototype/ProductionInsightsRoute';
 
 export default function RoutesProvider() {
   return (
     <Routes>
+      {productionInsightsRoutes}
+
       {/* Query Reports (SchoolCafé): its own SchoolCafé frame, outside the Insights layout (plan 2.1) */}
       <Route path="/sc" element={<ScFrame />}>
         <Route index element={<Navigate to="/sc/reports/query-reports" replace />} />
@@ -35,9 +38,7 @@ export default function RoutesProvider() {
       <Route path="/" element={<LayoutMenu />}>
         {/* Land on Insights by default */}
         <Route index element={<Navigate to="/insights" replace />} />
-        
-        {/* Your two active pages */}
-        <Route path="insights" element={<InsightsPage />} />
+
         <Route path="reports" element={<ReportsPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="settings/insights" element={<InsightsSettingsPage />} />
@@ -51,7 +52,7 @@ export default function RoutesProvider() {
         <Route path="queriosity" element={<QueriosityIndexRedirect />} />
         <Route path="queriosity/query/new" element={<QueriosityPage />} />
         <Route path="queriosity/query/:id" element={<QueriosityPage />} />
-        
+
         {/* Catch-all to keep the user inside the app */}
         <Route path="*" element={<Navigate to="/insights" replace />} />
       </Route>

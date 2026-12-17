@@ -1,5 +1,5 @@
 import type { PerformanceTelemetryEvent, PerformanceCategory } from '../telemetry/types';
-import { fetchPerformance, type PerformanceEventRow, type CategoryStatRow } from '../lib/api';
+import { fetchPerformance, type PerformanceEventRow, type CategoryStatRow } from '../lib/edgeApi';
 
 export interface PerfFilters {
   startDate: string;

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { SchoolieIcon } from '../Common/Icons';
-import { CopyMenu } from '../Common/CopyMenu';
+import { CopyMenu } from '../Common/prototype/CopyMenu';
 import { toBlob } from 'html-to-image';
 import {
   ComposedChart,
