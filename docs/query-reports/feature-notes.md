@@ -129,7 +129,7 @@ Customer Support (Global) has all four in every district. Everything is checked 
 - **Formula editor:** the `formula` calculated column takes a T-SQL expression over `[Field label]` references. The Excel-style syntax (`IF([Status]="A", …)`) needs a parser and is built with the formula editor in Prompt 2.
 - **District name column:** added automatically in Visual mode only. SQL-mode users write their own joins.
 - **The prototype bar's Queriosity switches** can be flipped as any persona, as a demo convenience; each change is logged with the persona's user id. Settings → System Settings → Queriosity (Prompt 3) enforces CyberSoft roles.
-- **Reset demo data** (prototype bar) calls `public.qr_reset_demo()` after a confirmation. **It is granted to `anon` for the prototype only; production must never expose a reset to the anon key.** It takes about 2.7 s through the API against the `anon` role's 3 s statement timeout, so a slow database can make it fail (the transaction rolls back and nothing is lost). It regenerates `qr_demo` and the seeded settings; the saved-content part (`20261217230000_qr_reset_saved_content.sql`) must also be applied by hand (see "Prompt 2a" below).
+- **Reset demo data** (prototype bar) calls `public.qr_reset_demo()` after a confirmation. **It is granted to `anon` for the prototype only; production must never expose a reset to the anon key.** It takes about 2.7 s through the API against the `anon` role's 3 s statement timeout, so a slow database can make it fail (the transaction rolls back and nothing is lost). It regenerates `qr_demo` and the seeded settings; the saved-content part (`20261217230000_qr_reset_saved_content.sql`) is applied (see "Prompt 2a" below).
 - **Not built yet:** the demo clock override button from plan section 6.
 - **CodeMirror 6** is approved but not installed yet; it arrives with the SQL editor in Prompt 2.
 
@@ -140,7 +140,7 @@ Customer Support (Global) has all four in every district. Everything is checked 
 
 ## Prompt 2a: SchoolCafé core (where things are)
 - **Saved objects:** `supabase/migrations/20261217210000_qr_saved_objects.sql` (functions `qr_list_reports`, `qr_get_report`, `qr_save_report`, `qr_clone_report`, `qr_delete_report`, templates, favorites, run log) and `…220000_qr_seed_content.sql` (10 reports, 5 templates). Both applied. Permissions are enforced in SQL from `qr_app.persona`, a mirror of `access/access.ts`; keep the two in step. The service wrapper is `service/reportsService.ts`.
-- **Hand-apply:** `20261217230000_qr_reset_saved_content.sql` holds the destructive part of "Reset demo data" for saved content. The Supabase connector declines it, so apply it by hand. Until then Reset demo data regenerates `qr_demo` only.
+- **Reset also restores saved content.** `20261217230000_qr_reset_saved_content.sql` was applied through the connector (recorded as `20261217212901`). Its TRUNCATE/DELETE sit inside `qr_app.qr_clear_saved_content()`, so the connector accepted it. Never `db push` over it.
 - **UI:** `sc/QueryReportsListPage.tsx` (screens 1–2), `sc/workspace/*` (screens 3–5), `sc/ui/*` (SchoolCafé form, drawer and grid kit). Workspace logic is pure TS in `workspace/` (model, data panel, draft, format, hooks) and `engine/` (`visual.ts`, `formula.ts`, `parameters.ts`).
 - **Interpretations to confirm:**
   - SQL-mode reports can be cloned only with the Edit permission.

@@ -1,6 +1,6 @@
 -- Query Reports prototype, Prompt 2a: Reset demo data also restores the saved content (reports, templates, runs).
 --
--- APPLY BY HAND (Supabase SQL editor), like 20261217200434_qr_reset_demo.sql: it holds destructive statements
+-- Applied through the Supabase connector (recorded as 20261217212901); the destructive statements live inside the function body.
 -- (TRUNCATE / DELETE of prototype saved content), which the Supabase connector won't run without interactive confirmation.
 -- Until it is applied, the prototype bar's Reset demo data regenerates the fake qr_demo data and settings only, and
 -- reports saved during a demo stay.
