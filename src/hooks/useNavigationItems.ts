@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { ENVIRONMENT } from '../constants';
+import { usePrototypeNavItems } from '../prototype/usePrototypeNavItems'; // prototype only
 
 import {
   Home,
@@ -50,12 +51,13 @@ export const useNavigationItems = (
   isCustomerorTechSupportRole: boolean = false,
   canViewMenuAnalysis: boolean = false,
 ) => {
+  const prototypeItems = usePrototypeNavItems(); // prototype only: the prototype's own pages
   return useMemo(() => {
     const baseItems = LOWER_ENVS.includes(ENVIRONMENT)
       ? LOWER_ENV_ITEMS
       : PRODUCTION_ITEMS;
 
-    return baseItems.filter((item) => {
+    const productionItems = baseItems.filter((item) => {
       if (!enableWorkspaceInsights && item.to === '/insights') return false;
       if (!digitizeAI && item.to === '/digitize') return false;
       // Reports Workspace is SchoolCafé-only and gated by the
@@ -69,7 +71,9 @@ export const useNavigationItems = (
       if (!canViewMenuAnalysis && item.to === '/menu-planner') return false;
       return true;
     });
+    return [...productionItems, ...prototypeItems.filter((p) => !productionItems.some((i) => i.to === p.to))];
   }, [
+    prototypeItems,
     enableWorkspaceInsights,
     digitizeAI,
     isSchoolCafe,
