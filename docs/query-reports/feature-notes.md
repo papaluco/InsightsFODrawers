@@ -129,7 +129,7 @@ Customer Support (Global) has all four in every district. Everything is checked 
 - **Formula editor:** the `formula` calculated column takes a T-SQL expression over `[Field label]` references. The Excel-style syntax (`IF([Status]="A", …)`) needs a parser and is built with the formula editor in Prompt 2.
 - **District name column:** added automatically in Visual mode only. SQL-mode users write their own joins.
 - **The prototype bar's Queriosity switches** can be flipped as any persona, as a demo convenience; each change is logged with the persona's user id. Settings → System Settings → Queriosity (Prompt 3) enforces CyberSoft roles.
-- **Reset demo data** (prototype bar) calls `public.qr_reset_demo()` after a confirmation. **It is granted to `anon` for the prototype only; production must never expose a reset to the anon key.** It takes about 2.7 s through the API against the `anon` role's 3 s statement timeout, so a slow database can make it fail (the transaction rolls back and nothing is lost). It regenerates `qr_demo` and the seeded settings; the saved-content part (`20261217230000_qr_reset_saved_content.sql`) is applied (see "Prompt 2a" below).
+- **Reset demo data** (prototype bar) calls `public.qr_reset_demo()` after a confirmation. **It is granted to `anon` for the prototype only; production must never expose a reset to the anon key.** It takes about 2.7 s through the API against the `anon` role's 3 s statement timeout, so a slow database can make it fail (the transaction rolls back and nothing is lost). It regenerates `qr_demo` and the seeded settings; the saved-content part (`20261217212901_qr_reset_saved_content.sql`) is applied (see "Prompt 2a" below).
 - **Not built yet:** the demo clock override button from plan section 6.
 - **CodeMirror 6** is approved but not installed yet; it arrives with the SQL editor in Prompt 2.
 
@@ -140,7 +140,7 @@ Customer Support (Global) has all four in every district. Everything is checked 
 
 ## Prompt 2a: SchoolCafé core (where things are)
 - **Saved objects:** `supabase/migrations/20261217210000_qr_saved_objects.sql` (functions `qr_list_reports`, `qr_get_report`, `qr_save_report`, `qr_clone_report`, `qr_delete_report`, templates, favorites, run log) and `…220000_qr_seed_content.sql` (10 reports, 5 templates). Both applied. Permissions are enforced in SQL from `qr_app.persona`, a mirror of `access/access.ts`; keep the two in step. The service wrapper is `service/reportsService.ts`.
-- **Reset also restores saved content.** `20261217230000_qr_reset_saved_content.sql` was applied through the connector (recorded as `20261217212901`). Its TRUNCATE/DELETE sit inside `qr_app.qr_clear_saved_content()`, so the connector accepted it. Never `db push` over it.
+- **Reset also restores saved content.** `20261217212901_qr_reset_saved_content.sql` (applied through the connector; the repo file was `…230000` until Prompt 2b step 0). Its TRUNCATE/DELETE sit inside `qr_app.qr_clear_saved_content()`, so the connector accepted it. Never `db push` over it.
 - **UI:** `sc/QueryReportsListPage.tsx` (screens 1–2), `sc/workspace/*` (screens 3–5), `sc/ui/*` (SchoolCafé form, drawer and grid kit). Workspace logic is pure TS in `workspace/` (model, data panel, draft, format, hooks) and `engine/` (`visual.ts`, `formula.ts`, `parameters.ts`).
 - **Interpretations to confirm:**
   - SQL-mode reports can be cloned only with the Edit permission.
@@ -152,3 +152,12 @@ Customer Support (Global) has all four in every district. Everything is checked 
   - SQL-mode parameters are `@Name` placeholders.
   - Preview rows are unordered; the browser back button isn't guarded.
 - **Email Now, Distribute Now, View Configuration, Recently Run Reports, View History and Print** show "Coming in 2b".
+
+## Prompt 2a: PO answers and accepted changes (recorded in Prompt 2b, step 0)
+- **Edit pencil:** an owner with Create gets the pencil on their own Visual reports (Create includes editing your own).
+- **View History** needs only the ability to view the report. **Distribute and Distribute Now** need Edit, or ownership with Create (`canDistributeReport`, mirrored in `qr_app.can_distribute_report`).
+- **Cloning an SQL report** needs Edit. **The module is locked on saved reports;** Clone is the way to change modules.
+- **"Date/time format" is now "Convert date to text"** (a transform: the output is text in a fixed pattern). **"Format as"** stays a display setting (the value stays a date). Both carry info text in the column settings drawer.
+- **The list's Run auto-runs** (`?run=1`); the edit pencil opens without running (`?edit=1`).
+- **Accepted from 2a:** saved reports lock the module; SQL → Visual only while unedited and unsaved; the "Group and total the rows" label; filters are limited to tables reachable from the base table.
+- **Test cleanup** targets the ids a test created, never a filter. (A 2a cleanup by id range also hit the templates; they were restored.)
