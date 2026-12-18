@@ -47,7 +47,7 @@ describe('date smart parameters at the demo clock', () => {
 
   it('Last week is Monday through Sunday of the previous week', () => {
     expect(resolveDateParameter('LastWeek', QR_DEMO_NOW, cedar)).toMatchObject({
-      firstDay: '2026-11-30', lastDay: '2026-12-06', label: 'Last week (Nov 30, 2026 – Dec 6, 2026)',
+      firstDay: '2026-11-30', lastDay: '2026-12-06', label: 'Last week (11/30/2026 – 12/06/2026)',
     });
   });
 

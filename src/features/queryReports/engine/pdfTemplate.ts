@@ -1,10 +1,13 @@
 // The PDF header and footer (decision 67, brief A7): ONE CyberSoft HTML template with placeholders. Districts supply their own
 // Title and Subtitle (Settings → System Settings → Reports), so exports carry the district's name, never SchoolCafé branding.
-// The PII notice "Contains student PII" is added automatically whenever the export has PII, whatever the template says
-// (decision 61). Pure TypeScript.
+// The PII notice is added automatically whenever the export has PII, whatever the template says (decision 61). It reads
+// "Contains PII", and "Contains student PII" only when a PII column is student data (Prompt 3b item 17, engine/pii.ts). Pure TypeScript.
 
 export const PDF_PLACEHOLDERS = ['Title', 'Subtitle', 'ReportName', 'ParametersUsed', 'RunDateTime', 'Page', 'PageCount', 'PIINotice'] as const;
-export const PII_NOTICE = 'Contains student PII';
+export const PII_NOTICE = 'Contains PII';
+export const STUDENT_PII_NOTICE = 'Contains student PII';
+/** The notice text for an export. */
+export const piiNoticeFor = (studentPii: boolean | undefined): string => (studentPii ? STUDENT_PII_NOTICE : PII_NOTICE);
 
 /** The CyberSoft layout as seeded (qr_app.pdf_template), used when the database copy can't be read. */
 export const DEFAULT_TEMPLATE_HTML =
@@ -20,6 +23,8 @@ export interface PdfValues {
   /** Already formatted in the district's time zone. */
   runDateTime: string;
   containsPii: boolean;
+  /** A PII column is student data: the notice says "student PII". */
+  studentPii?: boolean;
 }
 
 export interface PdfLine {
@@ -39,7 +44,7 @@ const ELEMENT = /<(h1|h2|h3|div|span|p)[^>]*>([\s\S]*?)<\/\1>/gi;
 function lines(section: string, values: PdfValues): PdfLine[] {
   const map: Record<string, string> = {
     Title: values.title, Subtitle: values.subtitle, ReportName: values.reportName, ParametersUsed: values.parametersUsed,
-    RunDateTime: values.runDateTime, PIINotice: values.containsPii ? PII_NOTICE : '',
+    RunDateTime: values.runDateTime, PIINotice: values.containsPii ? piiNoticeFor(values.studentPii) : '',
   };
   const out: PdfLine[] = [];
   for (const m of section.matchAll(ELEMENT)) {
@@ -60,7 +65,8 @@ export function renderPdfChrome(html: string, values: PdfValues): PdfChrome {
   const header = lines(part('header'), values);
   const footer = lines(part('footer'), values);
   // The notice is automatic: if the template has no {{PIINotice}}, it still prints.
-  if (values.containsPii && ![...header, ...footer].some((l) => l.text.includes(PII_NOTICE))) footer.unshift({ role: 'line', text: PII_NOTICE });
+  const notice = piiNoticeFor(values.studentPii);
+  if (values.containsPii && ![...header, ...footer].some((l) => l.text.includes(notice))) footer.unshift({ role: 'line', text: notice });
   return { header, footer };
 }
 

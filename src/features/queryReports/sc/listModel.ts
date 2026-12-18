@@ -1,5 +1,6 @@
 // Query Reports list (brief screen 1) and Templates list (screen 2): filtering, sorting, labels. Pure TypeScript.
 
+import { formatClockUS, formatDateTimeUS, formatDateUS } from '../engine/dateFormat';
 import type { ExportTable } from '../engine/files';
 import type { ReportMode, ReportModule, SavedReport } from '../service/reportsService';
 
@@ -67,23 +68,11 @@ export function nextSort(current: SortState, key: SortKey): SortState {
   return current.key === key ? { key, dir: current.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' };
 }
 
-const fmtCache = new Map<string, Intl.DateTimeFormat>();
+/** "12/09/2026 7:50 AM" in the district's time zone (stored timestamps are UTC). One helper for every date (Prompt 3b item 8). */
+export const formatDateTime = (iso: string | null | undefined, timeZone: string): string => formatDateTimeUS(iso, timeZone);
 
-/** "Dec 9, 2026, 7:50 AM" in the district's time zone (stored timestamps are UTC). */
-export function formatDateTime(iso: string | null | undefined, timeZone: string): string {
-  if (!iso) return '';
-  let f = fmtCache.get(timeZone);
-  if (!f) {
-    f = new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-    fmtCache.set(timeZone, f);
-  }
-  return f.format(new Date(iso));
-}
-
-export function formatDate(iso: string | null | undefined, timeZone: string): string {
-  if (!iso) return '';
-  return new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(iso));
-}
+/** "12/09/2026" */
+export const formatDate = (iso: string | null | undefined, timeZone: string): string => formatDateUS(iso, timeZone);
 
 export function healthTooltip(r: SavedReport): string | null {
   if (r.health.status === 'Healthy') return null;
@@ -94,8 +83,7 @@ export function healthTooltip(r: SavedReport): string | null {
 export function scheduleSummary(r: SavedReport): string | null {
   const s = r.schedule;
   if (!r.scheduled || !s) return null;
-  const [h, m] = s.time_local.split(':').map(Number);
-  const time = `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  const time = formatClockUS(s.time_local);
   const days = s.days.length === 7 ? 'daily' : s.days.length === 5 && !s.days.includes('Sat') && !s.days.includes('Sun') ? 'on weekdays' : `on ${s.days.join(', ')}`;
   return `${s.kind === 'Once' ? 'Once' : 'Recurring'} ${days} at ${time}`;
 }

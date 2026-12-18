@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { canDistributeReport, reportRef, viewerFor } from '../access/access';
 import { emptyVisual } from '../workspace/model';
 import {
-  getDistribution, getPdfSettings, getRunFile, listAudit, listInbox, listRecipients, listRuns, markInboxRead, recordDelivery, saveDistribution,
+  deleteInboxMessage, getDistribution, getPdfSettings, getRunFile, listAudit, listInbox, listRecipients, listRuns, markInboxRead, recordDelivery, saveDistribution,
   setPdfSettings, EMPTY_DISTRIBUTION,
 } from './distributionService';
 import { deleteReport, getReport, listReports, saveReport, type SavedReport } from './reportsService';
@@ -59,6 +59,11 @@ describe.skipIf(!enabled)('Supabase smoke test: distribution, runs, history, inb
     expect(history.map((h) => h.action)).toEqual(expect.arrayContaining(['Add', 'Edit']));
     expect(history.flatMap((h) => h.changes ?? []).map((c) => c.field)).toEqual(expect.arrayContaining(['Distribution', 'Schedule']));
     expect((await getReport(viewOnly, report.id)).distributedMethods).toEqual(['Inbox']);
+    // Prompt 3b items 12, 15: the entries carry what View History needs to say it in words, and "Changed" moves.
+    const changes = history.flatMap((h) => h.changes ?? []);
+    expect(changes.find((c) => c.field === 'Distribution')?.detail).toMatchObject({ channels: ['Inbox'] });
+    expect(changes.find((c) => c.field === 'Schedule')?.detail).toMatchObject({ kind: 'Recurring', days: ['Mon'] });
+    expect((await getReport(viewOnly, report.id)).updatedOn).not.toBeNull();
   });
 
   it('the FTP password is never stored', async () => {
@@ -106,7 +111,7 @@ describe.skipIf(!enabled)('Supabase smoke test: distribution, runs, history, inb
     await recordDelivery(it101, { run: { reportId: report.id, regionIds: [101], trigger: 'Scheduled', status: 'Success', system: true, rowCount: 0 } });
     expect((await listRuns(it101, report.id))[0].runBy).toBe('System');
     const v = mesaViewer;
-    const msg = (await listInbox(v)).find((m) => !m.read)!;
+    const msg = (await listInbox(v)).find((m) => m.subject === subject)!; // the message this test created, never someone else's
     await markInboxRead(v, msg.id);
     expect((await listInbox(v)).find((m) => m.id === msg.id)?.read).toBe(true);
   });
@@ -134,6 +139,12 @@ describe.skipIf(!enabled)('Supabase smoke test: distribution, runs, history, inb
   });
 
   afterAll(async () => {
+    // Prompt 3b item 13: the inbox message this test created goes too (by its own id, never by a filter on other messages).
+    if (enabled) {
+      const mine = (await listInbox(mesaViewer).catch(() => [])).filter((m) => m.subject === subject);
+      for (const m of mine) await deleteInboxMessage(mesaViewer, m.id).catch(() => undefined);
+      expect((await listInbox(mesaViewer)).some((m) => m.subject === subject)).toBe(false);
+    }
     for (const r of cleanup) await deleteReport(editor, r.id).catch(() => undefined);
     // The throwaway report must be gone from the list.
     if (enabled && cleanup[0]) expect((await listReports(editor)).some((r) => r.id === cleanup[0].id)).toBe(false);

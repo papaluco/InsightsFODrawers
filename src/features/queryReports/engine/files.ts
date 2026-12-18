@@ -8,21 +8,24 @@ import type { ColumnFormat } from './visual';
 
 export type ExportFormat = 'CSV' | 'TAB-DELIMITED' | 'PIPED-DELIMITED' | 'EXCEL' | 'PDF';
 
-/** The Distribute drawer's Format list (Custom Reports names). */
-export const EXPORT_FORMATS: Array<{ id: ExportFormat; label: string }> = [
-  { id: 'CSV', label: 'CSV' },
-  { id: 'TAB-DELIMITED', label: 'TAB-DELIMITED' },
-  { id: 'PIPED-DELIMITED', label: 'PIPED-DELIMITED' },
-  { id: 'PDF', label: 'PDF' },
-  { id: 'EXCEL', label: 'EXCEL' },
-];
+/** One set of format labels, everywhere a format is named (Prompt 3b item 14). The ids are what is stored. */
+export const FORMAT_LABEL: Record<ExportFormat, string> = {
+  EXCEL: 'Excel (.xlsx)',
+  CSV: 'CSV',
+  'TAB-DELIMITED': 'Tab-delimited',
+  'PIPED-DELIMITED': 'Pipe-delimited',
+  PDF: 'PDF',
+};
+
+/** The Distribute and Email Now format lists, in the order of the export menu. */
+export const EXPORT_FORMATS: Array<{ id: ExportFormat; label: string }> = (['EXCEL', 'CSV', 'TAB-DELIMITED', 'PIPED-DELIMITED', 'PDF'] as const).map((id) => ({ id, label: FORMAT_LABEL[id] }));
 
 export const FORMAT_INFO: Record<ExportFormat, { ext: string; mime: string; label: string }> = {
-  CSV: { ext: 'csv', mime: 'text/csv;charset=utf-8', label: 'CSV' },
-  'TAB-DELIMITED': { ext: 'tsv', mime: 'text/tab-separated-values;charset=utf-8', label: 'Tab-delimited' },
-  'PIPED-DELIMITED': { ext: 'txt', mime: 'text/plain;charset=utf-8', label: 'Pipe-delimited' },
-  EXCEL: { ext: 'xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', label: 'Excel' },
-  PDF: { ext: 'pdf', mime: 'application/pdf', label: 'PDF' },
+  CSV: { ext: 'csv', mime: 'text/csv;charset=utf-8', label: FORMAT_LABEL.CSV },
+  'TAB-DELIMITED': { ext: 'tsv', mime: 'text/tab-separated-values;charset=utf-8', label: FORMAT_LABEL['TAB-DELIMITED'] },
+  'PIPED-DELIMITED': { ext: 'txt', mime: 'text/plain;charset=utf-8', label: FORMAT_LABEL['PIPED-DELIMITED'] },
+  EXCEL: { ext: 'xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', label: FORMAT_LABEL.EXCEL },
+  PDF: { ext: 'pdf', mime: 'application/pdf', label: FORMAT_LABEL.PDF },
 };
 
 /** The PDF lays out every row; past this it stops and says so (CSV and Excel carry everything). */

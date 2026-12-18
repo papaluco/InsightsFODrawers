@@ -51,8 +51,7 @@ export interface ResolvedDateRange {
   end: string;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const fmt = (d: CalendarDate) => `${MONTHS[d.month - 1]} ${d.day}, ${d.year}`;
+const fmt = (d: CalendarDate) => `${String(d.month).padStart(2, '0')}/${String(d.day).padStart(2, '0')}/${d.year}`; // MM/DD/YYYY, like every date shown (Prompt 3b item 8)
 
 function range(id: DateSmartId, name: string, first: CalendarDate, last: CalendarDate, tz: string): ResolvedDateRange {
   return {

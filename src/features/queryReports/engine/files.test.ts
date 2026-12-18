@@ -17,7 +17,7 @@ const table: ExportTable = buildExportTable(result, { Meals: { kind: 'number', d
 
 describe('export table', () => {
   it('uses display formats and the district time zone for text, and flags PII columns', () => {
-    expect(table.text[0]).toEqual(['Oak, Elementary', '1,200', 'Dec 9, 2026, 8:15 AM', 'a@example.org']);
+    expect(table.text[0]).toEqual(['Oak, Elementary', '1,200', '12/09/2026 8:15 AM', 'a@example.org']);
     expect(table.raw[0][1]).toBe(1200);
     expect(table.columns.map((c) => c.pii)).toEqual([false, false, false, true]);
   });
@@ -38,7 +38,7 @@ describe('delimited files', () => {
   });
   it('tab and pipe use their own delimiter, so commas stay plain', () => {
     expect(toDelimited(table, 'PIPED-DELIMITED', true).split('\r\n')[0]).toBe('Site|Meals|Started|Email');
-    expect(toDelimited(table, 'TAB-DELIMITED', false).split('\r\n')[0]).toBe('Oak, Elementary\t1,200\tDec 9, 2026, 8:15 AM\ta@example.org');
+    expect(toDelimited(table, 'TAB-DELIMITED', false).split('\r\n')[0]).toBe('Oak, Elementary\t1,200\t12/09/2026 8:15 AM\ta@example.org');
   });
 });
 

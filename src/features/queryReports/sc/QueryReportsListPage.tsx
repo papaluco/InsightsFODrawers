@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ChevronDown, Download, MoreVertical, Pencil, Plus, Settings } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Download, Loader2, MoreVertical, Pencil, Plus, Settings } from 'lucide-react';
 import { useToast } from '../../../components/Common/toastContext';
 import { ActionMenu, type ActionMenuItem } from '../../goals/components/ActionMenu';
 import { ConfirmDialog } from '../../onboarding/components/ui/primitives';
@@ -354,7 +354,8 @@ export function QueryReportsListPage() {
             </button>
           </div>
         )}
-        <div className="overflow-x-auto">
+        {/* While the list loads show a loading state, not an empty grid (Prompt 3b item 4). */}
+        <div className={`overflow-x-auto ${source === null ? 'hidden' : ''}`}>
           {tab === 'reports' ? (
             <table className="w-full min-w-[1000px] border-collapse">
               <thead>
@@ -476,7 +477,14 @@ export function QueryReportsListPage() {
             </table>
           )}
         </div>
-        {source === null && !error && <p className="px-5 py-10 text-center text-[14px] text-gray-600">Loading…</p>}
+        {source === null && !error && (
+          <div role="status" aria-live="polite" className="px-5 py-8">
+            <p className="flex items-center justify-center gap-2 text-[14px] text-gray-700"><Loader2 size={18} className="animate-spin text-primary" aria-hidden /> Loading {tab === 'reports' ? 'Query Reports' : 'templates'}…</p>
+            <div className="mt-5 space-y-3" aria-hidden>
+              {[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-10 animate-pulse rounded bg-gray-100" />)}
+            </div>
+          </div>
+        )}
         {source !== null && rows.length === 0 && (
           <div className="px-5 py-12 text-center">
             <p className="text-[16px] font-semibold text-gray-900">

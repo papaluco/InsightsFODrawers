@@ -10,6 +10,7 @@ import { ScDrawer } from '../sc/ui/ScDrawer';
 import { listReports, listTemplates, listRecentRuns, type RecentRun, type SavedReport } from '../service/reportsService';
 import { useViewer } from '../store/prototypeStore';
 import type { StoredDraft } from '../workspace/draftStore';
+import { ConfirmDialog } from '../../onboarding/components/ui/primitives';
 import { inputCls } from './panelUi';
 
 interface Props {
@@ -51,6 +52,7 @@ export function OpenPanel({ draft, timeZone, onOpenReport, onOpenTemplate, onOpe
   const [templates, setTemplates] = useState<SavedReport[]>([]);
   const [runs, setRuns] = useState<RecentRun[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -107,7 +109,7 @@ export function OpenPanel({ draft, timeZone, onOpenReport, onOpenTemplate, onOpe
                     <span className="block truncate text-[14px] font-semibold text-slate-900">{draft.draft.name.trim() || 'Untitled query'}</span>
                     <span className="block text-[12px] text-slate-600">Not saved · kept {formatDateTime(draft.savedAt, timeZone)}</span>
                   </button>
-                  <button type="button" onClick={onDiscardDraft} className="flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[12px] font-semibold text-amber-900 hover:bg-amber-100"><Trash2 size={13} aria-hidden /> Discard</button>
+                  <button type="button" onClick={() => setConfirmDiscard(true)} className="flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[12px] font-semibold text-amber-900 hover:bg-amber-100"><Trash2 size={13} aria-hidden /> Discard</button>
                 </div>
               </Group>
             )}
@@ -145,6 +147,11 @@ export function OpenPanel({ draft, timeZone, onOpenReport, onOpenTemplate, onOpe
           </>
         )}
       </div>
+      {confirmDiscard && (
+        <ConfirmDialog title="Discard the unsaved draft?" confirmLabel="Discard" destructive onConfirm={() => { setConfirmDiscard(false); onDiscardDraft(); }} onClose={() => setConfirmDiscard(false)}>
+          <p>"{draft?.draft.name.trim() || 'Untitled query'}" hasn't been saved. If you discard it you can't get it back.</p>
+        </ConfirmDialog>
+      )}
     </ScDrawer>
   );
 }

@@ -46,3 +46,28 @@ describe('Print layout (brief screen 3)', () => {
     expect(l.orientation).toBe('landscape');
   });
 });
+
+import { columnWidths } from './printLayout';
+describe('column widths shared by the PDF and the preview (Prompt 3b item 22)', () => {
+  it('give a date column room for its text and sum to 1', () => {
+    const w = columnWidths({
+      columns: [{ name: 'Run started', numeric: false }, { name: 'Notes', numeric: false }],
+      groups: [{ label: '', rows: [['12/09/2026 8:15 AM', 'ok']], subtotal: null }], total: null,
+    });
+    expect(w.reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+    expect(w[0]).toBeGreaterThan(w[1]);
+  });
+});
+
+import { breakLongWords } from './printLayout';
+describe('long words in the PDF (Prompt 3b item 16)', () => {
+  it('are cut with a line break and no added character, preferably after punctuation', () => {
+    const out = breakLongWords('harper.galloway.demo-district@example.org', 16);
+    expect(out.replace(/\n/g, '')).toBe('harper.galloway.demo-district@example.org');
+    expect(out.split('\n').every((l) => l.length <= 16)).toBe(true);
+    expect(out).not.toContain('-\n-');
+  });
+  it('leaves words that fit and spaces alone', () => {
+    expect(breakLongWords('12/09/2026 8:15 AM', 18)).toBe('12/09/2026 8:15 AM');
+  });
+});

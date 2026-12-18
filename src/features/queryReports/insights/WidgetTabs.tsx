@@ -30,6 +30,8 @@ export interface WidgetEnv {
   canSaveView: boolean;
   saveBlockedReason?: string;
   deps?: RunDeps;
+  /** Output columns left out because the viewer has no PII access ('all': the whole report needs PII). Prompt 3b answers. */
+  withheld?: readonly string[] | 'all';
 }
 
 const ctxKey = (c: QueryContext) => `${c.audience}|${c.piiViewer}|${c.regionIds.join(',')}|${JSON.stringify(c.parameters ?? {})}`;
@@ -63,7 +65,7 @@ export const ChartTab = forwardRef<HTMLDivElement, ChartTabProps>(function Chart
     };
   }, [widget, stack]);
 
-  const problem = env.reportTsql ? widgetProblem(effective, env.columns) : 'Run the report, then set up a chart.';
+  const problem = env.reportTsql ? widgetProblem(effective, env.columns, env.withheld) : 'Run the report, then set up a chart.';
   const key = !problem && env.reportTsql ? JSON.stringify([effective, env.reportTsql, ctxKey(env.ctx)]) : null;
   const state = useAsync<ChartData>(key, async () => {
     const i = { reportTsql: env.reportTsql!, widget: effective, columns: env.columns, dict: env.dict, ctx: env.ctx };
@@ -126,7 +128,7 @@ interface PivotTabProps {
 
 export function PivotTab({ env, widget, onWidget, editingView, onSaveAsView }: PivotTabProps) {
   const deps = env.deps ?? liveDeps;
-  const problem = env.reportTsql ? widgetProblem(widget, env.columns) : 'Run the report, then set up a pivot.';
+  const problem = env.reportTsql ? widgetProblem(widget, env.columns, env.withheld) : 'Run the report, then set up a pivot.';
   const key = !problem && env.reportTsql ? JSON.stringify([widget, env.reportTsql, ctxKey(env.ctx)]) : null;
   const state = useAsync(key, () => loadPivot({ reportTsql: env.reportTsql!, widget, columns: env.columns, dict: env.dict, ctx: env.ctx }, deps));
   return (

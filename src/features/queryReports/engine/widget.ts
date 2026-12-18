@@ -311,8 +311,18 @@ export function suggestChart(columns: ColumnInfo[], rowCount: number): Suggestio
 export const fieldsForX = (columns: ColumnInfo[]) => columns;
 export const numericFields = (columns: ColumnInfo[]) => columns.filter((c) => columnKind(c) === 'number');
 
-/** Why a widget can't be drawn yet, or null. */
-export function widgetProblem(w: WidgetDef, columns: ColumnInfo[]): string | null {
+/** Every report output column a widget reads. */
+export function widgetFields(w: WidgetDef): string[] {
+  const m = w.mapping;
+  const names = [m.x?.field, m.y?.field, m.series?.field, m.map?.zipField, m.map?.value.field, ...(m.pivot ? [...m.pivot.rows, m.pivot.columns, m.pivot.values.field] : []), ...w.filters.map((f) => f.field)];
+  return names.filter((n): n is string => !!n);
+}
+
+export const PII_WITHHELD_MESSAGE = "This view uses PII columns you don't have access to";
+
+/** Why a widget can't be drawn yet, or null. `withheld` = output columns left out because the viewer has no PII access ('all' = the whole report needs PII). */
+export function widgetProblem(w: WidgetDef, columns: ColumnInfo[], withheld: readonly string[] | 'all' = []): string | null {
+  if (withheld === 'all' || widgetFields(w).some((f) => withheld.includes(f))) return PII_WITHHELD_MESSAGE;
   const has = (n?: string) => !n || columns.some((c) => c.name === n);
   const m = w.mapping;
   if (w.type === 'card') return m.y && has(m.y.field) ? null : 'Choose a value for the card.';

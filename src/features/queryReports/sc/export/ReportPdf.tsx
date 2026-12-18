@@ -4,10 +4,13 @@
 // The header and footer repeat on every page. The footer carries the run date and time, the automatic "Contains student PII"
 // notice when the export has PII, and "Page X of Y".
 
-import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
+import { Document, Font, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import type { Style } from '@react-pdf/types';
 import type { PdfChrome, PdfLine } from '../../engine/pdfTemplate';
-import type { PrintLayout } from '../../engine/printLayout';
+import { breakLongWords, columnCharLimits, columnWidths, type PrintLayout } from '../../engine/printLayout';
+
+// Prompt 3b item 16: never hyphenate. Emails, codes and IDs wrap where the column ends, with no character added.
+Font.registerHyphenationCallback((word) => [word]);
 
 const C = { ink: '#111827', muted: '#4B5563', line: '#D1D5DB', head: '#F3F4F6', purple: '#665AD8' };
 const s = StyleSheet.create({
@@ -34,11 +37,11 @@ const Chrome = ({ lines, fixedStyle }: { lines: PdfLine[]; fixedStyle: Style }) 
   </View>
 );
 
-function Row({ cells, columns, style }: { cells: Array<string | null>; columns: PrintLayout['columns']; style?: Style }) {
+function Row({ cells, columns, widths, limits, style }: { cells: Array<string | null>; columns: PrintLayout['columns']; widths: number[]; limits: number[]; style?: Style }) {
   return (
     <View style={style ?? s.tr} wrap={false}>
       {columns.map((c, i) => (
-        <Text key={i} style={[s.td, { flex: 1, textAlign: c.numeric ? 'right' : 'left' }]}>{cells[i] ?? ''}</Text>
+        <Text key={i} style={[s.td, { width: `${widths[i] * 100}%`, textAlign: c.numeric ? 'right' : 'left' }]}>{breakLongWords(cells[i] ?? '', limits[i])}</Text>
       ))}
     </View>
   );
@@ -49,11 +52,14 @@ const labelled = (cells: Array<string | null>, label: string): Array<string | nu
 
 export function ReportDocument({ layout, chrome, truncatedNote }: { layout: PrintLayout; chrome: PdfChrome; truncatedNote?: string | null }) {
   const pageLine = chrome.footer.find((l) => l.text.includes('{{Page}}'))?.text ?? 'Page {{Page}} of {{PageCount}}';
+  const widths = columnWidths(layout);
+  const contentWidth = (layout.orientation === 'landscape' ? 792 : 612) - 64;
+  const limits = columnCharLimits(widths, contentWidth, 8.5, 4);
   const footerLines = chrome.footer.filter((l) => !l.text.includes('{{Page}}'));
   const head = (
     <View style={s.th} wrap={false} fixed>
       {layout.columns.map((c, i) => (
-        <Text key={i} style={[s.td, { flex: 1, textAlign: c.numeric ? 'right' : 'left' }]}>{c.name}</Text>
+        <Text key={i} style={[s.td, { width: `${widths[i] * 100}%`, textAlign: c.numeric ? 'right' : 'left' }]}>{breakLongWords(c.name, limits[i])}</Text>
       ))}
     </View>
   );
@@ -65,11 +71,11 @@ export function ReportDocument({ layout, chrome, truncatedNote }: { layout: Prin
         {layout.groups.map((g, gi) => (
           <View key={gi} style={s.group} break={layout.pageBreak && gi > 0}>
             {layout.groupColumn && <Text style={s.groupHead}>{layout.groupColumn}: {g.label}</Text>}
-            {g.rows.map((r, ri) => <Row key={ri} cells={r} columns={layout.columns} />)}
-            {g.subtotal && <Row cells={labelled(g.subtotal, 'Subtotal')} columns={layout.columns} style={s.sub} />}
+            {g.rows.map((r, ri) => <Row key={ri} cells={r} columns={layout.columns} widths={widths} limits={limits} />)}
+            {g.subtotal && <Row cells={labelled(g.subtotal, 'Subtotal')} columns={layout.columns} widths={widths} limits={limits} style={s.sub} />}
           </View>
         ))}
-        {layout.total && <Row cells={labelled(layout.total, 'Total')} columns={layout.columns} style={s.sub} />}
+        {layout.total && <Row cells={labelled(layout.total, 'Total')} columns={layout.columns} widths={widths} limits={limits} style={s.sub} />}
         {layout.rowCount === 0 && <Text style={s.note}>No rows.</Text>}
         {truncatedNote && <Text style={s.note}>{truncatedNote}</Text>}
         <View fixed style={s.footer}>

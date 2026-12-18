@@ -2,13 +2,14 @@
 // View SQL (read-only, with Copy), the Export menu (Excel, CSV, delimited, PDF, Download full data), and the Table: sortable
 // columns using the display names and formats. Blocked queries say which column or statement and why.
 
+import { formatTimeUS } from '../../engine/dateFormat';
 import { useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Copy, Download, Loader2, ShieldAlert } from 'lucide-react';
 import { ActionMenu, type ActionMenuItem } from '../../../goals/components/ActionMenu';
 import type { ColumnFormat } from '../../engine/visual';
 import type { RunState } from '../../workspace/hooks';
 import { cellKind, formatCell, sortKey } from '../../workspace/format';
-import { formatDateTime } from '../listModel';
+
 import { SqlEditor } from './SqlEditor';
 import type { Dictionary, DictTable } from '../../engine/dictionary';
 import type { PanelAudience } from '../../workspace/dataPanel';
@@ -56,7 +57,9 @@ export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, au
   const setTab = onTab ?? setOwnTab;
   const insights = look === 'insights';
 
-  const result = run.result;
+  // After a failed run the previous results stay on screen, dimmed, under the error (Prompt 3b item 6).
+  const stale = run.status === 'error' && !!run.previous;
+  const result = run.result ?? (stale ? run.previous : null);
   const cols = useMemo(() => (result?.columns ?? []).map((c) => ({ ...c, kind: cellKind(c.type) })), [result]);
   const rows = useMemo(() => {
     const list = result?.rows ?? [];
@@ -80,7 +83,7 @@ export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, au
   };
 
   const isPreview = run.kind === 'preview';
-  const cutOff = result?.truncated;
+  const cutOff = run.result?.truncated;
 
   return (
     <section aria-label="Results" className={insights ? 'rounded-xl border border-slate-200 bg-white shadow-sm' : 'rounded border border-gray-200 bg-white'}>
@@ -109,7 +112,7 @@ export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, au
             <>
               <span className="font-semibold text-gray-900">{result.rowCount.toLocaleString()} {result.rowCount === 1 ? 'row' : 'rows'}</span>
               <span>{(run.elapsedMs / 1000).toFixed(1)} s</span>
-              {run.asOf && <span>data as of {formatDateTime(run.asOf.toISOString(), timeZone).split(', ').slice(-1)[0]}</span>}
+              {run.asOf && <span>data as of {formatTimeUS(run.asOf, timeZone)}</span>}
               {isPreview && <span className="rounded bg-primary/10 px-2 py-0.5 text-[12px] font-semibold text-primary">Preview · first {result.rowLimit.toLocaleString()} rows at most</span>}
             </>
           )}
@@ -168,8 +171,9 @@ export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, au
 
       {tab !== 'table' && <div id="results-tabpanel" role="tabpanel" aria-labelledby={`results-tab-${tab}`} className={insights ? 'bg-slate-50/60 p-4' : ''}>{panel}</div>}
 
-      {tab === 'table' && result && (run.status === 'done' || run.status === 'running') && (
-        <div id="results-tabpanel" role="tabpanel" aria-labelledby="results-tab-table">
+      {tab === 'table' && result && (run.status === 'done' || run.status === 'running' || stale) && (
+        <div id="results-tabpanel" role="tabpanel" aria-labelledby="results-tab-table" className={stale ? 'opacity-45' : undefined} aria-label={stale ? 'Previous results, from before this run failed' : undefined}>
+          {stale && <p className="px-4 pt-3 text-[12px] font-semibold uppercase tracking-wide text-gray-600">Previous results (before this run failed)</p>}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] border-collapse">
               <thead>

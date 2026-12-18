@@ -6,9 +6,9 @@ const columns: ColumnInfo[] = [{ name: 'Run started', type: 'timestamp without t
 
 describe('chart labels', () => {
   it('shows dates by bucket: day, week, month and school year', () => {
-    expect(xLabel('2026-12-09', 'day', true)).toBe('Dec 9');
-    expect(xLabel('2026-12-07T00:00:00', 'week', true)).toBe('Dec 7');
-    expect(xLabel('2026-12-01', 'month', true)).toBe('Dec 2026');
+    expect(xLabel('2026-12-09', 'day', true)).toBe('12/09/2026');
+    expect(xLabel('2026-12-07T00:00:00', 'week', true)).toBe('12/07/2026');
+    expect(xLabel('2026-12-01', 'month', true)).toBe('12/2026');
     expect(xLabel(2026, 'schoolYear', true)).toBe('SY 2026–27');
   });
   it('leaves text as it is and names a blank one', () => {

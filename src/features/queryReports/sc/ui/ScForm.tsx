@@ -170,9 +170,11 @@ export function ScToggle({ label, checked, onChange, info, disabled }: { label: 
         aria-label={label}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative h-[18px] w-[38px] rounded-full transition-colors disabled:opacity-50 ${checked ? 'bg-primary/60' : 'bg-gray-300'}`}
+        className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50 ${checked ? 'border-primary bg-primary' : 'border-gray-400 bg-gray-300'}`}
       >
-        <span className={`absolute -top-[2px] h-[22px] w-[22px] rounded-full shadow transition-all ${checked ? 'left-[18px] bg-primary' : '-left-[2px] bg-white'}`} />
+        {/* The knob sits right when on, left when off; the track is solid purple when on and grey when off (Prompt 3b item 1). */}
+        <span aria-hidden className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? 'left-[22px]' : 'left-0.5'}`} />
+        <span className="sr-only">{checked ? 'On' : 'Off'}</span>
       </button>
       {info && (
         <span title={info} className="text-gray-700">

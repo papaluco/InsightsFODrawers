@@ -5,7 +5,7 @@ import { QR_DEMO_NOW } from './demoClock';
 import { resolveDateParameter } from './smartParameters';
 import { loadTestDictionary } from './testFixtures';
 import type { QueryContext } from './types';
-import { compileVisual, visualToTsql, type VisualDefinition } from './visual';
+import { compileVisual, DISTRICT_FIELD, visualToTsql, type VisualDefinition } from './visual';
 
 const dict = loadTestDictionary();
 const cedarCalendar = {
@@ -75,13 +75,25 @@ describe('Visual → T-SQL', () => {
     expect(r.outputs.map((o) => o.name)).toEqual(['Status', 'Import']);
   });
 
-  it('adds a District name column when more than one district is in scope (Flow 9)', () => {
+  it('adds a District name column to a plain list when more than one district is in scope (Flow 9)', () => {
     const single = compileVisual(runsByVendor, dict, support([102]));
     expect(single.outputs.map((o) => o.name)).toEqual(['Vendor', 'Runs']);
     const several = compileVisual(runsByVendor, dict, support([101, 102, 103]));
     expect(several.ok).toBe(true);
-    expect(several.outputs.map((o) => o.name)).toEqual(['District', 'Vendor', 'Runs']);
-    expect(several.tsql).toContain('GROUP BY d2.[Name], j1.[VendorName]');
+    expect(several.outputs.map((o) => o.name)).toEqual(['Vendor', 'Runs']); // a summary no longer adds District by itself (Prompt 3b item 9)
+    expect(several.tsql).toContain('GROUP BY j1.[VendorName]');
+  });
+
+  it('does not add District to a summary on its own, only when it is ticked (Prompt 3b item 9)', () => {
+    const plain = compileVisual(runsByVendor, dict, support([101, 102, 103]));
+    expect(plain.outputs.map((o) => o.name)).toEqual(['Vendor', 'Runs']);
+    expect(plain.tsql).not.toContain('d2.[Name]');
+    const ticked = compileVisual({ ...runsByVendor, summarize: { ...runsByVendor.summarize!, groupBy: [DISTRICT_FIELD, ...runsByVendor.summarize!.groupBy] } }, dict, support([101, 102, 103]));
+    expect(ticked.ok).toBe(true);
+    expect(ticked.outputs.map((o) => o.name)).toEqual(['District', 'Vendor', 'Runs']);
+    const counted = compileVisual({ ...runsByVendor, sort: [], summarize: { groupBy: runsByVendor.summarize!.groupBy, measures: [{ id: 'd', label: 'Districts', fn: 'COUNT_DISTINCT', field: DISTRICT_FIELD }], having: [] } }, dict, support([101, 102, 103]));
+    expect(counted.diagnostics).toEqual([]);
+    expect(counted.tsql).toContain('COUNT(DISTINCT d2.[Name])');
   });
 
   it('reaches the district through the chain for chained base tables', () => {
@@ -95,7 +107,7 @@ describe('Visual → T-SQL', () => {
     expect(r.ok).toBe(true);
     expect(r.tsql).toContain('LEFT JOIN [dbo].[DE_ImportHeader] AS j1 ON j1.[Id] = t0.[ImportKeyId]');
     expect(r.tsql).toContain('HAVING COUNT(*) > 100');
-    expect(r.outputs.map((o) => o.name)).toEqual(['District', 'Field', 'Exceptions']);
+    expect(r.outputs.map((o) => o.name)).toEqual(['Field', 'Exceptions']);
   });
 
   it('builds calculated columns: map values, buckets, if blank, date part, days between', () => {

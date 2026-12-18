@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TEMPLATE_HTML, PII_NOTICE, parametersUsedText, renderPdfChrome } from './pdfTemplate';
+import { DEFAULT_TEMPLATE_HTML, PII_NOTICE, STUDENT_PII_NOTICE, parametersUsedText, renderPdfChrome } from './pdfTemplate';
 
 const values = { title: 'Cedar Valley Unified', subtitle: 'Child Nutrition Services', reportName: 'Failed imports', parametersUsed: 'Run dates: Last 30 days', runDateTime: 'Dec 9, 2026, 8:15 AM', containsPii: false };
 
@@ -18,6 +18,11 @@ describe('PDF header and footer (decision 67)', () => {
   it('prints "Contains student PII" automatically when the export has PII (decision 61)', () => {
     const c = renderPdfChrome(DEFAULT_TEMPLATE_HTML, { ...values, containsPii: true });
     expect(c.footer.map((l) => l.text)).toContain(PII_NOTICE);
+  });
+  it('says "Contains PII", and "Contains student PII" only for student data (Prompt 3b item 17)', () => {
+    expect(PII_NOTICE).toBe('Contains PII');
+    expect(renderPdfChrome(DEFAULT_TEMPLATE_HTML, { ...values, containsPii: true }).footer.map((l) => l.text)).not.toContain(STUDENT_PII_NOTICE);
+    expect(renderPdfChrome(DEFAULT_TEMPLATE_HTML, { ...values, containsPii: true, studentPii: true }).footer.map((l) => l.text)).toContain(STUDENT_PII_NOTICE);
   });
   it('adds the PII notice even if the template has no placeholder for it', () => {
     const html = '<header><h1>{{Title}}</h1></header><footer><span>Page {{Page}} of {{PageCount}}</span></footer>';

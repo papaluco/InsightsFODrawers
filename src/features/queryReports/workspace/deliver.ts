@@ -9,8 +9,10 @@
 // PII (decision 61): each recipient's PII access is checked at send time. See workspace/recipients.ts for the rule.
 
 import { isCyberSoft, type Viewer } from '../access/access';
+import { formatDateTimeUS } from '../engine/dateFormat';
 import type { Dictionary } from '../engine/dictionary';
 import { buildExportTable, exportFileName, FORMAT_INFO, PDF_ROW_CAP, toDelimited, toXlsx, type ExportFormat, type ExportTable } from '../engine/files';
+import { hasStudentPii } from '../engine/pii';
 import { renderPdfChrome, parametersUsedText } from '../engine/pdfTemplate';
 import type { ParameterInput } from '../engine/parameters';
 import { buildPrintLayout, DEFAULT_PRINT, type PrintOptions } from '../engine/printLayout';
@@ -88,7 +90,7 @@ export function columnFormats(draft: Draft, fieldLabels: Record<string, string>)
   return out;
 }
 
-const dateTime = (d: Date, tz: string) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: tz }).format(d);
+const dateTime = (d: Date, tz: string) => formatDateTimeUS(d, tz);
 
 export interface FileInput {
   table: ExportTable;
@@ -100,6 +102,8 @@ export interface FileInput {
   now: Date;
   parametersUsed: string;
   containsPii: boolean;
+  /** A PII column is student data (the PDF notice says "student PII"). */
+  studentPii?: boolean;
   districtName: string;
   print?: PrintOptions;
 }
@@ -115,7 +119,7 @@ export async function makeFileBytes(i: FileInput, deps: Pick<DeliveryDeps, 'rend
   const chrome = renderPdfChrome(settings.templateHtml, {
     // The district's own title and subtitle; with none set, the district's name, never SchoolCafé branding.
     title: settings.title || i.districtName, subtitle: settings.subtitle, reportName: i.reportName,
-    parametersUsed: i.parametersUsed, runDateTime: dateTime(i.now, i.timeZone), containsPii: i.containsPii,
+    parametersUsed: i.parametersUsed, runDateTime: dateTime(i.now, i.timeZone), containsPii: i.containsPii, studentPii: i.studentPii,
   });
   return deps.renderPdf(layout, chrome, capped ? `The PDF shows the first ${PDF_ROW_CAP.toLocaleString()} of ${i.table.text.length.toLocaleString()} rows. Use CSV or Excel for everything.` : null);
 }
@@ -237,9 +241,10 @@ export async function performDelivery(viewer: Viewer, req: DeliveryRequest, deps
   }
 
   // One file per variant: everything for recipients with PII access, a PII-free copy for those without.
+  const studentPii = hasStudentPii(full.outputs);
   const fileInput = (table: ExportTable, containsPii: boolean): FileInput => ({
     table, format: req.format, includeHeaders: req.includeHeaders, reportName: source.name, formats, timeZone: req.timeZone, now: req.now,
-    parametersUsed: parametersUsedText(defs.map((d) => ({ label: d.label, value: resolved.labels[d.name] ?? '' }))), containsPii,
+    parametersUsed: parametersUsedText(defs.map((d) => ({ label: d.label, value: resolved.labels[d.name] ?? '' }))), containsPii, studentPii,
     districtName: req.districtName, print: req.print,
   });
   const mime = FORMAT_INFO[req.format].mime;
@@ -304,7 +309,7 @@ export async function performFullDownload(viewer: Viewer, req: FullDownloadReque
   const bytes = await makeFileBytes({
     table, format: req.format, includeHeaders: req.includeHeaders ?? true, reportName: source.name, formats: columnFormats(draft, compiled.fieldLabels),
     timeZone: req.timeZone, now: req.now, parametersUsed: parametersUsedText(defs.map((d) => ({ label: d.label, value: resolved.labels[d.name] ?? '' }))),
-    containsPii: compiled.containsPii, districtName: req.districtName, print: req.print,
+    containsPii: compiled.containsPii, studentPii: hasStudentPii(compiled.outputs), districtName: req.districtName, print: req.print,
   }, deps);
   const file = await deps.encode(fileName, FORMAT_INFO[req.format].mime, bytes);
   const rows = result.rowCount.toLocaleString();

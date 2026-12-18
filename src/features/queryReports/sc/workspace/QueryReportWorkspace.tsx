@@ -8,6 +8,7 @@
 // and a warning on leave. The component only wires things together. The rules are in engine/ (compiler, visual, parameters), workspace/ (model,
 // draft, dataPanel, format) and access/ (permissions).
 
+import { formatDateTimeUS } from '../../engine/dateFormat';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronRight, FolderOpen, MoreVertical, Pencil, Telescope, Trash2, X } from 'lucide-react';
@@ -22,7 +23,7 @@ import { PrototypeBar } from '../../components/PrototypeBar';
 import { demoNow } from '../../engine/demoClock';
 import { isUsableTable } from '../../engine/dictionary';
 import { SITE_TYPE_CHOICES, DATE_SMART_CHOICES, type ParameterDef, type ParameterInput } from '../../engine/parameters';
-import { buildExportTable, exportFileName, FORMAT_INFO, type ExportFormat } from '../../engine/files';
+import { buildExportTable, exportFileName, FORMAT_INFO, FORMAT_LABEL, type ExportFormat } from '../../engine/files';
 import { DEFAULT_TEMPLATE_HTML, parametersUsedText, renderPdfChrome } from '../../engine/pdfTemplate';
 import type { PrintOptions } from '../../engine/printLayout';
 import { suggestChart, newWidget, type ColumnInfo, type Suggestion, type WidgetDef } from '../../engine/widget';
@@ -67,8 +68,10 @@ import { ParametersBar } from './ParametersBar';
 import { ResultsPanel } from './ResultsPanel';
 import { DownloadFullDrawer } from './DownloadFullDrawer';
 import { PrintPanel } from './PrintPanel';
+import { hasStudentPii } from '../../engine/pii';
 import { ReportActionHost, type HostAction } from './ReportActionHost';
 import { SaveDrawer, type SaveValues } from './SaveDrawer';
+import '../../insights/insightsSkin.css';
 import { SqlEditor, type SqlEditorHandle } from './SqlEditor';
 
 const MAIN_IDS = DEMO_DISTRICTS.map((d) => d.regionId);
@@ -444,7 +447,7 @@ function Workspace({ variant, initial, startDraft, dict, calendars }: { variant:
   const chrome = useMemo(
     () => renderPdfChrome(pdfSettings?.templateHtml ?? DEFAULT_TEMPLATE_HTML, {
       title: pdfSettings?.title || districtName, subtitle: pdfSettings?.subtitle ?? '', reportName: reportTitle, parametersUsed,
-      runDateTime: new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(run.asOf ?? now), containsPii: !!run.compiled?.containsPii,
+      runDateTime: formatDateTimeUS(run.asOf ?? now, timeZone), containsPii: !!run.compiled?.containsPii, studentPii: hasStudentPii(run.compiled?.outputs ?? []),
     }),
     [pdfSettings, districtName, reportTitle, parametersUsed, run.asOf, run.compiled, timeZone, now],
   );
@@ -504,7 +507,7 @@ function Workspace({ variant, initial, startDraft, dict, calendars }: { variant:
   let resultsPanel: React.ReactNode = null;
   if (activeTab === 'print') {
     resultsPanel = (
-      <PrintPanel table={exportTable} formats={formats} timeZone={timeZone} chrome={chrome} options={printOpts} onOptions={setPrintOpts} onDownload={() => exportAs('pdf')} containsPii={!!run.compiled?.containsPii} />
+      <PrintPanel table={exportTable} formats={formats} timeZone={timeZone} chrome={chrome} options={printOpts} onOptions={setPrintOpts} onDownload={() => exportAs('pdf')} containsPii={!!run.compiled?.containsPii} studentPii={hasStudentPii(run.compiled?.outputs ?? [])} />
     );
   } else if (activeTab === 'chart') {
     resultsPanel = chartWidget ? <ChartTab ref={chartRef} env={widgetEnv} widget={chartWidget} onWidget={setChartWidget} suggestion={suggestion} onSaveAsView={(name) => addView(chartWidget, name)} /> : <p className="p-6 text-[14px] text-slate-600">Run the report to set up a chart.</p>;
@@ -530,8 +533,8 @@ function Workspace({ variant, initial, startDraft, dict, calendars }: { variant:
   const EXPORT_IDS: Record<string, ExportFormat> = { excel: 'EXCEL', csv: 'CSV', tab: 'TAB-DELIMITED', pipe: 'PIPED-DELIMITED', pdf: 'PDF' };
   const exportItems: Array<ActionMenuItem<string>> = [
     ...(exportTable ? [
-      { id: 'excel', label: 'Excel (.xlsx)' }, { id: 'csv', label: 'CSV' }, { id: 'tab', label: 'Tab-delimited' }, { id: 'pipe', label: 'Pipe-delimited' },
-      { id: 'pdf', label: 'PDF (Print layout)' },
+      { id: 'excel', label: FORMAT_LABEL.EXCEL }, { id: 'csv', label: FORMAT_LABEL.CSV }, { id: 'tab', label: FORMAT_LABEL['TAB-DELIMITED'] }, { id: 'pipe', label: FORMAT_LABEL['PIPED-DELIMITED'] },
+      { id: 'pdf', label: FORMAT_LABEL.PDF },
     ] : []),
     ...(insights && chartTabOpen ? [{ id: 'chart-png', label: 'Chart as image (PNG)' }, { id: 'chart-pdf', label: 'Chart as PDF' }] : []),
     ...(content ? [{ id: 'full', label: 'Download full data' }] : []),
@@ -566,7 +569,7 @@ function Workspace({ variant, initial, startDraft, dict, calendars }: { variant:
     if (!format || !exportTable) return;
     try {
       const at = demoNow();
-      const bytes = await makeFileBytes({ table: exportTable, format, includeHeaders: true, reportName: reportTitle, formats, timeZone, now: at, parametersUsed, containsPii: !!run.compiled?.containsPii, districtName, print: printOpts }, deliveryDeps(viewer));
+      const bytes = await makeFileBytes({ table: exportTable, format, includeHeaders: true, reportName: reportTitle, formats, timeZone, now: at, parametersUsed, containsPii: !!run.compiled?.containsPii, studentPii: hasStudentPii(run.compiled?.outputs ?? []), districtName, print: printOpts }, deliveryDeps(viewer));
       const name = exportFileName({ reportName: reportTitle, format, now: at });
       downloadBytes(name, FORMAT_INFO[format].mime, bytes);
       showToast(`Downloaded ${name}.`, 'success');
@@ -582,11 +585,16 @@ function Workspace({ variant, initial, startDraft, dict, calendars }: { variant:
 
   /** Download full data (decision 77): queued, runs in the background with no row limit, then a toast with a link, an inbox
    *  message and a run-log entry. The prototype waits a few seconds to stand in for the queue. */
+  const fullRunning = useRef(false);
   const startFullDownload = async (format: ExportFormat) => {
+    // One full download at a time per report page: the request can't be sent twice (Prompt 3b item 20).
+    if (fullRunning.current) return showToast('A full download is already being prepared. We\'ll tell you when it\'s ready.');
+    fullRunning.current = true;
     let jobId: number;
     try {
       jobId = await createExportJob(viewer, saved?.id ?? null, format);
     } catch (err) {
+      fullRunning.current = false;
       return showToast((err as Error).message);
     }
     showToast("We're preparing your download. We'll tell you when it's ready.");
@@ -596,6 +604,7 @@ function Workspace({ variant, initial, startDraft, dict, calendars }: { variant:
         const outcome = await performFullDownload(viewer, { source, dict, calendar, timeZone, now: demoNow(), districtName, format, jobId, print: printOpts }, me.userId, deliveryDeps(viewer));
         notifyInboxChanged();
         setRunsKey((k) => k + 1);
+        fullRunning.current = false;
         if (outcome.ok && outcome.runId) {
           const runId = outcome.runId;
           showToast(`Your full download is ready (${outcome.message.replace(/\.$/, '')}).`, 'success', { label: 'Download', onClick: () => void getRunFile(viewer, runId).then(downloadStored).catch((e) => showToast((e as Error).message)) }, { duration: null });
@@ -737,7 +746,7 @@ function Workspace({ variant, initial, startDraft, dict, calendars }: { variant:
       </header>
       )}
 
-      <div className={insights ? 'mt-4 space-y-4' : 'flex-1 space-y-4 overflow-y-auto px-5 py-4'}>
+      <div className={insights ? 'qr-insights mt-4 space-y-4' : 'flex-1 space-y-4 overflow-y-auto px-5 py-4'}>
         {/* Module, District, mode */}
         <div className="flex flex-wrap items-center gap-4">
           <div className="w-[260px]">
@@ -839,6 +848,7 @@ function Workspace({ variant, initial, startDraft, dict, calendars }: { variant:
                   setParams={setParams}
                   onOpenColumn={setColumnId}
                   loadOptions={loadOptions}
+                  multiDistrict={regionIds.length > 1}
                 />
               )}
             </div>
@@ -899,11 +909,16 @@ function Workspace({ variant, initial, startDraft, dict, calendars }: { variant:
           report={saved}
           source={host === 'emailNow' ? source : undefined}
           onClose={() => setHost(null)}
-          onDone={() => setRunsKey((k) => k + 1)}
+          onDone={() => {
+            setRunsKey((k) => k + 1);
+            // Prompt 3b item 12: a saved distribution or schedule change moves "Changed" and View Configuration's "Updated".
+            // Only those fields are taken, so the open draft and the version stay as they are.
+            if (saved) void getReport(viewer, saved.id).then((r) => setSaved((cur) => (cur && cur.id === r.id ? { ...cur, updatedBy: r.updatedBy, updatedByName: r.updatedByName, updatedOn: r.updatedOn } : cur)), () => undefined);
+          }}
           runsRefreshKey={runsKey}
         />
       )}
-      {fullOpen && <DownloadFullDrawer reportName={source.name} rowLimit={ROW_LIMIT} wasCutOff={!!run.result?.truncated} onConfirm={(f) => { setFullOpen(false); void startFullDownload(f); }} onClose={() => setFullOpen(false)} />}
+      {fullOpen && <DownloadFullDrawer reportName={source.name} rowLimit={ROW_LIMIT} wasCutOff={!!run.result?.truncated} onConfirm={async (f) => { await startFullDownload(f); setFullOpen(false); }} onClose={() => setFullOpen(false)} />}
 
       {openPanel && (
         <OpenPanel

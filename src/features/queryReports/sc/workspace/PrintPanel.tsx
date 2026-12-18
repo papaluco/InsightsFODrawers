@@ -5,8 +5,8 @@ import { useMemo, useState } from 'react';
 import { Download, Loader2 } from 'lucide-react';
 import type { ExportTable } from '../../engine/files';
 import { PDF_ROW_CAP } from '../../engine/files';
-import { PII_NOTICE, type PdfChrome } from '../../engine/pdfTemplate';
-import { buildPrintLayout, groupableColumns, type PrintOptions } from '../../engine/printLayout';
+import { piiNoticeFor, STUDENT_PII_NOTICE, PII_NOTICE, type PdfChrome } from '../../engine/pdfTemplate';
+import { buildPrintLayout, columnWidths, groupableColumns, type PrintOptions } from '../../engine/printLayout';
 import type { ColumnFormat } from '../../engine/visual';
 import { ScCheckbox, ScRadioGroup, ScSelect } from '../ui/ScForm';
 import { ScButton } from '../ui/ScUi';
@@ -20,12 +20,17 @@ interface Props {
   onOptions: (o: PrintOptions) => void;
   onDownload: () => Promise<void>;
   containsPii: boolean;
+  /** A PII column is student data: the footer notice says "student PII". */
+  studentPii?: boolean;
 }
 
 /** Rows drawn in the on-screen preview (the PDF has them all, up to its cap). */
 const PREVIEW_ROWS = 120;
+/** The preview is the Letter page (612 pt wide, 8.5 pt text, 32 pt margins) drawn at this scale, so lines break where the PDF's do (Prompt 3b item 22). */
+const PREVIEW_SCALE = 1.2;
+const PAGE_W = 612 * PREVIEW_SCALE;
 
-export function PrintPanel({ table, formats, timeZone, chrome, options, onOptions, onDownload, containsPii }: Props) {
+export function PrintPanel({ table, formats, timeZone, chrome, options, onOptions, onDownload, containsPii, studentPii }: Props) {
   const [busy, setBusy] = useState(false);
   const layout = useMemo(() => (table ? buildPrintLayout(table, options, formats, timeZone) : null), [table, options, formats, timeZone]);
   const groupable = table ? groupableColumns(table) : [];
@@ -41,6 +46,7 @@ export function PrintPanel({ table, formats, timeZone, chrome, options, onOption
   }
 
   let shownRows = 0;
+  const widths = columnWidths(layout);
   const landscape = options.orientation === 'landscape';
   const capped = table.text.length > PDF_ROW_CAP;
 
@@ -67,8 +73,8 @@ export function PrintPanel({ table, formats, timeZone, chrome, options, onOption
       <div className="min-w-0 overflow-auto rounded bg-gray-200/70 p-4">
         <article
           aria-label="Print preview"
-          className="mx-auto flex flex-col bg-white p-8 text-[11px] text-gray-900 shadow-lg"
-          style={{ width: landscape ? 880 : 680, minHeight: landscape ? 560 : 780 }}
+          className="mx-auto flex flex-col bg-white text-gray-900 shadow-lg"
+          style={{ width: landscape ? PAGE_W * 11 / 8.5 : PAGE_W, minHeight: landscape ? PAGE_W : PAGE_W * 11 / 8.5, padding: PREVIEW_SCALE * 32 }}
         >
           <header className="border-b border-gray-300 pb-2">
             {chrome.header.map((l, i) => (
@@ -76,10 +82,11 @@ export function PrintPanel({ table, formats, timeZone, chrome, options, onOption
             ))}
           </header>
           <div className="flex-1 py-3">
-            <table className="w-full border-collapse">
+            <table className="w-full table-fixed border-collapse" style={{ fontSize: PREVIEW_SCALE * 8.5 }}>
+              <colgroup>{widths.map((w, i) => <col key={i} style={{ width: `${w * 100}%` }} />)}</colgroup>
               <thead>
                 <tr className="bg-gray-100 text-left font-bold">
-                  {layout.columns.map((c) => <th key={c.name} className={`px-1.5 py-1 ${c.numeric ? 'text-right' : ''}`}>{c.name}</th>)}
+                  {layout.columns.map((c) => <th key={c.name} className={`px-[5px] py-1 ${c.numeric ? 'text-right' : ''}`}>{c.name}</th>)}
                 </tr>
               </thead>
               {layout.groups.map((g, gi) => {
@@ -92,12 +99,12 @@ export function PrintPanel({ table, formats, timeZone, chrome, options, onOption
                     )}
                     {rows.map((r, ri) => (
                       <tr key={ri} className="border-b border-gray-100">
-                        {r.map((v, ci) => <td key={ci} className={`px-1.5 py-0.5 ${layout.columns[ci].numeric ? 'text-right tabular-nums' : ''}`}>{v}</td>)}
+                        {r.map((v, ci) => <td key={ci} className={`px-[5px] py-[4px] ${layout.columns[ci].numeric ? 'text-right tabular-nums' : ''}`}>{v}</td>)}
                       </tr>
                     ))}
                     {g.subtotal && (
                       <tr className="bg-gray-50 font-bold">
-                        {g.subtotal.map((v, ci) => <td key={ci} className={`px-1.5 py-0.5 ${layout.columns[ci].numeric ? 'text-right tabular-nums' : ''}`}>{ci === 0 && v === null ? 'Subtotal' : v}</td>)}
+                        {g.subtotal.map((v, ci) => <td key={ci} className={`px-[5px] py-[4px] ${layout.columns[ci].numeric ? 'text-right tabular-nums' : ''}`}>{ci === 0 && v === null ? 'Subtotal' : v}</td>)}
                       </tr>
                     )}
                   </tbody>
@@ -106,7 +113,7 @@ export function PrintPanel({ table, formats, timeZone, chrome, options, onOption
               {layout.total && (
                 <tfoot>
                   <tr className="border-t border-gray-400 bg-gray-50 font-bold">
-                    {layout.total.map((v, ci) => <td key={ci} className={`px-1.5 py-1 ${layout.columns[ci].numeric ? 'text-right tabular-nums' : ''}`}>{ci === 0 && v === null ? 'Total' : v}</td>)}
+                    {layout.total.map((v, ci) => <td key={ci} className={`px-[5px] py-1 ${layout.columns[ci].numeric ? 'text-right tabular-nums' : ''}`}>{ci === 0 && v === null ? 'Total' : v}</td>)}
                   </tr>
                 </tfoot>
               )}
@@ -115,11 +122,11 @@ export function PrintPanel({ table, formats, timeZone, chrome, options, onOption
             {layout.rowCount > shownRows && <p className="pt-3 text-gray-600">The preview shows the first {PREVIEW_ROWS} rows. The PDF has them all{capped ? ` (up to ${PDF_ROW_CAP.toLocaleString()})` : ''}.</p>}
           </div>
           <footer className="flex items-end justify-between border-t border-gray-300 pt-2 text-[10px] text-gray-600">
-            <div>{chrome.footer.filter((l) => !l.text.includes('{{Page}}')).map((l, i) => <p key={i} className={l.text === PII_NOTICE ? 'font-bold text-gray-900' : ''}>{l.text}</p>)}</div>
+            <div>{chrome.footer.filter((l) => !l.text.includes('{{Page}}')).map((l, i) => <p key={i} className={(l.text === PII_NOTICE || l.text === STUDENT_PII_NOTICE) ? 'font-bold text-gray-900' : ''}>{l.text}</p>)}</div>
             <p>{(chrome.footer.find((l) => l.text.includes('{{Page}}'))?.text ?? 'Page {{Page}} of {{PageCount}}').replace('{{Page}}', '1').replace('{{PageCount}}', '…')}</p>
           </footer>
         </article>
-        {containsPii && <p className="mt-3 text-center text-[12px] text-gray-700">This result contains student PII, so the footer prints "{PII_NOTICE}" automatically.</p>}
+        {containsPii && <p className="mt-3 text-center text-[12px] text-gray-700">This result contains {studentPii ? 'student ' : ''}PII, so the footer prints "{piiNoticeFor(studentPii)}" automatically.</p>}
       </div>
     </div>
   );

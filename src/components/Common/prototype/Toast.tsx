@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocation } from 'react-router-dom';
 import { CheckCircle, Info, X } from 'lucide-react';
 import { ToastAction, ToastContext, ToastOptions, ToastTone } from '../toastContext';
 
@@ -14,6 +15,8 @@ interface ToastMessage {
   message: string;
   tone: ToastTone;
   action?: ToastAction;
+  /** Kept until dismissed (the full-download link): it is the only kind that outlives a page change. */
+  sticky: boolean;
 }
 
 const AUTO_DISMISS_MS = 4000;
@@ -35,13 +38,23 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const showToast = useCallback((message: string, tone: ToastTone = 'info', action?: ToastAction, options?: ToastOptions) => {
     clearTimeout(timerRef.current);
     // A new id restarts the entry transition when the same message is shown twice.
-    setToast({ id: Date.now(), message, tone, action });
+    const sticky = options?.duration === null;
+    setToast({ id: Date.now(), message, tone, action, sticky });
     // A duration of null keeps the toast until it is dismissed (the full-download link, Prompt 3 step 0).
     const duration = options?.duration === undefined ? AUTO_DISMISS_MS : options.duration;
     if (duration !== null) timerRef.current = setTimeout(() => setToast(null), duration);
   }, []);
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  // An ordinary toast belongs to the page it was shown on: it never follows the person to another report (Prompt 3b item 18).
+  const { pathname } = useLocation();
+  useEffect(() => {
+    setToast((t) => {
+      if (t && !t.sticky) clearTimeout(timerRef.current);
+      return t && t.sticky ? t : null;
+    });
+  }, [pathname]);
 
   return (
     <ToastContext.Provider value={{ showToast }}>
@@ -68,8 +81,9 @@ const ToastCard: React.FC<{ toast: ToastMessage; onDismiss: () => void }> = ({ t
 
   return (
     <div
-      className={`pointer-events-auto flex items-center gap-3 min-w-[280px] max-w-sm bg-white border-l-4 ${style.border} shadow-2xl rounded-r p-4 transition-all duration-300 ${
-        entered ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-4'
+      // Solid white from the first frame (Prompt 3b item 19): only the slide animates, never the opacity.
+      className={`pointer-events-auto flex items-center gap-3 min-w-[280px] max-w-sm bg-white border-l-4 ${style.border} shadow-2xl rounded-r p-4 transition-transform duration-300 ${
+        entered ? 'translate-x-0' : 'translate-x-4'
       }`}
     >
       <div className={`p-2 rounded-full shrink-0 ${style.iconTile}`}>{style.icon}</div>

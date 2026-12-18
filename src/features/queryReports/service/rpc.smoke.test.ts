@@ -7,7 +7,7 @@ import { compileSql } from '../engine/compiler';
 import { QR_DEMO_NOW } from '../engine/demoClock';
 import { resolveDateParameter } from '../engine/smartParameters';
 import type { QueryContext } from '../engine/types';
-import { compileVisual, type VisualDefinition } from '../engine/visual';
+import { compileVisual, DISTRICT_FIELD, type VisualDefinition } from '../engine/visual';
 import { loadDictionary, runQuery } from './queryReportsService';
 import { supabase } from '../../../lib/supabase';
 
@@ -48,7 +48,7 @@ describe.skipIf(!enabled)('Supabase smoke test (qr_run_query, anon key)', async 
         { id: 'd', source: { table: 'DE_ImportHeader', column: 'CreatedOn' } },
       ],
       filters: { op: 'AND', conditions: [{ field: 'd', operator: 'between', value: { param: 'DateRange' } }], groups: [] },
-      summarize: { groupBy: ['v'], measures: [{ id: 'n', label: 'Runs', fn: 'COUNT' }], having: [] },
+      summarize: { groupBy: [DISTRICT_FIELD, 'v'], measures: [{ id: 'n', label: 'Runs', fn: 'COUNT' }], having: [] },
       sort: [{ field: 'n', dir: 'desc' }],
     };
     const r = compileVisual(def, dict, { ...ctx('cybersoft', [101, 103]), parameters: { DateRange: lastWeek } });

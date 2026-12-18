@@ -101,22 +101,25 @@ export function PrototypeBar({ compact = false }: { compact?: boolean }) {
           Queriosity
         </span>
         {SWITCHES.map((s) => {
-          const on = settings[s.key];
+          // Until the switches are read from the database the real state is unknown: show that, never a guessed "Off".
+          const known = !!queriosity;
+          const on = known && settings[s.key];
           return (
             <button
               key={s.key}
               type="button"
               role="switch"
-              aria-checked={on}
-              disabled={!queriosity}
+              aria-checked={known ? on : undefined}
+              aria-busy={!known}
+              disabled={!known}
               onClick={() => void toggleQueriosity(s.key, user?.userId ?? 0)}
               className="flex items-center gap-1.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
             >
-              <span className={`relative inline-block h-4 w-7 rounded-full transition-colors ${on ? 'bg-primary' : 'bg-gray-300'}`} aria-hidden>
-                <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all ${on ? 'left-3.5' : 'left-0.5'}`} />
+              <span className={`relative inline-block h-4 w-7 rounded-full border transition-colors ${!known ? 'border-gray-300 bg-gray-100' : on ? 'border-primary bg-primary' : 'border-gray-400 bg-gray-300'}`} aria-hidden>
+                <span className={`absolute top-px h-3 w-3 rounded-full bg-white shadow transition-all ${on ? 'left-[13px]' : 'left-px'}`} />
               </span>
               <span>
-                {s.label}: <span className="font-semibold">{on ? 'On' : 'Off'}</span>
+                {s.label}: <span className="font-semibold">{!known ? '…' : on ? 'On' : 'Off'}</span>
               </span>
             </button>
           );

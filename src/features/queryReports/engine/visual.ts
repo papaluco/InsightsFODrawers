@@ -100,6 +100,10 @@ export interface VisualFilterGroup {
   groups: VisualFilterGroup[];
 }
 
+/** Brief Flow 9 / Prompt 3b item 9: the district name as a pseudo field. It can be a group-by option or the field of a Count distinct;
+ *  it is never added to a summary on its own. */
+export const DISTRICT_FIELD = '__district';
+
 export type MeasureFn = 'COUNT' | 'COUNT_DISTINCT' | 'SUM' | 'AVG' | 'MIN' | 'MAX';
 
 export interface VisualMeasure {
@@ -464,14 +468,15 @@ class VisualEmitter {
 
     if (summarize) {
       for (const id of summarize.groupBy) {
-        const sql = this.field(id);
-        const l = label(this.defaultLabel(def.fields.find((f) => f.id === id) ?? { id }));
+        const isDistrict = id === DISTRICT_FIELD;
+        const sql = isDistrict ? this.districtName() ?? this.fail('District is not available for this table.') : this.field(id);
+        const l = label(isDistrict ? 'District' : this.defaultLabel(def.fields.find((f) => f.id === id) ?? { id }));
         this.fieldLabel.set(id, l);
         select.push(`${sql} AS ${br(l)}`);
         groupBy.push(sql);
       }
       for (const m of summarize.measures) {
-        const arg = m.field ? this.field(m.field) : '*';
+        const arg = m.field === DISTRICT_FIELD ? this.districtName() ?? this.fail('District is not available for this table.') : m.field ? this.field(m.field) : '*';
         const sql =
           m.fn === 'COUNT_DISTINCT' ? `COUNT(DISTINCT ${arg})` : m.fn === 'COUNT' ? `COUNT(${arg})` : `${m.fn}(${arg})`;
         measureSql.set(m.id, sql);
@@ -493,8 +498,8 @@ class VisualEmitter {
     if (this.ctx.regionIds.length > 1) {
       const district = this.districtName();
       if (district) {
-        select.unshift(`${district} AS ${br(label('District'))}`);
-        if (summarize) groupBy.unshift(district);
+        // A summary groups by District only when the author ticks it (Prompt 3b item 9); a plain list always shows it.
+        if (!summarize) select.unshift(`${district} AS ${br(label('District'))}`);
       }
     }
 

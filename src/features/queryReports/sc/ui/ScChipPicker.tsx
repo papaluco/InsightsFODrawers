@@ -2,7 +2,7 @@
 // sc-custom-reports-wizard-distribution-email-inbox-ftp.png: an outlined field with the label in the border, selected
 // values as chips with ×, and a list that opens under it. `minChars` makes it a type-ahead ("Type 3+ characters to search").
 
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 export interface ChipOption {
@@ -39,19 +39,27 @@ export function ScChipPicker({ label, options, value, onChange, minChars = 0, pl
     [options, value, q, ready],
   );
 
+  // A pick closes the list (Prompt 3b item 10); typing or clicking the field opens it again. A click anywhere else closes it too.
   const add = (opt: ChipOption) => {
     onChange([...value, opt.id]);
     setQuery('');
-    input.current?.focus();
+    setOpen(false);
   };
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (root.current && !root.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', away);
+    return () => document.removeEventListener('mousedown', away);
+  }, [open]);
 
   return (
-    <div className="relative">
+    <div className="relative" ref={root}>
       <div className="relative">
         <label htmlFor={id} className="pointer-events-none absolute -top-2 left-2.5 z-10 bg-white px-1 text-[12px] leading-none text-gray-600">{label}</label>
         <div
           className={`flex min-h-[44px] flex-wrap items-center gap-1.5 rounded border bg-white px-2 py-1.5 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary ${error ? 'border-red-500' : 'border-gray-300'} ${disabled ? 'bg-gray-50' : ''}`}
-          onClick={() => input.current?.focus()}
+          onClick={() => { input.current?.focus(); setOpen(true); }}
         >
           {value.map((v) => (
             <span key={v} className="flex items-center gap-1 rounded-full bg-gray-100 py-0.5 pl-2.5 pr-1 text-[13px] text-gray-900">
@@ -73,7 +81,7 @@ export function ScChipPicker({ label, options, value, onChange, minChars = 0, pl
             placeholder={value.length ? '' : placeholder}
             onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
             onFocus={() => setOpen(true)}
-            onBlur={() => setTimeout(() => setOpen(false), 120)}
+            onBlur={() => undefined}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && matches[0] && open) { e.preventDefault(); add(matches[0]); }
               if (e.key === 'Backspace' && !query && value.length) onChange(value.slice(0, -1));

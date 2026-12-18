@@ -14,21 +14,33 @@ interface Props {
   rowLimit: number;
   /** The last run was cut off at the row limit. */
   wasCutOff: boolean;
-  onConfirm: (format: ExportFormat) => void;
+  /** Starts the download; the drawer stays (with Confirm off) until the request is made, so it can't be sent twice. */
+  onConfirm: (format: ExportFormat) => Promise<void>;
   onClose: () => void;
 }
 
 export function DownloadFullDrawer({ reportName, rowLimit, wasCutOff, onConfirm, onClose }: Props) {
   const [format, setFormat] = useState<ExportFormat>('CSV');
+  const [busy, setBusy] = useState(false);
+  const confirm = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await onConfirm(format);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <ScDrawer
       title="Download full data"
       subtitle={reportName}
       onClose={onClose}
+      locked={busy}
       footer={
         <>
-          <ScButton variant="text" onClick={onClose}>Cancel</ScButton>
-          <ScButton onClick={() => onConfirm(format)}>Confirm</ScButton>
+          <ScButton variant="text" onClick={onClose} disabled={busy}>Cancel</ScButton>
+          <ScButton onClick={() => void confirm()} disabled={busy}>{busy ? 'Starting…' : 'Confirm'}</ScButton>
         </>
       }
     >

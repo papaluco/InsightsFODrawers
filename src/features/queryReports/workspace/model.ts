@@ -2,6 +2,7 @@
 // and renders the result; none of the rules live in components. Everything works on the saved Visual definition
 // (engine/visual.ts VisualDefinition), so what the user builds is exactly what gets saved.
 
+import { formatIsoDateUS } from '../engine/dateFormat';
 import { sqlTypeOf } from '../engine/compiler';
 import {
   columnDisplayName,
@@ -248,7 +249,6 @@ export function fieldLabel(dict: Dictionary, f: VisualField): string {
   return f.id;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const valueText = (v: FilterValue | undefined, params: ParameterDef[], paramDisplay?: (name: string) => string | undefined): string => {
   if (v === undefined) return '';
@@ -273,10 +273,7 @@ export function describeCondition(def: VisualDefinition, dict: Dictionary, c: Vi
   return `${label} ${op}${operatorNeedsValue(c.operator) ? ` ${valueText(c.value, params, paramDisplay)}` : ''}`.trim();
 }
 
-export const formatShortDate = (iso: string) => {
-  const [y, m, d] = iso.split('-').map(Number);
-  return `${MONTHS[m - 1]} ${d}, ${y}`;
-};
+export const formatShortDate = (iso: string) => formatIsoDateUS(iso);
 
 // ---------------------------------------------------------------------------------------------
 // Parameters ("Use parameter": label, smart default, required, depends on)

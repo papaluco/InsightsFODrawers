@@ -57,15 +57,18 @@ export interface RunState {
   /** Blocked by Query safety or failed in the database. */
   errors: Diagnostic[];
   cancelled: boolean;
+  /** After a failed run: the last good result, shown dimmed under the error (Prompt 3b item 6). */
+  previous: QueryRunResult | null;
 }
 
-const IDLE: RunState = { status: 'idle', kind: 'run', result: null, compiled: null, elapsedMs: 0, asOf: null, errors: [], cancelled: false };
+const IDLE: RunState = { status: 'idle', kind: 'run', result: null, compiled: null, elapsedMs: 0, asOf: null, errors: [], cancelled: false, previous: null };
 
 export function useRunner(viewer: Viewer, reportId: string | null) {
   const [state, setState] = useState<RunState>(IDLE);
   const seq = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
+  const lastGood = useRef<QueryRunResult | null>(null);
 
   const cancel = useCallback(() => {
     clearTimeout(timer.current);
@@ -83,7 +86,7 @@ export function useRunner(viewer: Viewer, reportId: string | null) {
       if (!compiled.ok || !compiled.postgres) {
         // Blocked by Query safety: say so, and log real attempts (layer 5).
         const errors = compiled.diagnostics.filter((d) => d.severity === 'error');
-        setState({ ...IDLE, status: 'error', kind, compiled, errors });
+        setState({ ...IDLE, status: 'error', kind, compiled, errors, previous: lastGood.current });
         if (kind === 'run') {
           void logRun(viewer, { reportId, regionIds: ctx.regionIds, trigger, status: 'Blocked', sqlDisplay: compiled.tsql, error: errors.map((e) => e.message).join(' | ').slice(0, 1000) }).catch(() => undefined);
         }
@@ -97,7 +100,8 @@ export function useRunner(viewer: Viewer, reportId: string | null) {
         const result = await runQuery(compiled.postgres, kind === 'preview' ? PREVIEW_ROWS : ROW_LIMIT, ac.signal);
         if (mine !== seq.current) return;
         const elapsedMs = Math.round(performance.now() - started);
-        setState({ status: 'done', kind, result, compiled, elapsedMs, asOf: demoNow(), errors: [], cancelled: false });
+        lastGood.current = result;
+        setState({ status: 'done', kind, result, compiled, elapsedMs, asOf: demoNow(), errors: [], cancelled: false, previous: null });
         if (kind === 'run') {
           void logRun(viewer, {
             reportId, regionIds: ctx.regionIds, trigger, status: 'Success', durationMs: elapsedMs, rowCount: result.rowCount,
@@ -107,7 +111,7 @@ export function useRunner(viewer: Viewer, reportId: string | null) {
       } catch (err) {
         if (mine !== seq.current || (err instanceof QueryRunError && err.code === 'cancelled')) return;
         const message = (err as Error).message;
-        setState({ ...IDLE, status: 'error', kind, compiled, errors: [{ severity: 'error', code: 'BLOCKED', message }] });
+        setState({ ...IDLE, status: 'error', kind, compiled, errors: [{ severity: 'error', code: 'BLOCKED', message }], previous: lastGood.current });
         if (kind === 'run') {
           void logRun(viewer, { reportId, regionIds: ctx.regionIds, trigger, status: 'Failed', sqlDisplay: compiled.tsql, sqlExecuted: compiled.postgres, error: message.slice(0, 1000) }).catch(() => undefined);
         }
@@ -132,6 +136,7 @@ export function useRunner(viewer: Viewer, reportId: string | null) {
     clearTimeout(timer.current);
     controller.current?.abort();
     seq.current += 1;
+    lastGood.current = null;
     setState(IDLE);
   }, []);
 

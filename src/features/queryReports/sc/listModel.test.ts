@@ -44,8 +44,8 @@ describe('sorting', () => {
 
 describe('formatting', () => {
   it('shows stored UTC timestamps in the district time zone', () => {
-    expect(formatDateTime('2026-12-09T13:50:00Z', 'America/Chicago')).toBe('Dec 9, 2026, 7:50 AM');
-    expect(formatDateTime('2026-12-09T13:50:00Z', 'America/New_York')).toBe('Dec 9, 2026, 8:50 AM');
+    expect(formatDateTime('2026-12-09T13:50:00Z', 'America/Chicago')).toBe('12/09/2026 7:50 AM');
+    expect(formatDateTime('2026-12-09T13:50:00Z', 'America/New_York')).toBe('12/09/2026 8:50 AM');
     expect(formatDateTime(null, 'America/Chicago')).toBe('');
   });
   it('summarizes a schedule', () => {

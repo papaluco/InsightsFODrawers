@@ -87,3 +87,52 @@ export function buildPrintLayout(t: ExportTable, opts: PrintOptions, formats: Re
     pageBreak: opts.pageBreak && groupIdx >= 0,
   };
 }
+
+/**
+ * Column widths as fractions of the table (sum 1), shared by the PDF and the print preview so a date that fits on one line in the file
+ * fits in the preview too (Prompt 3b item 22). A column is as wide as its longest text (header or one of the first rows), within limits,
+ * so dates and numbers never wrap while long text takes the rest.
+ */
+export function columnWidths(layout: Pick<PrintLayout, 'columns' | 'groups' | 'total'>): number[] {
+  const MIN = 6;
+  const MAX = 34;
+  const weights = layout.columns.map((c) => Math.min(MAX, Math.max(MIN, Math.ceil(c.name.length * 1.1) + 1)));
+  let seen = 0;
+  for (const g of layout.groups) {
+    for (const r of g.rows) {
+      if (seen++ >= 200) break;
+      r.forEach((v, i) => { weights[i] = Math.min(MAX, Math.max(weights[i], Math.ceil((v ?? '').length * 1.1) + 2)); });
+    }
+  }
+  layout.total?.forEach((v, i) => { weights[i] = Math.min(MAX, Math.max(weights[i], Math.ceil((v ?? '').length * 1.1) + 2)); });
+  const sum = weights.reduce((a, b) => a + b, 0) || 1;
+  return weights.map((w) => w / sum);
+}
+
+/**
+ * Prompt 3b item 16: the PDF never hyphenates. A word that is wider than its column (an email, a code, an ID) is cut into lines
+ * with a line break and no added character, preferably after "@", ".", "-", "_" or "/". `maxChars` is how many characters fit
+ * in the column. Spaces still wrap normally.
+ */
+export function breakLongWords(text: string, maxChars: number): string {
+  const limit = Math.max(4, Math.floor(maxChars));
+  return text.split(' ').map((word) => {
+    if (word.length <= limit) return word;
+    const lines: string[] = [];
+    let rest = word;
+    while (rest.length > limit) {
+      const head = rest.slice(0, limit);
+      const at = Math.max(head.lastIndexOf('@'), head.lastIndexOf('.'), head.lastIndexOf('-'), head.lastIndexOf('_'), head.lastIndexOf('/'));
+      const cut = at >= Math.floor(limit / 2) ? at + 1 : limit;
+      lines.push(rest.slice(0, cut));
+      rest = rest.slice(cut);
+    }
+    lines.push(rest);
+    return lines.join('\n');
+  }).join(' ');
+}
+
+/** Characters that fit in each column of the PDF table: column width in points over a cautious character width (0.55 em). */
+export function columnCharLimits(widths: number[], pageWidthPt: number, fontSizePt: number, cellPaddingPt: number): number[] {
+  return widths.map((w) => Math.max(4, Math.floor((w * pageWidthPt - cellPaddingPt * 2) / (fontSizePt * 0.55))));
+}

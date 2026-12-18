@@ -6,17 +6,15 @@ import { columnKind, schoolYearLabel, type ColumnInfo, type DateBucket, type Wid
 export const SERIES_COLORS = ['#4F46E5', '#0EA5E9', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#14B8A6', '#F97316', '#64748B', '#EC4899'];
 export const seriesColor = (i: number) => SERIES_COLORS[i % SERIES_COLORS.length];
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** An x value as the chart shows it, given the date bucket (day "Dec 9", week "Dec 7", month "Dec 2026", school year "SY 2026–27"). */
+/** An x value as the chart shows it, given the date bucket (day and week "12/09/2026", month "12/2026", school year "SY 2026–27"). */
 export function xLabel(x: string | number | null, bucket: DateBucket | undefined, isDate: boolean): string {
   if (x === null || x === undefined || x === '') return '(blank)';
   if (!isDate) return String(x);
   if (bucket === 'schoolYear') return schoolYearLabel(x);
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(x));
   if (!m) return String(x);
-  const month = MONTHS[Number(m[2]) - 1];
-  return bucket === 'month' ? `${month} ${m[1]}` : `${month} ${Number(m[3])}`;
+  return bucket === 'month' ? `${m[2]}/${m[1]}` : `${m[2]}/${m[3]}/${m[1]}`;
 }
 
 export const xIsDate = (w: WidgetDef, columns: ColumnInfo[]) => {

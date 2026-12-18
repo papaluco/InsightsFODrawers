@@ -2,6 +2,8 @@
 // Details, Configuration (plain-English summary plus the SQL), Parameters, Distribution, Scheduling, Health. No Sharing card
 // (decision 91: there is no sharing).
 
+import { formatClockUS, formatIsoDateUS } from '../../engine/dateFormat';
+import { SUMMARIZE_LABEL } from '../../workspace/labels';
 import type { ReactNode } from 'react';
 import { DEMO_DISTRICTS } from '../../access/personas';
 import type { Dictionary } from '../../engine/dictionary';
@@ -49,11 +51,10 @@ const Empty = ({ children }: { children: ReactNode }) => <p className="italic te
 const smartName = (id: string) => [...DATE_SMART_CHOICES, ...SITE_TYPE_CHOICES].find((c) => c.id === id)?.name ?? id;
 
 function scheduleText(s: ScheduleConfig): string[] {
-  const [h, m] = s.timeLocal.split(':').map(Number);
-  const time = `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  const time = formatClockUS(s.timeLocal);
   return s.kind === 'Once'
-    ? [`Once, on ${s.startDate} at ${time}`]
-    : [`Recurring on ${s.days.join(', ')} at ${time}`, `Starts ${s.startDate}${s.endDate ? `, ends ${s.endDate}` : ', no end date'}`];
+    ? [`Once, on ${formatIsoDateUS(s.startDate)} at ${time}`]
+    : [`Recurring on ${s.days.join(', ')} at ${time}`, `Starts ${formatIsoDateUS(s.startDate)}${s.endDate ? `, ends ${formatIsoDateUS(s.endDate)}` : ', no end date'}`];
 }
 
 export function ViewConfigurationDrawer({ report, dict, distribution, directory, sql, containsPii, timeZone, onClose }: Props) {
@@ -88,7 +89,7 @@ export function ViewConfigurationDrawer({ report, dict, distribution, directory,
               <Field label="Reads from">{summary.source}</Field>
               <Field label="Columns">{summary.columns.join(', ')}</Field>
               <Field label="Filters">{summary.filters.length ? <ul className="list-disc pl-5">{summary.filters.map((f, i) => <li key={i}>{f}</li>)}</ul> : 'None'}</Field>
-              {summary.summary.length > 0 && <Field label="Summary"><ul className="list-disc pl-5">{summary.summary.map((f, i) => <li key={i}>{f}</li>)}</ul></Field>}
+              {summary.summary.length > 0 && <Field label={SUMMARIZE_LABEL}><ul className="list-disc pl-5">{summary.summary.map((f, i) => <li key={i}>{f}</li>)}</ul></Field>}
               {summary.sort.length > 0 && <Field label="Sorted by">{summary.sort.join(', ')}</Field>}
               {summary.options.length > 0 && <Field label="Options">{summary.options.join(', ')}</Field>}
             </dl>

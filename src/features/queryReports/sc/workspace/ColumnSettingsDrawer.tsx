@@ -187,10 +187,9 @@ export function ColumnSettingsDrawer({ def, dict, fieldId, readOnly, onChange, o
           )}
           {field.format?.kind === 'date' && (
             <ScSelect label="Date style" value={field.format.dateStyle ?? 'medium'} onChange={(e) => patch({ format: { kind: 'date', dateStyle: e.target.value as ColumnFormat['dateStyle'] } })}>
-              <option value="short">12/9/2026</option>
-              <option value="medium">Dec 9, 2026</option>
+              <option value="medium">12/09/2026</option>
+              <option value="dateTime">12/09/2026 8:15 AM</option>
               <option value="long">December 9, 2026</option>
-              <option value="dateTime">Dec 9, 2026, 8:15 AM</option>
             </ScSelect>
           )}
         </section>

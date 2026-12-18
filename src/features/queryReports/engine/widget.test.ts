@@ -147,3 +147,16 @@ describe('formatting', () => {
     expect(columnKind({ name: 'x', type: 'timestamp without time zone' })).toBe('date');
   });
 });
+
+import { PII_WITHHELD_MESSAGE, newWidget as newW, widgetProblem as problemOf } from './widget';
+describe('widgets over PII without PII access (Prompt 3b answers)', () => {
+  const cols = [{ name: 'Vendor', type: 'text' }, { name: 'Runs', type: 'integer' }];
+  const w = newW('bar', { x: { field: 'Vendor' }, y: { field: 'Runs', aggregate: 'SUM' } } as never);
+  it('draws when no column it uses is withheld', () => {
+    expect(problemOf(w, cols, ['Last name'])).toBeNull();
+  });
+  it('says so when a column it uses is withheld, or the whole report needs PII', () => {
+    expect(problemOf(w, cols, ['Vendor'])).toBe(PII_WITHHELD_MESSAGE);
+    expect(problemOf(w, cols, 'all')).toBe(PII_WITHHELD_MESSAGE);
+  });
+});

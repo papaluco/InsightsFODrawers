@@ -2,11 +2,12 @@
 // column settings; × removes), FILTERS as chips (Match all or any; groups), SUMMARIZE (group by + measures + filters on the
 // summary) and OPTIONS (Top N with Percentage, Distinct). All edits go through workspace/model.ts.
 
+import { SUMMARIZE_LABEL } from '../../workspace/labels';
 import { useState } from 'react';
 import { ArrowDownAZ, ArrowUpAZ, EyeOff, Plus, Trash2, X } from 'lucide-react';
 import type { Dictionary } from '../../engine/dictionary';
 import type { ParameterDef } from '../../engine/parameters';
-import type { MeasureFn, VisualCondition, VisualDefinition, VisualHaving } from '../../engine/visual';
+import { DISTRICT_FIELD, type MeasureFn, type VisualCondition, type VisualDefinition, type VisualHaving } from '../../engine/visual';
 import type { PanelNode } from '../../workspace/dataPanel';
 import {
   addCondition, addFormulaField, addGroup, addSourceField, allConditions, describeCondition, fieldLabel, findFieldBySource, moveField, nextId,
@@ -28,6 +29,8 @@ interface Props {
   setParams: (updater: (prev: ParameterDef[]) => ParameterDef[]) => void;
   onOpenColumn: (id: string) => void;
   loadOptions: (source: { table: string; column: string }) => Promise<string[]>;
+  /** More than one district is in scope: District can be a group-by option and counted. */
+  multiDistrict?: boolean;
 }
 
 const MEASURES: Array<{ fn: MeasureFn; label: string }> = [
@@ -42,7 +45,7 @@ const HAVING_OPS: Array<{ op: VisualHaving['operator']; label: string }> = [
 const chip = 'inline-flex items-center gap-1 rounded-full border bg-white pl-3 pr-1 text-[13px] leading-8';
 const rowLabel = 'w-[92px] shrink-0 pt-1.5 text-[12px] font-bold uppercase tracking-wide text-gray-600';
 
-export function ConfigurationPanel({ def, dict, params, panel, readOnly, paramDisplay, setDef, setParams, onOpenColumn, loadOptions }: Props) {
+export function ConfigurationPanel({ def, dict, params, panel, readOnly, paramDisplay, setDef, setParams, onOpenColumn, loadOptions, multiDistrict }: Props) {
   const [menu, setMenu] = useState<null | { editing: { ref: ConditionRef; cond: VisualCondition } | null }>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -245,9 +248,9 @@ export function ConfigurationPanel({ def, dict, params, panel, readOnly, paramDi
 
         {/* Summarize */}
         <div className="flex gap-3">
-          <h3 className={rowLabel}>Summarize</h3>
+          <h3 className={rowLabel}>{SUMMARIZE_LABEL}</h3>
           <div className="min-w-0 flex-1 space-y-3">
-            <ScToggle label="Group and total the rows" checked={!!summarize} onChange={toggleSummarize} disabled={readOnly || def.fields.length === 0} />
+            <ScToggle label={SUMMARIZE_LABEL} checked={!!summarize} onChange={toggleSummarize} disabled={readOnly || def.fields.length === 0} />
             {summarize && (
               <div className="space-y-4 rounded border border-gray-200 bg-gray-50/60 p-3">
                 <fieldset disabled={readOnly}>
@@ -259,6 +262,12 @@ export function ConfigurationPanel({ def, dict, params, panel, readOnly, paramDi
                         {fieldLabel(dict, f)}
                       </label>
                     ))}
+                    {multiDistrict && (
+                      <label className="flex items-center gap-1.5 text-[13px]">
+                        <input type="checkbox" checked={summarize.groupBy.includes(DISTRICT_FIELD)} onChange={(e) => setSummarize({ ...summarize, groupBy: e.target.checked ? [...summarize.groupBy, DISTRICT_FIELD] : summarize.groupBy.filter((g) => g !== DISTRICT_FIELD) })} className="h-4 w-4 accent-primary" />
+                        District
+                      </label>
+                    )}
                   </div>
                 </fieldset>
                 <fieldset disabled={readOnly} className="space-y-3">
@@ -271,6 +280,7 @@ export function ConfigurationPanel({ def, dict, params, panel, readOnly, paramDi
                       <ScSelect label="Of" className="w-[190px]" value={m.field ?? ''} onChange={(e) => patchMeasure(m.id, { field: e.target.value || undefined })}>
                         {m.fn === 'COUNT' && <option value="">All rows</option>}
                         {def.fields.map((f) => <option key={f.id} value={f.id}>{fieldLabel(dict, f)}</option>)}
+                        {multiDistrict && m.fn === 'COUNT_DISTINCT' && <option value={DISTRICT_FIELD}>District</option>}
                       </ScSelect>
                       <ScTextField label="Name" className="w-[150px]" value={m.label} onChange={(e) => patchMeasure(m.id, { label: e.target.value })} />
                       {summarize.measures.length > 1 && (

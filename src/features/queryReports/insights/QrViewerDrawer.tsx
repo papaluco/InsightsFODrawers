@@ -3,13 +3,16 @@
 // A report with a saved chart opens on it ("Run Now of a QR report with its chart view"). Same engine and same drawing code as
 // the Queriosity query page; this is the read-only way to run a saved report.
 
+import { formatDateTimeUS } from '../engine/dateFormat';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { ActionMenuItem } from '../../goals/components/ActionMenu';
 import { currentUser, queryContextFor, isCyberSoft } from '../access/access';
 import { DEMO_DISTRICTS } from '../access/personas';
 import { demoNow } from '../engine/demoClock';
-import { buildExportTable, exportFileName, FORMAT_INFO, type ExportFormat } from '../engine/files';
+import { hasStudentPii } from '../engine/pii';
+import { stripPiiFields } from '../workspace/recipients';
+import { buildExportTable, exportFileName, FORMAT_INFO, FORMAT_LABEL, type ExportFormat } from '../engine/files';
 import { DEFAULT_TEMPLATE_HTML, parametersUsedText, renderPdfChrome } from '../engine/pdfTemplate';
 import { newWidget, suggestChart, type WidgetDef } from '../engine/widget';
 import { getPdfSettings, type PdfSettings } from '../service/distributionService';
@@ -79,6 +82,17 @@ function Viewer({ report, dict, calendars, switches, onEdit, onToast }: {
   const now = useMemo(() => demoNow(), []);
   const resolved = useMemo(() => resolveDraftParameters(draft, inputs, calendar, now), [draft, inputs, calendar, now]);
   const ctx = useMemo(() => ({ ...queryContextFor(viewer, now, regionIds), parameters: resolved.values }), [viewer, now, regionIds, resolved.values]);
+  // Widgets over PII without PII access follow the distribution rule (Prompt 3b answers): PII columns are left out of the table
+  // and the views; a view that needs one says so. An SQL report can't have its PII columns left out, so its views say so too.
+  const piiPlan = useMemo(() => {
+    if (viewer.piiViewer) return { runDraft: draft, withheld: [] as string[] | 'all' };
+    const full = compileDraft(draft, dict, { ...ctx, piiViewer: true });
+    if (!full.ok || !full.containsPii) return { runDraft: draft, withheld: [] as string[] | 'all' };
+    if (draft.mode !== 'Visual' || !('fieldLabels' in full)) return { runDraft: draft, withheld: 'all' as const };
+    const labels = new Set(full.outputs.filter((o) => o.pii).map((o) => o.name));
+    return { runDraft: { ...draft, visual: stripPiiFields(draft.visual, full.fieldLabels, labels) }, withheld: [...labels] };
+  }, [viewer.piiViewer, draft, dict, ctx]);
+  const runDraft = piiPlan.runDraft;
   const missing = resolved.missing.map((m) => m.name);
   const [showMissing, setShowMissing] = useState(false);
   const [sites, setSites] = useState<SiteChoice[]>([]);
@@ -91,8 +105,8 @@ function Viewer({ report, dict, calendars, switches, onEdit, onToast }: {
   const doRun = useCallback(() => {
     if (missing.length) return setShowMissing(true);
     setShowMissing(false);
-    void execute('run', () => ({ compiled: compileDraft(draft, dict, ctx), ctx }));
-  }, [missing.length, execute, draft, dict, ctx]);
+    void execute('run', () => ({ compiled: compileDraft(runDraft, dict, ctx), ctx }));
+  }, [missing.length, execute, runDraft, dict, ctx]);
   const ran = useRef(false);
   useEffect(() => {
     if (ran.current) return;
@@ -102,12 +116,14 @@ function Viewer({ report, dict, calendars, switches, onEdit, onToast }: {
 
   // Tabs: Table, then Chart and Pivot (when their switches are on), then the report's saved views. A saved chart is the first
   // thing shown when there is one.
-  const shown = visibleViews(draft.views, { product: 'insights', chartView: switches.chart_view, pivotView: switches.pivot_view });
+  // Queriosity off: Run Now still works and shows the Table only (3b answers); the saved views stay in the report, hidden.
+  const q = switches.show_queriosity;
+  const shown = visibleViews(draft.views, { product: 'insights', chartView: q && switches.chart_view, pivotView: q && switches.pivot_view });
   const savedWidgets = shown.filter((v) => v.type === 'widget');
   const tabs = [
     { id: 'table', label: 'Table' },
-    ...(switches.chart_view ? [{ id: 'chart', label: 'Chart' }] : []),
-    ...(switches.pivot_view ? [{ id: 'pivot', label: 'Pivot' }] : []),
+    ...(q && switches.chart_view ? [{ id: 'chart', label: 'Chart' }] : []),
+    ...(q && switches.pivot_view ? [{ id: 'pivot', label: 'Pivot' }] : []),
     ...savedWidgets.map((v) => ({ id: v.id, label: v.name })),
   ];
   const defaultTab = tabs.find((t) => t.id === draft.defaultViewId)?.id ?? savedWidgets.find((v) => v.widget?.type !== 'pivot')?.id ?? 'table';
@@ -126,11 +142,11 @@ function Viewer({ report, dict, calendars, switches, onEdit, onToast }: {
     setPivotWidget(newWidget('pivot', { pivot: { rows: [(cats[0] ?? columns[0]).name], columns: cats[1]?.name ?? null, values: { aggregate: 'COUNT', label: 'Rows' }, totals: true } }, ''));
   }, [columnsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const reportTsql = draft.mode === 'Visual' ? generatedTsql(draft, dict, ctx).tsql : draft.sqlText.trim() || null;
+  const reportTsql = runDraft.mode === 'Visual' ? generatedTsql(runDraft, dict, ctx).tsql : runDraft.sqlText.trim() || null;
   const chartRef = useRef<HTMLDivElement>(null);
   const env: WidgetEnv = {
     dict, ctx, reportTsql, columns, timeZone, reports: [], canSaveView: false,
-    saveBlockedReason: 'Open the report in Queriosity to add views.', onOpenReport: (id) => onEdit(id),
+    withheld: piiPlan.withheld, saveBlockedReason: 'Open the report in Queriosity to add views.', onOpenReport: (id) => onEdit(id),
   };
   // Saved widgets are shown as saved; settings changes here are not kept (Edit opens Queriosity).
   const [overrides, setOverrides] = useState<Record<string, WidgetDef>>({});
@@ -147,11 +163,11 @@ function Viewer({ report, dict, calendars, switches, onEdit, onToast }: {
   const parametersUsed = parametersUsedText(defs.map((d) => ({ label: d.label, value: resolved.labels[d.name] ?? '' })));
   const chrome = useMemo(() => renderPdfChrome(pdfSettings?.templateHtml ?? DEFAULT_TEMPLATE_HTML, {
     title: pdfSettings?.title || districtName, subtitle: pdfSettings?.subtitle ?? '', reportName: report.name, parametersUsed,
-    runDateTime: new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(run.asOf ?? now), containsPii: !!run.compiled?.containsPii,
+    runDateTime: formatDateTimeUS(run.asOf ?? now, timeZone), containsPii: !!run.compiled?.containsPii, studentPii: hasStudentPii(run.compiled?.outputs ?? []),
   }), [pdfSettings, districtName, report.name, parametersUsed, run.asOf, run.compiled, timeZone, now]);
   const chartOpen = activeTab === 'chart' || (!!viewWidget && viewWidget.type !== 'pivot');
   const items: Array<ActionMenuItem<string>> = [
-    ...(table ? [{ id: 'excel', label: 'Excel (.xlsx)' }, { id: 'csv', label: 'CSV' }, { id: 'tab', label: 'Tab-delimited' }, { id: 'pipe', label: 'Pipe-delimited' }, { id: 'pdf', label: 'PDF (Print layout)' }] : []),
+    ...(table ? [{ id: 'excel', label: FORMAT_LABEL.EXCEL }, { id: 'csv', label: FORMAT_LABEL.CSV }, { id: 'tab', label: FORMAT_LABEL['TAB-DELIMITED'] }, { id: 'pipe', label: FORMAT_LABEL['PIPED-DELIMITED'] }, { id: 'pdf', label: FORMAT_LABEL.PDF }] : []),
     ...(chartOpen ? [{ id: 'chart-png', label: 'Chart as image (PNG)' }, { id: 'chart-pdf', label: 'Chart as PDF' }] : []),
   ];
   const formatOf: Record<string, ExportFormat> = { excel: 'EXCEL', csv: 'CSV', tab: 'TAB-DELIMITED', pipe: 'PIPED-DELIMITED', pdf: 'PDF' };
@@ -169,7 +185,7 @@ function Viewer({ report, dict, calendars, switches, onEdit, onToast }: {
       }
       const format = formatOf[id];
       if (!format || !table) return;
-      const bytes = await makeFileBytes({ table, format, includeHeaders: true, reportName: report.name, formats, timeZone, now: at, parametersUsed, containsPii: !!run.compiled?.containsPii, districtName, print: printSettings(draft.views) }, deliveryDeps(viewer));
+      const bytes = await makeFileBytes({ table, format, includeHeaders: true, reportName: report.name, formats, timeZone, now: at, parametersUsed, containsPii: !!run.compiled?.containsPii, studentPii: hasStudentPii(run.compiled?.outputs ?? []), districtName, print: printSettings(draft.views) }, deliveryDeps(viewer));
       const name = exportFileName({ reportName: report.name, format, now: at });
       downloadBytes(name, FORMAT_INFO[format].mime, bytes);
       onToast(`Downloaded ${name}.`, 'success');

@@ -2,6 +2,7 @@
 // Formatting changes how a value looks, never the query. Stored timestamps are UTC and show in the district's time zone;
 // plain dates (no time) are shown as they are. Pure TypeScript.
 
+import { formatDateTimeUS, formatDateUS } from '../engine/dateFormat';
 import type { ColumnFormat } from '../engine/visual';
 
 export type CellKind = 'text' | 'number' | 'timestamp' | 'date' | 'boolean';
@@ -16,19 +17,10 @@ export function cellKind(pgType: string): CellKind {
   return 'text';
 }
 
-const dtf = new Map<string, Intl.DateTimeFormat>();
-const dateFormatter = (tz: string | undefined, style: NonNullable<ColumnFormat['dateStyle']>): Intl.DateTimeFormat => {
-  const key = `${tz ?? 'utc'}|${style}`;
-  let f = dtf.get(key);
-  if (!f) {
-    const opts: Intl.DateTimeFormatOptions =
-      style === 'short' ? { year: 'numeric', month: 'numeric', day: 'numeric' }
-      : style === 'long' ? { year: 'numeric', month: 'long', day: 'numeric' }
-      : style === 'dateTime' ? { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
-      : { year: 'numeric', month: 'short', day: 'numeric' };
-    f = new Intl.DateTimeFormat('en-US', { ...opts, ...(tz ? { timeZone: tz } : {}) });
-    dtf.set(key, f);
-  }
+const longFmt = new Map<string, Intl.DateTimeFormat>();
+const longDate = (tz: string): Intl.DateTimeFormat => {
+  let f = longFmt.get(tz);
+  if (!f) longFmt.set(tz, (f = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: 'long', day: 'numeric' })));
   return f;
 };
 
@@ -40,8 +32,11 @@ export function formatCell(value: unknown, kind: CellKind, format: ColumnFormat 
     // Timestamps come back without a zone and are UTC; a bare date stays a calendar date.
     const date = kind === 'timestamp' ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : `${s}Z`) : new Date(`${s.slice(0, 10)}T12:00:00Z`);
     if (Number.isNaN(date.getTime())) return s;
+    // MM/DD/YYYY, with the time for a timestamp; "long" is the one spelled-out choice (Prompt 3b item 8).
     const style = format?.kind === 'date' ? format.dateStyle ?? 'medium' : kind === 'timestamp' ? 'dateTime' : 'medium';
-    return dateFormatter(kind === 'timestamp' ? timeZone : 'UTC', style).format(date);
+    const zone = kind === 'timestamp' ? timeZone : 'UTC';
+    if (style === 'long') return longDate(zone).format(date);
+    return style === 'dateTime' ? formatDateTimeUS(date, zone) : formatDateUS(date, zone);
   }
   if (kind === 'number') {
     const n = Number(value);

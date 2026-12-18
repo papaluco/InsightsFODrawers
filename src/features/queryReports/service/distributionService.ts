@@ -98,7 +98,7 @@ export interface AuditEntry {
   at: string;
   actorUserId: number | null;
   actor: string;
-  changes: Array<{ field: string; before?: unknown; after?: unknown }> | null;
+  changes: Array<{ field: string; before?: unknown; after?: unknown; detail?: Record<string, unknown> }> | null;
 }
 
 export interface InboxMessage {
@@ -252,6 +252,8 @@ export const setExportJob = (viewer: Viewer, jobId: number, status: 'Running' | 
 export const listRecipients = (viewer: Viewer, regionId?: number) =>
   call<Directory>('qr_list_recipients', { p_ctx: { ...ctx(viewer), ...(regionId ? { regionId } : {}) } });
 export const listInbox = (viewer: Viewer) => call<InboxMessage[]>('qr_list_inbox', { p_ctx: ctx(viewer) });
+/** Deletes one message from the viewer's own inbox (Prompt 3b: smoke tests clean up the messages they create). */
+export const deleteInboxMessage = (viewer: Viewer, id: number) => call<boolean>('qr_delete_inbox_message', { p_ctx: ctx(viewer), p_id: id });
 export const markInboxRead = (viewer: Viewer, id: number) => call<boolean>('qr_mark_inbox_read', { p_ctx: ctx(viewer), p_id: id });
 
 // --- PDF title and subtitle (Settings → System Settings → Reports) ----------------------------------------
