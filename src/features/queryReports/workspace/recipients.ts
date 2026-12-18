@@ -1,7 +1,7 @@
 // Recipients of a delivery (Distribute drawer, Email Now) and the per-recipient PII check (brief: "Each recipient's PII access
 // is checked at send time"; decision 61). Pure TypeScript.
 //
-// PII rule for a recipient WITHOUT PII access:
+// PII rule for a recipient WITHOUT PII access (the rule for who has it is `PiiAccess`, below):
 //   * a Visual report has its PII columns skipped (the file goes out without them), when the rest of the report doesn't depend
 //     on PII (no PII in a filter, summary or sort);
 //   * otherwise the send to that recipient is blocked ("PII required"); an SQL report is always blocked, because the
@@ -44,13 +44,13 @@ export interface Recipient {
   active: boolean;
 }
 
-/** Roles that hold the PII viewer permission in the prototype (the prototype's stand-in for the real role check). */
-export const PII_ROLE_NAMES: ReadonlySet<string> = new Set(['District IT', 'Director', 'Customer Support', 'Platform Team']);
-
-export function userCanViewPii(user: DirectoryUser, dir: Directory): boolean {
-  const names = new Map(dir.roles.map((r) => [r.roleId, r.name]));
-  return user.roleIds.some((id) => PII_ROLE_NAMES.has(names.get(id) ?? ''));
-}
+/**
+ * Who may see PII (Prompt 3 step 0, PO answer: the prototype bar's PII viewer toggle is the PII rule). The prototype has no
+ * per-person role check, so the rule is: the person using the prototype has what the toggle says; the other demo personas
+ * keep their persona's default (District IT and the CyberSoft support roles yes, View-only, Editor and the PM no); every
+ * other user, external address and FTP destination has none. Production replaces this with the real PII viewer role check.
+ */
+export type PiiAccess = (userId: number) => boolean;
 
 /** A fictional address for a fake user (example.org only). */
 export function userEmail(name: string): string {
@@ -70,7 +70,7 @@ export function parseEmails(text: string): { valid: string[]; invalid: string[] 
 }
 
 /** Users picked by name plus everyone holding the picked roles, then external addresses. Each person once. */
-export function expandRecipients(spec: RecipientSpec | null | undefined, dir: Directory): Recipient[] {
+export function expandRecipients(spec: RecipientSpec | null | undefined, dir: Directory, hasPii: PiiAccess = () => false): Recipient[] {
   if (!spec) return [];
   const byId = new Map(dir.users.map((u) => [u.userId, u]));
   const ids = new Set(spec.userIds);
@@ -79,7 +79,7 @@ export function expandRecipients(spec: RecipientSpec | null | undefined, dir: Di
   for (const id of ids) {
     const u = byId.get(id);
     if (!u) continue;
-    out.push({ key: `u${u.userId}`, kind: 'user', userId: u.userId, name: u.name, email: userEmail(u.name), pii: userCanViewPii(u, dir), active: u.active });
+    out.push({ key: `u${u.userId}`, kind: 'user', userId: u.userId, name: u.name, email: userEmail(u.name), pii: hasPii(u.userId), active: u.active });
   }
   for (const e of spec.externalEmails) out.push({ key: `e:${e.toLowerCase()}`, kind: 'external', name: e, email: e, pii: false, active: true });
   return out;

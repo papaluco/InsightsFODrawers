@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { decidePii, expandRecipients, parseEmails, userCanViewPii, userEmail, type Directory } from './recipients';
+import { piiAccessFor, viewerFor } from '../access/access';
+import { decidePii, expandRecipients, parseEmails, userEmail, type Directory } from './recipients';
 
 const dir: Directory = {
   roles: [{ roleId: 10101, name: 'Reports Viewer' }, { roleId: 10103, name: 'District IT' }, { roleId: 10102, name: 'Director' }],
@@ -11,13 +12,17 @@ const dir: Directory = {
 };
 
 describe('recipients and PII access (decision 61)', () => {
-  it('District IT and Director hold the PII viewer role; Reports Viewer does not', () => {
-    expect(userCanViewPii(dir.users[0], dir)).toBe(false);
-    expect(userCanViewPii(dir.users[1], dir)).toBe(true);
-    expect(userCanViewPii(dir.users[2], dir)).toBe(true);
+  it('the PII viewer toggle decides for the person using the prototype; other demo personas keep their default; nobody else has PII', () => {
+    const on = piiAccessFor(viewerFor('district-it', 101, true));
+    expect(on(101003)).toBe(true); // Morgan, the viewer, toggle on
+    expect(on(101001)).toBe(false); // Riley, View-only persona
+    expect(on(101010)).toBe(false); // not a demo persona
+    expect(piiAccessFor(viewerFor('district-it', 101, false))(101003)).toBe(false); // toggle off
+    expect(piiAccessFor(viewerFor('district-view', 101, false))(101003)).toBe(true); // IT persona's default when someone else is viewing
+    expect(piiAccessFor(viewerFor('customer-support', 101, true))(1001)).toBe(true);
   });
   it('expands users and roles, each person once, then external addresses (who never have PII access)', () => {
-    const r = expandRecipients({ userIds: [101001], roleIds: [10101, 10103], externalEmails: ['a@x.org'] }, dir);
+    const r = expandRecipients({ userIds: [101001], roleIds: [10101, 10103], externalEmails: ['a@x.org'] }, dir, piiAccessFor(viewerFor('district-it', 101, true)));
     expect(r.map((x) => x.name)).toEqual(['Riley Ashdown', 'Morgan Calloway', 'a@x.org']);
     expect(r.map((x) => x.pii)).toEqual([false, true, false]);
     expect(r[2].kind).toBe('external');

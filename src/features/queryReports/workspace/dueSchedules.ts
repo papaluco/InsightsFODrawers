@@ -2,7 +2,7 @@
 // the demo clock, delivers each one as System, and moves each schedule to its next run. Pure orchestration; the caller passes
 // the services in.
 
-import type { Viewer } from '../access/access';
+import { piiAccessFor, type Viewer } from '../access/access';
 import { BACKGROUND_REGION_IDS, DEMO_DISTRICTS } from '../access/personas';
 import type { Dictionary } from '../engine/dictionary';
 import { nextOccurrence, isDue } from '../engine/schedule';
@@ -54,7 +54,7 @@ export async function runDueSchedules(viewer: Viewer, deps: DueRunDeps): Promise
         dict: deps.dict, calendar, timeZone: tz, now: deps.now,
         districtName: DEMO_DISTRICTS.find((x) => x.regionId === region)?.name ?? `District ${region}`,
         trigger: 'Scheduled', format: d.format, includeHeaders: d.includeHeaders, customFileName: d.customFileName, threshold: d.threshold,
-        email: d.email, inbox: d.inbox, ftp: d.ftp, directory: await deps.directory(region),
+        email: d.email, inbox: d.inbox, ftp: d.ftp, directory: await deps.directory(region), piiAccess: piiAccessFor(viewer),
         schedule: { reportId: report.id, nextRun: next ? next.toISOString() : null, keepEnabled: next !== null },
       },
       deps.delivery,

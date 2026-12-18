@@ -3,7 +3,7 @@
 // permission resources (Query Reports: View/Create/Edit/Delete; Templates; Data Dictionary).
 
 import type { QueryContext } from '../engine/types';
-import { BACKGROUND_REGION_IDS, DEMO_DISTRICTS, findPersona, type AdminTab, type Persona, type PersonaId } from './personas';
+import { BACKGROUND_REGION_IDS, DEMO_DISTRICTS, PERSONAS, findPersona, type AdminTab, type Persona, type PersonaId } from './personas';
 
 export interface Viewer {
   persona: Persona;
@@ -83,6 +83,20 @@ export function queryContextFor(v: Viewer, now: Date, chosen?: number[]): QueryC
     regionIds,
     now,
   };
+}
+
+/**
+ * PII access of any user id while the prototype is running (see workspace/recipients.ts): the viewer has what the PII viewer
+ * toggle says; the other demo personas keep their default; everyone else has none.
+ */
+export function piiAccessFor(v: Viewer): (userId: number) => boolean {
+  const me = currentUser(v).userId;
+  const defaults = new Map<number, boolean>();
+  for (const p of PERSONAS) {
+    const ids = 'userId' in p.users ? [(p.users as { userId: number }).userId] : Object.values(p.users as Record<number, { userId: number }>).map((u) => u.userId);
+    for (const id of ids) defaults.set(id, p.piiViewerDefault);
+  }
+  return (id) => (id === me ? v.piiViewer : defaults.get(id) ?? false);
 }
 
 // --- SC Admin and settings --------------------------------------------------------------------------

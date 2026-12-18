@@ -451,7 +451,7 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
         setRunsKey((k) => k + 1);
         if (outcome.ok && outcome.runId) {
           const runId = outcome.runId;
-          showToast(`Your full download is ready (${outcome.message.replace(/\.$/, '')}).`, 'success', { label: 'Download', onClick: () => void getRunFile(viewer, runId).then(downloadStored).catch((e) => showToast((e as Error).message)) });
+          showToast(`Your full download is ready (${outcome.message.replace(/\.$/, '')}).`, 'success', { label: 'Download', onClick: () => void getRunFile(viewer, runId).then(downloadStored).catch((e) => showToast((e as Error).message)) }, { duration: null });
         } else showToast(`The download didn't finish: ${outcome.message}`);
       })();
     }, 3000);

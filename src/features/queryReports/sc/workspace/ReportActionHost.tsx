@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../../../components/Common/toastContext';
 import { ConfirmDialog } from '../../../onboarding/components/ui/primitives';
-import { currentUser } from '../../access/access';
+import { currentUser, piiAccessFor } from '../../access/access';
 import { DEMO_DISTRICTS } from '../../access/personas';
 import { demoNow } from '../../engine/demoClock';
 import { compileDraft, draftFromReport, effectiveParameters, generatedTsql, reconcileInputs, resolveDraftParameters } from '../../workspace/draft';
@@ -91,7 +91,7 @@ export function ReportActionHost({ action, report, source: override, onClose, on
       viewer,
       {
         source, dict, calendar, timeZone, now: demoNow(), districtName, trigger, format: cfg.format, includeHeaders: cfg.includeHeaders,
-        customFileName: cfg.customFileName, threshold: cfg.threshold, email: cfg.email, inbox: cfg.inbox, ftp: cfg.ftp, directory,
+        customFileName: cfg.customFileName, threshold: cfg.threshold, email: cfg.email, inbox: cfg.inbox, ftp: cfg.ftp, directory, piiAccess: piiAccessFor(viewer),
         subject: cfg.subject, message: cfg.message,
       },
       deliveryDeps(viewer),

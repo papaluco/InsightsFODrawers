@@ -1,7 +1,7 @@
 // Delivery rules (brief screens 7, 8, 12): PII per recipient, threshold, inbox, run log and the full download, with the
 // database, PDF renderer and encoder replaced by fakes.
 import { describe, expect, it } from 'vitest';
-import { viewerFor } from '../access/access';
+import { piiAccessFor, viewerFor } from '../access/access';
 import { SAMPLE_REPORTS } from '../data/sampleContent';
 import { QR_DEMO_NOW } from '../engine/demoClock';
 import { loadTestDictionary } from '../engine/testFixtures';
@@ -58,7 +58,7 @@ const base = (id: string, over: Partial<DeliveryRequest> = {}): DeliveryRequest 
   source: { reportId: id, name: sample(id).name, draft: draftOf(id), regionIds: [101] },
   dict, calendar, timeZone: 'America/Chicago', now: QR_DEMO_NOW, districtName: 'Cedar Valley Unified',
   trigger: 'Distribute Now', format: 'CSV', includeHeaders: true, customFileName: null, threshold: null,
-  email: null, inbox: null, ftp: null, directory, ...over,
+  email: null, inbox: null, ftp: null, directory, piiAccess: piiAccessFor(viewer), ...over,
 });
 
 describe('Distribute Now, scheduled runs and Email Now', () => {

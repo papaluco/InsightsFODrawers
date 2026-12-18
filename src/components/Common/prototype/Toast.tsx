@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle, Info, X } from 'lucide-react';
-import { ToastAction, ToastContext, ToastTone } from '../toastContext';
+import { ToastAction, ToastContext, ToastOptions, ToastTone } from '../toastContext';
 
 /**
  * Minimal toast. The app has no toast provider (App.tsx notes the ToastContainer is missing);
@@ -32,11 +32,13 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setToast(null);
   }, []);
 
-  const showToast = useCallback((message: string, tone: ToastTone = 'info', action?: ToastAction) => {
+  const showToast = useCallback((message: string, tone: ToastTone = 'info', action?: ToastAction, options?: ToastOptions) => {
     clearTimeout(timerRef.current);
     // A new id restarts the entry transition when the same message is shown twice.
     setToast({ id: Date.now(), message, tone, action });
-    timerRef.current = setTimeout(() => setToast(null), AUTO_DISMISS_MS);
+    // A duration of null keeps the toast until it is dismissed (the full-download link, Prompt 3 step 0).
+    const duration = options?.duration === undefined ? AUTO_DISMISS_MS : options.duration;
+    if (duration !== null) timerRef.current = setTimeout(() => setToast(null), duration);
   }, []);
 
   useEffect(() => () => clearTimeout(timerRef.current), []);

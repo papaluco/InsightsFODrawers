@@ -20,7 +20,7 @@ import { compileVisual, type ColumnFormat } from '../engine/visual';
 import { ROW_LIMIT, type QueryRunResult } from '../service/queryReportsService';
 import type { DeliveryDetail, DeliveryRecord, FtpConfig, PdfSettings, StoredFile } from '../service/distributionService';
 import { compileDraft, effectiveParameters, reconcileInputs, resolveDraftParameters, type Draft } from './draft';
-import { decidePii, expandRecipients, stripPiiFields, type Directory, type Recipient, type RecipientSpec } from './recipients';
+import { decidePii, expandRecipients, stripPiiFields, type Directory, type PiiAccess, type Recipient, type RecipientSpec } from './recipients';
 
 /** "Download full data" has no row limit (decision 77); this is only the prototype function's safety net. */
 export const FULL_DOWNLOAD_LIMIT = 1_000_000;
@@ -63,6 +63,8 @@ export interface DeliveryRequest extends Common {
   inbox: { userIds: number[]; roleIds: number[] } | null;
   ftp: FtpConfig | null;
   directory: Directory;
+  /** Who may see PII (access.piiAccessFor). */
+  piiAccess?: PiiAccess;
   subject?: string;
   message?: string;
   /** Scheduled runs: where the schedule goes next. */
@@ -163,8 +165,8 @@ export async function performDelivery(viewer: Viewer, req: DeliveryRequest, deps
 
   // Recipients: Email (users, roles, external), Inbox (users, roles) and the FTP destination.
   const targets: Target[] = [
-    ...expandRecipients(req.email, req.directory).map((r) => ({ r, channel: 'Email' as const })),
-    ...expandRecipients(req.inbox ? { ...req.inbox, externalEmails: [] } : null, req.directory).map((r) => ({ r, channel: 'Inbox' as const })),
+    ...expandRecipients(req.email, req.directory, req.piiAccess).map((r) => ({ r, channel: 'Email' as const })),
+    ...expandRecipients(req.inbox ? { ...req.inbox, externalEmails: [] } : null, req.directory, req.piiAccess).map((r) => ({ r, channel: 'Inbox' as const })),
     ...(req.ftp
       ? [{ r: { key: 'ftp', kind: 'ftp' as const, name: `${req.ftp.type.toLowerCase()}://${req.ftp.host}${req.ftp.folder ? (req.ftp.folder.startsWith('/') ? '' : '/') + req.ftp.folder : ''}`, email: null, pii: false, active: true }, channel: req.ftp.type }]
       : []),
