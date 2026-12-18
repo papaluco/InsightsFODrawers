@@ -107,7 +107,8 @@ export function moduleForTable(name: string): QrModule {
 
 /** Seed status "suggested" counts as Approved in the prototype (PO decision; PM review before production). */
 export function isApproved(status: string): boolean {
-  return status === 'approved' || status === 'suggested';
+  // 'changed': the scan found a difference in the table. Its existing columns keep working; a new column stays invisible until approved.
+  return status === 'approved' || status === 'suggested' || status === 'changed';
 }
 
 /** Readable default: "DE_ImportHeader" → "DE Import Header", "CreatedOn" → "Created On". */

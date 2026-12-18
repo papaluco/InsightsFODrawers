@@ -42,18 +42,22 @@ interface Props {
   exportItems: Array<ActionMenuItem<string>>;
   onExport: (id: string) => void;
   onCopied: () => void;
+  /** Rows the open Chart, Pivot or saved view used (null while counting). The header shows this instead of the Table's count. */
+  viewRows?: number | null;
 }
 
 const PAGE_SIZES = [25, 50, 100];
 const DEFAULT_TABS = [{ id: 'table', label: 'Table' }, { id: 'print', label: 'Print' }];
 
-export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, audience, hasContent, missingRequired, tabs = DEFAULT_TABS, tab: tabProp, onTab, panel, look = 'sc', exportItems, onExport, onCopied }: Props) {
+export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, audience, hasContent, missingRequired, tabs = DEFAULT_TABS, tab: tabProp, onTab, panel, look = 'sc', exportItems, onExport, onCopied, viewRows }: Props) {
   const [sort, setSort] = useState<{ col: string; dir: 'asc' | 'desc' } | null>(null);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(50);
   const [showSql, setShowSql] = useState(false);
   const [ownTab, setOwnTab] = useState('table');
   const tab = tabProp ?? ownTab;
+  // Prompt 4 item 26: on a chart, pivot or saved view the header counts the rows that view used, with no Preview badge.
+  const onView = tab !== 'table' && tab !== 'print';
   const setTab = onTab ?? setOwnTab;
   const insights = look === 'insights';
 
@@ -110,10 +114,14 @@ export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, au
           {run.status === 'running' && <span className="flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" aria-hidden /> {isPreview ? 'Updating preview…' : 'Running…'}</span>}
           {run.status === 'done' && result && (
             <>
-              <span className="font-semibold text-gray-900">{result.rowCount.toLocaleString()} {result.rowCount === 1 ? 'row' : 'rows'}</span>
+              {onView ? (
+                viewRows != null && <span className="font-semibold text-gray-900">{viewRows.toLocaleString()} {viewRows === 1 ? 'row' : 'rows'} used</span>
+              ) : (
+                <span className="font-semibold text-gray-900">{result.rowCount.toLocaleString()} {result.rowCount === 1 ? 'row' : 'rows'}</span>
+              )}
               <span>{(run.elapsedMs / 1000).toFixed(1)} s</span>
               {run.asOf && <span>data as of {formatTimeUS(run.asOf, timeZone)}</span>}
-              {isPreview && <span className="rounded bg-primary/10 px-2 py-0.5 text-[12px] font-semibold text-primary">Preview · first {result.rowLimit.toLocaleString()} rows at most</span>}
+              {isPreview && !onView && <span className="rounded bg-primary/10 px-2 py-0.5 text-[12px] font-semibold text-primary">Preview · first {result.rowLimit.toLocaleString()} rows at most</span>}
             </>
           )}
           {viewSql && <button type="button" onClick={() => setShowSql((s) => !s)} aria-expanded={showSql} className="font-semibold text-primary hover:underline">View SQL</button>}

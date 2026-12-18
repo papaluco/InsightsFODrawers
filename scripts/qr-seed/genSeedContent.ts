@@ -13,7 +13,7 @@ import { SAMPLE_REPORTS, SAMPLE_TEMPLATES } from '../../src/features/queryReport
 // ONLY=qr_0011,qr_0012 emits just those reports, as qr_app.qr_seed_views() (Prompt 3's additions); without it, everything as
 // qr_app.qr_seed_content(). Reset demo data calls both.
 const only = process.env.ONLY ? new Set(process.env.ONLY.split(',')) : null;
-const FN = only ? 'qr_seed_views' : 'qr_seed_content';
+const FN = process.env.FN ?? (only ? 'qr_seed_views' : 'qr_seed_content');
 const dict = loadTestDictionary();
 const q = (v: string | null | undefined) => (v == null ? 'null' : `'${v.replace(/'/g, "''")}'`);
 const j = (v: unknown) => (v == null ? 'null' : `$j$${JSON.stringify(v)}$j$::jsonb`);

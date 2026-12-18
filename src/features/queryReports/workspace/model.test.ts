@@ -167,3 +167,13 @@ describe('filters', () => {
     expect(syncParameters(def, [p])).toEqual([]);
   });
 });
+
+import { parameterLabel } from './model';
+describe('parameterLabel (Prompt 4 item 31)', () => {
+  it('never labels a date range with its value', () => {
+    expect(parameterLabel('This week', null, 'dateRange')).toBe('Run dates');
+    expect(parameterLabel('Last 30 days', 'Run started', 'dateRange')).toBe('Run started');
+    expect(parameterLabel('Run dates', null, 'dateRange')).toBe('Run dates');
+    expect(parameterLabel('This week', null, 'text')).toBe('This week');
+  });
+});

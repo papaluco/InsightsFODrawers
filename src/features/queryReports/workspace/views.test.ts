@@ -62,3 +62,12 @@ describe('saved views (decision 65)', () => {
     expect(uniqueViewName([], '  ')).toBe('View');
   });
 });
+
+import { describeViews } from './views';
+describe('describeViews (Prompt 4 item 28)', () => {
+  const views = [{ id: 'v1', type: 'table', name: 'Table' }, { id: 'v2', type: 'print', name: 'Print' }, { id: 'v3', type: 'widget', name: 'Runs per day', widget: { type: 'bar' } }] as unknown as ReportView[];
+  it('lists name and type, and leaves out charts and pivots in SchoolCafe', () => {
+    expect(describeViews(views, true).map((v) => `${v.name}: ${v.kind}`)).toEqual(['Table: Table', 'Print: Print', 'Runs per day: Bar chart']);
+    expect(describeViews(views, false).map((v) => v.name)).toEqual(['Table', 'Print']);
+  });
+});

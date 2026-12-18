@@ -15,6 +15,11 @@ import { getRunFile, listDueSchedules, listInbox, listRecipients, markInboxRead,
 import { getReport } from '../service/reportsService';
 import { useViewer } from '../store/prototypeStore';
 import { runDueSchedules } from '../workspace/dueSchedules';
+import { runValidation } from '../workspace/validation';
+import { listForValidation, saveHealth } from '../service/adminService';
+import type { ValidationInput } from '../engine/health';
+import { useNavigate } from 'react-router-dom';
+import { QR_ROUTES } from '../routes';
 import { downloadStored } from '../workspace/fileStore';
 import { loadDictionaryOnce } from '../workspace/hooks';
 
@@ -23,6 +28,7 @@ const btn = 'flex items-center gap-1.5 rounded-md border border-amber-300 bg-whi
 export function PrototypeInbox() {
   const viewer = useViewer();
   const { showToast } = useToast();
+  const navigate = useNavigate();
   const [messages, setMessages] = useState<InboxMessage[]>([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<number | null>(null);
@@ -78,6 +84,11 @@ export function PrototypeInbox() {
                     <time dateTime={m.createdOn} className="shrink-0 text-[12px] text-gray-600">{formatDateTime(m.createdOn, tz)}</time>
                   </div>
                   {m.body && <p className="mt-1 text-[13px] text-gray-700">{m.body}</p>}
+                  {m.link?.startsWith('qr-report:') && (
+                    <button type="button" onClick={() => { setOpen(false); void markInboxRead(viewer, m.id); navigate(QR_ROUTES.scQueryReport(m.link!.replace('qr-report:', ''))); }} className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-primary hover:underline">
+                      Open the report
+                    </button>
+                  )}
                   {m.link?.startsWith('qr-run:') && (
                     <button type="button" onClick={() => void download(m)} disabled={busy === m.id} className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-primary hover:underline disabled:opacity-50">
                       <Download size={14} aria-hidden /> {busy === m.id ? 'Preparing…' : 'Download the file'}
@@ -103,6 +114,8 @@ export function RunDueSchedulesButton() {
     setBusy(true);
     try {
       const { dictionary, calendars } = await loadDictionaryOnce();
+      // Nightly validation runs first (brief: Report health item 4). A report that no longer compiles skips its send and tells its owner.
+      await runValidation({ list: () => listForValidation(viewer) as Promise<ValidationInput[]>, save: (r) => saveHealth(viewer, r) }, dictionary, calendars, demoNow()).catch(() => undefined);
       const result = await runDueSchedules(viewer, {
         list: () => listDueSchedules(viewer),
         getReport: (id) => getReport(viewer, id),

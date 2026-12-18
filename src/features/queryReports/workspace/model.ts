@@ -278,6 +278,17 @@ export const formatShortDate = (iso: string) => formatIsoDateUS(iso);
 // ---------------------------------------------------------------------------------------------
 // Parameters ("Use parameter": label, smart default, required, depends on)
 // ---------------------------------------------------------------------------------------------
+/**
+ * Prompt 4 item 31: a date-range parameter is labelled "Run dates" or the field's name, never a value such as "This week" or
+ * "Last 30 days" (those are the parameter's default, not its name).
+ */
+const DATE_VALUE_LABEL = /^(today|yesterday|this\s+(week|month|school year)|last\s+(week|month|\d+\s+days|school year)|previous\s+\w+|year to date|custom( range)?)\b/i;
+export function parameterLabel(label: string, fieldLabel: string | null, type: ParameterDef['type']): string {
+  const text = label.trim();
+  if (type !== 'dateRange' || !DATE_VALUE_LABEL.test(text)) return text;
+  return fieldLabel && !DATE_VALUE_LABEL.test(fieldLabel) ? fieldLabel : 'Run dates';
+}
+
 export function newParameterFor(label: string, meaning: Meaning | null, taken: string[]): ParameterDef {
   const base = label.replace(/[^A-Za-z0-9]/g, '') || 'Param';
   let unique = base;

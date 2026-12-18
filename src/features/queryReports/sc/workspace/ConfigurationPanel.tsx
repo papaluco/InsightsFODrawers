@@ -2,7 +2,7 @@
 // column settings; × removes), FILTERS as chips (Match all or any; groups), SUMMARIZE (group by + measures + filters on the
 // summary) and OPTIONS (Top N with Percentage, Distinct). All edits go through workspace/model.ts.
 
-import { SUMMARIZE_LABEL } from '../../workspace/labels';
+import { SUMMARIZE_LABEL, SUMMARIZE_SECTION } from '../../workspace/labels';
 import { useState } from 'react';
 import { ArrowDownAZ, ArrowUpAZ, EyeOff, Plus, Trash2, X } from 'lucide-react';
 import type { Dictionary } from '../../engine/dictionary';
@@ -248,7 +248,7 @@ export function ConfigurationPanel({ def, dict, params, panel, readOnly, paramDi
 
         {/* Summarize */}
         <div className="flex gap-3">
-          <h3 className={rowLabel}>{SUMMARIZE_LABEL}</h3>
+          <h3 className={rowLabel}>{SUMMARIZE_SECTION}</h3>
           <div className="min-w-0 flex-1 space-y-3">
             <ScToggle label={SUMMARIZE_LABEL} checked={!!summarize} onChange={toggleSummarize} disabled={readOnly || def.fields.length === 0} />
             {summarize && (

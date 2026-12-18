@@ -493,3 +493,30 @@ These are small follow-ups that came out of the answers, plus points from the fi
 - **Record the seed issues in the dictionary itself.** The Data Dictionary fixes live in `dd_override` with a reason, not in the seed file. The prototype then shows why the PM review matters, and the seed stays untouched.
 - **Write the workspace once.** Build the shared workspace and engine first and treat the Queriosity skin as presentation only.
 - **Start the SQL-mode work with the parser spike.** Run it before any UI in phase 1, so any T-SQL gaps narrow the "supported" list on day one.
+
+---
+
+## 10. Prompt 4 plan (Admin), written Dec 18, 2026
+
+Scope: step 0 fixes 24–35, then SC Admin A1–A7, report health and the run log. Everything below follows the brief's "Screens: Admin" and "Report health"; deviations are listed at the end.
+
+### 10.1 Step 0 (fixes and decisions)
+24 Queriosity off keeps Query Reports in the Reports Directory with Run Now (Table only); only Edit and "+ New Query Report" hide. 25 Open panel search covers all visible reports and all templates. 26 Chart and pivot headers show the rows the view used and drop the "Preview" badge. 27 Legends: dark gray text, colour only in the swatch; chart text and colours checked for WCAG AA with a pure contrast function and a test. 28 View Configuration lists saved views. 29 Section label "SUMMARIZE", toggle "Group and total the rows". 30 Template icon in the Open panel. 31 Date-range parameters are labelled "Run dates" or the field's name. 32 Map bubble-size legend and tooltip. 33 Pivot export "Pivot as Excel". 34 District Editor gets the Edit permission (`access.ts`, `personas.ts`, `qr_app.persona`, tests, feature-notes). 35 Migration `20261218165500` recorded (done before this prompt started).
+
+### 10.2 Database (one migration, `qr_admin`, plus a seed function called by Reset demo data)
+- `qr_app.persona` gains `admin_tabs` and `dictionary_access`; every `qr_admin_*` function checks them (`qr_app.require_admin(ctx, tab)`), so the UI is not the only gate. Module PMs can change only their module's tables.
+- `dd_table` gains `reviewed_by`, `reviewed_on`. Rule edits are `dd_override` rows (`admin:<table>[.<column>]`, `locked`), merged by the engine on the next load, so no redeploy. Approve and Block change `dd_table.status` and resolve review items.
+- `query_report` gains `turned_off`. Health (`health` jsonb) and the dependency index (`dependencies`) are written by the validation run.
+- Functions: dictionary list, save rules, set table status, impact, scan (compares the mirrored `qr_demo` schema with `dd_column`), review queue, health summary and lists, save health, reassign owner, turn off, notify lists, run log, templates admin, smart parameters, PDF template.
+
+### 10.3 Pure TypeScript (engine and workspace)
+`engine/health.ts` (compile a report as a district user and as CyberSoft: Healthy, Needs attention, Broken, with reasons and the dependency index), `engine/impact.ts` (what a rule change does to each report: Broken or Needs attention), `workspace/adminModel.ts` (dictionary rows, filters, counts, review queue). Nightly validation runs in the browser with the same engine (production: server, SQL Server describe); the prototype's "Run due schedules now" runs it first, and a Broken report skips its send and notifies its owner.
+
+### 10.4 UI (`sc/admin/`, SchoolCafé grid, drawer and filter kit; no new pop-ups except small confirmations)
+Entry: the admin icon at the top right of the Query Reports list. Tabs by persona: Data Dictionary (A1 list with All tables | Review queue, filters, multi-select Approve and Block; A2 full-page table detail with Columns, Relationships, Used by, History; A3 impact drawer), Health (A4 cards and lists, Scan now, Validate now, notify list picker, orphan actions Reassign owner, Turn off, Delete), Run log, Templates (A5), Smart parameters (A6), PDF template (A7). Health status is shown in the report lists.
+
+### 10.5 Seed cases
+A report that breaks after a column is blocked, a report owned by a disabled user, a report never run, and review-queue items (a new column found by the scan, plus tables still Suggested that need PM review).
+
+### 10.6 Deviations from the brief (reasons in the report)
+The admin works on the 32 mirrored tables (the other 675 aren't in the prototype). Validation compiles in the browser. "Turn off" stops a report's schedule and distribution (the brief says Delete; Delete stays available). The scan compares the mirrored schema with the dictionary; there is no source system to scan.

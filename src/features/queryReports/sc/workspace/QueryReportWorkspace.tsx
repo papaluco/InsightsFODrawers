@@ -23,7 +23,8 @@ import { PrototypeBar } from '../../components/PrototypeBar';
 import { demoNow } from '../../engine/demoClock';
 import { isUsableTable } from '../../engine/dictionary';
 import { SITE_TYPE_CHOICES, DATE_SMART_CHOICES, type ParameterDef, type ParameterInput } from '../../engine/parameters';
-import { buildExportTable, exportFileName, FORMAT_INFO, FORMAT_LABEL, type ExportFormat } from '../../engine/files';
+import { buildExportTable, exportFileName, FORMAT_INFO, FORMAT_LABEL, toXlsx, type ExportFormat } from '../../engine/files';
+import { pivotToExportTable } from '../../workspace/widgetData';
 import { DEFAULT_TEMPLATE_HTML, parametersUsedText, renderPdfChrome } from '../../engine/pdfTemplate';
 import type { PrintOptions } from '../../engine/printLayout';
 import { suggestChart, newWidget, type ColumnInfo, type Suggestion, type WidgetDef } from '../../engine/widget';
@@ -484,7 +485,10 @@ function Workspace({ variant, initial, startDraft, dict, calendars }: { variant:
     if (insights) void import('../../service/reportsService').then((m) => m.listReports(viewer)).then((r) => setReportChoices(r.map((x) => ({ id: x.id, name: x.name })))).catch(() => undefined);
   }, [insights, viewer]);
   const canSaveView = state === 'new' ? canCreateReports(viewer) : canEdit;
+  const [viewRows, setViewRows] = useState<number | null>(null);
+  const [pivotExport, setPivotExport] = useState<Parameters<NonNullable<WidgetEnv['onPivot']>>[0]>(null);
   const widgetEnv: WidgetEnv = {
+    onRowsUsed: setViewRows, onPivot: setPivotExport,
     dict, ctx, reportTsql, columns: resultColumns, timeZone, reports: reportChoices, canSaveView,
     saveBlockedReason: canSaveView ? undefined : "You can't change this report, so you can't add views to it.",
     onOpenReport: (id) => (dirty ? setModal({ kind: 'leave', to: QR_ROUTES.queriosityQuery(id) }) : navigate(QR_ROUTES.queriosityQuery(id))),
@@ -531,7 +535,9 @@ function Workspace({ variant, initial, startDraft, dict, calendars }: { variant:
   const chartTabOpen = activeTab === 'chart' || (!!activeView?.widget && activeView.widget.type !== 'pivot');
 
   const EXPORT_IDS: Record<string, ExportFormat> = { excel: 'EXCEL', csv: 'CSV', tab: 'TAB-DELIMITED', pipe: 'PIPED-DELIMITED', pdf: 'PDF' };
+  const pivotTabOpen = insights && (activeTab === 'pivot' || activeView?.widget?.type === 'pivot');
   const exportItems: Array<ActionMenuItem<string>> = [
+    ...(pivotTabOpen && pivotExport ? [{ id: 'pivot-excel', label: 'Pivot as Excel' }] : []),
     ...(exportTable ? [
       { id: 'excel', label: FORMAT_LABEL.EXCEL }, { id: 'csv', label: FORMAT_LABEL.CSV }, { id: 'tab', label: FORMAT_LABEL['TAB-DELIMITED'] }, { id: 'pipe', label: FORMAT_LABEL['PIPED-DELIMITED'] },
       { id: 'pdf', label: FORMAT_LABEL.PDF },
@@ -544,6 +550,13 @@ function Workspace({ variant, initial, startDraft, dict, calendars }: { variant:
     if (id === 'full') {
       if (missing.length) return setShowMissing(true);
       return setFullOpen(true);
+    }
+    if (id === 'pivot-excel') {
+      if (!pivotExport) return;
+      const at = demoNow();
+      const name = exportFileName({ reportName: `${pivotExport.title || reportTitle} pivot`, format: 'EXCEL', now: at });
+      downloadBytes(name, FORMAT_INFO.EXCEL.mime, toXlsx(pivotToExportTable(pivotExport.data, pivotExport.format, pivotExport.valueLabel), 'Pivot', true));
+      return showToast(`Downloaded ${name}.`, 'success');
     }
     if (id === 'chart-png' || id === 'chart-pdf') {
       const el = chartRef.current;
@@ -879,6 +892,7 @@ function Workspace({ variant, initial, startDraft, dict, calendars }: { variant:
           tab={activeTab}
           onTab={setTab}
           panel={resultsPanel}
+          viewRows={viewRows}
           look={insights ? 'insights' : 'sc'}
           exportItems={exportItems}
           onExport={(id) => void exportAs(id)}

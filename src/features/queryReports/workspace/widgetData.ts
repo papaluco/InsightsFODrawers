@@ -4,9 +4,10 @@
 
 import { compileSql } from '../engine/compiler';
 import type { Dictionary } from '../engine/dictionary';
+import type { ExportTable } from '../engine/files';
 import type { QueryContext } from '../engine/types';
 import {
-  cardSql, groupedSql, mapSql, pivotSql, columnKind, type BuildInput, type ColumnInfo, type WidgetDef,
+  cardSql, groupedSql, mapSql, pivotSql, columnKind, formatNumber, type NumberFormatId, type BuildInput, type ColumnInfo, type WidgetDef,
 } from '../engine/widget';
 import { runQuery, type QueryRunResult } from '../service/queryReportsService';
 import { getZipLocations, type ZipLocation } from '../service/reportsService';
@@ -87,17 +88,19 @@ export interface MapPoint {
   lat: number;
   lon: number;
   value: number;
+  /** The district (or other name) the bubble stands for. */
+  label?: string;
 }
 export async function loadMap(i: BuildInput & { dict: Dictionary; ctx: QueryContext }, deps: RunDeps): Promise<{ points: MapPoint[]; missing: number; sql: string }> {
   const sql = mapSql(i);
   const r = await runWidgetSql(sql, i.dict, i.ctx, deps, CHART_ROW_CAP);
-  const rows = r.rows.filter((x) => x.zip !== null && x.zip !== undefined).map((x) => ({ zip: String(x.zip).slice(0, 5), value: num(x.y) }));
+  const rows = r.rows.filter((x) => x.zip !== null && x.zip !== undefined).map((x) => ({ zip: String(x.zip).slice(0, 5), value: num(x.y), label: x.label == null ? undefined : String(x.label) }));
   const locations = new Map((await deps.zips([...new Set(rows.map((x) => x.zip))])).map((z) => [z.zip, z]));
   const points: MapPoint[] = [];
   let missing = 0;
   for (const x of rows) {
     const z = locations.get(x.zip);
-    if (z) points.push({ zip: x.zip, city: z.city, state: z.state, lat: Number(z.lat), lon: Number(z.lon), value: x.value });
+    if (z) points.push({ zip: x.zip, city: z.city, state: z.state, lat: Number(z.lat), lon: Number(z.lon), value: x.value, label: x.label });
     else missing += 1;
   }
   return { points, missing, sql };
@@ -158,3 +161,23 @@ export async function loadPivot(i: BuildInput & { dict: Dictionary; ctx: QueryCo
 
 /** Columns a report can offer a widget (the result's columns), with their kinds. */
 export const describeColumns = (columns: ColumnInfo[]) => columns.map((c) => ({ ...c, kind: columnKind(c) }));
+
+// --- Pivot as Excel (Prompt 4 item 33) ----------------------------------------------------------------------
+/** The pivot as a table, as shown: row fields, one column per column value (or the value), and Total when the grid has totals. Numbers stay numbers. */
+export function pivotToExportTable(data: PivotData, format: NumberFormatId, valueLabel: string): ExportTable {
+  const cols: Array<string | null> = data.columnField ? data.columnKeys : [null];
+  const showRowTotals = !!data.rowTotals && !!data.columnField;
+  const columns = [
+    ...data.rowFields.map((name) => ({ name, kind: 'text' as const, pii: false })),
+    ...cols.map((c) => ({ name: c ?? valueLabel, kind: 'number' as const, pii: false })),
+    ...(showRowTotals ? [{ name: 'Total', kind: 'number' as const, pii: false }] : []),
+  ];
+  const line = (keys: string[], cell: (c: string | null) => number | undefined, rowTotal: number | undefined): unknown[] => [
+    ...data.rowFields.map((_, i) => keys[i] ?? ''), ...cols.map((c) => cell(c) ?? null), ...(showRowTotals ? [rowTotal ?? null] : []),
+  ];
+  const raw: unknown[][] = data.rowKeys.map((rk) => line(rk, (c) => data.cells.get(pivotCellKey(rk, c)), data.rowTotals?.get(pivotRowKey(rk))));
+  if (data.grand !== null) {
+    raw.push(line(['Total'], (c) => (data.columnField ? data.columnTotals?.get(c ?? '') : data.grand ?? undefined), data.grand ?? undefined));
+  }
+  return { columns, raw, text: raw.map((r) => r.map((v, i) => (typeof v === 'number' && columns[i].kind === 'number' ? formatNumber(v, format) : v == null ? '' : String(v)))) };
+}

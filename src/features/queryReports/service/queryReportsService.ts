@@ -6,6 +6,7 @@
 
 import { supabase } from '../../../lib/supabase';
 import { buildDictionary, seedFromDbPayload, type DbDictionaryPayload, type Dictionary } from '../engine/dictionary';
+import { applyInactiveSmartParameters } from '../engine/parameters';
 import type { DistrictCalendar } from '../engine/smartParameters';
 
 /** Placeholder for "the system-defined row limit" (plan 3.2). */
@@ -60,6 +61,7 @@ export async function loadDictionary(database = 'System'): Promise<LoadedDiction
   const payload = data as DbDictionaryPayload & {
     calendars: Array<{ region_id: number; time_zone: string; school_years: DistrictCalendar['schoolYears'] }>;
   };
+  applyInactiveSmartParameters((payload as unknown as { inactive_smart?: string[] }).inactive_smart ?? []);
   const { seed, mirrored } = seedFromDbPayload(payload);
   return {
     dictionary: buildDictionary(seed, payload.overrides, mirrored),

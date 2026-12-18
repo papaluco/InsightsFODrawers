@@ -3,7 +3,7 @@
 // copy). Insights look.
 
 import { useEffect, useMemo, useState } from 'react';
-import { FileText, Search, Star, Trash2 } from 'lucide-react';
+import { FileText, LayoutTemplate, Search, Trash2 } from 'lucide-react';
 import { currentUser } from '../access/access';
 import { MODULE_LABEL, formatDateTime } from '../sc/listModel';
 import { ScDrawer } from '../sc/ui/ScDrawer';
@@ -23,11 +23,11 @@ interface Props {
   onClose: () => void;
 }
 
-function Row({ report, detail, onOpen }: { report: Pick<SavedReport, 'id' | 'name' | 'module'>; detail: string; onOpen: () => void }) {
+function Row({ report, detail, onOpen, template }: { report: Pick<SavedReport, 'id' | 'name' | 'module'>; detail: string; onOpen: () => void; template?: boolean }) {
   return (
     <li>
       <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300">
-        <FileText size={18} className="mt-0.5 shrink-0 text-indigo-500" aria-hidden />
+        {template ? <LayoutTemplate size={18} className="mt-0.5 shrink-0 text-violet-500" aria-hidden /> : <FileText size={18} className="mt-0.5 shrink-0 text-indigo-500" aria-hidden />}
         <span className="min-w-0">
           <span className="block truncate text-[14px] font-medium text-slate-900">{report.name}</span>
           <span className="block truncate text-[12px] text-slate-500">{MODULE_LABEL[report.module]} · {detail}</span>
@@ -64,7 +64,9 @@ export function OpenPanel({ draft, timeZone, onOpenReport, onOpenTemplate, onOpe
   }, [viewer]);
 
   const q = query.trim().toLowerCase();
+  // Prompt 4 item 25: search covers every Query Report the user can see and every template they can open.
   const matches = useMemo(() => (q && reports ? reports.filter((r) => r.name.toLowerCase().includes(q)) : []), [q, reports]);
+  const templateMatches = useMemo(() => (q ? templates.filter((t) => `${t.name} ${t.description ?? ''}`.toLowerCase().includes(q)) : []), [q, templates]);
   const starred = (reports ?? []).filter((r) => r.isFavorite);
   const recent = useMemo(() => {
     const byId = new Map((reports ?? []).map((r) => [r.id, r]));
@@ -88,18 +90,25 @@ export function OpenPanel({ draft, timeZone, onOpenReport, onOpenTemplate, onOpe
     <ScDrawer title="Open" subtitle="Pick a query to load" width="max-w-[480px]" onClose={onClose}>
       <div className="space-y-6">
         <label className="relative block">
-          <span className="sr-only">Search Query Reports by name</span>
+          <span className="sr-only">Search Query Reports and templates</span>
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
-          <input type="search" className={`${inputCls} pl-9`} placeholder="Search Query Reports by name" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" className={`${inputCls} pl-9`} placeholder="Search Query Reports and templates" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
         {error && <p role="alert" className="text-[13px] text-red-700">{error}</p>}
 
         {q ? (
-          <Group title="Search results" count={matches.length}>
-            {matches.length === 0 ? <p className="px-3 text-[13px] text-slate-600">No Query Report is named like "{query.trim()}".</p> : (
-              <ul>{matches.map((r) => <Row key={r.id} report={r} detail={`Last run ${formatDateTime(r.lastRun, timeZone)}`} onOpen={() => onOpenReport(r.id)} />)}</ul>
-            )}
-          </Group>
+          <>
+            <Group title="Query Reports" count={matches.length}>
+              {matches.length === 0 ? <p className="px-3 text-[13px] text-slate-600">No Query Report is named like "{query.trim()}".</p> : (
+                <ul>{matches.map((r) => <Row key={r.id} report={r} detail={`Last run ${formatDateTime(r.lastRun, timeZone)}`} onOpen={() => onOpenReport(r.id)} />)}</ul>
+              )}
+            </Group>
+            <Group title="Templates" count={templateMatches.length}>
+              {templateMatches.length === 0 ? <p className="px-3 text-[13px] text-slate-600">No template matches.</p> : (
+                <ul>{templateMatches.map((t) => <Row key={t.id} report={t} template detail={t.description ?? 'CyberSoft template'} onOpen={() => onOpenTemplate(t)} />)}</ul>
+              )}
+            </Group>
+          </>
         ) : (
           <>
             {draft && (
@@ -131,7 +140,7 @@ export function OpenPanel({ draft, timeZone, onOpenReport, onOpenTemplate, onOpe
                     {list.map((t) => (
                       <li key={t.id}>
                         <button type="button" onClick={() => onOpenTemplate(t)} className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300">
-                          <Star size={18} className="mt-0.5 shrink-0 text-violet-500" aria-hidden />
+                          <LayoutTemplate size={18} className="mt-0.5 shrink-0 text-violet-500" aria-hidden />
                           <span className="min-w-0">
                             <span className="block truncate text-[14px] font-medium text-slate-900">{t.name}</span>
                             <span className="block text-[12px] text-slate-500">{t.description ?? 'CyberSoft template'}</span>

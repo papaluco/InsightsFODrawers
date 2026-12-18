@@ -27,3 +27,13 @@ describe('chart labels', () => {
     expect(suggestTitle(newWidget('card', { y: { aggregate: 'COUNT', label: 'Errors' } }), columns)).toBe('Errors');
   });
 });
+
+import { AA_GRAPHIC, AA_TEXT, contrastRatio } from './contrast';
+describe('chart colours meet WCAG AA (Prompt 4 item 27)', () => {
+  it('series colours are at least 3:1 against white', () => {
+    for (const c of SERIES_COLORS) expect(contrastRatio(c, '#FFFFFF'), c).toBeGreaterThanOrEqual(AA_GRAPHIC);
+  });
+  it('chart text colours are at least 4.5:1 against white', () => {
+    for (const c of ['#334155', '#475569', '#0F172A', '#64748B']) expect(contrastRatio(c, '#FFFFFF'), c).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+});

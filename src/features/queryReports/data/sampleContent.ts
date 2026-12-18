@@ -355,7 +355,7 @@ export const SAMPLE_REPORTS: SampleReport[] = [
       filters: { op: 'AND', conditions: [{ field: 'f1', operator: 'between', value: { param: 'DateRange' } }], groups: [] },
       sort: [{ field: 'f1', dir: 'desc' }],
     },
-    parameters: [dateParam('ThisWeek', 'This week')],
+    parameters: [dateParam('ThisWeek')], // Prompt 4 item 31: labelled "Run dates", never with its value
     starredBy: [101002],
     views: [
       { id: 'v1', type: 'table', name: 'Table' },
@@ -363,6 +363,48 @@ export const SAMPLE_REPORTS: SampleReport[] = [
     ],
     defaultViewId: 'v_errors',
     runs: [{ at: '2026-12-09T13:00:00Z', status: 'Success', trigger: 'Manual', userId: 101003, rows: 41, durationMs: 288 }],
+  },
+  // --- Prompt 4: admin seed cases ---------------------------------------------------------------------------------------
+  {
+    id: 'qr_0014',
+    name: 'Vendors and contract notes',
+    description: 'Every vendor with its description. Breaks when the vendor description column is blocked in the Data Dictionary.',
+    module: 'DataExchange', mode: 'Visual', regionIds: [101], ownerUserId: 101003,
+    createdBy: 101003, createdOn: '2026-11-25T16:10:00Z',
+    visual: {
+      baseTable: 'dbo.DE_Vendor',
+      fields: [
+        { id: 'f1', label: 'Vendor', source: { table: 'dbo.DE_Vendor', column: 'Name' } },
+        { id: 'f2', label: 'Notes', source: { table: 'dbo.DE_Vendor', column: 'Description' } },
+        { id: 'f3', label: 'Status', source: { table: 'dbo.DE_Vendor', column: 'Status' } },
+      ],
+      filters: none,
+      sort: [{ field: 'f1', dir: 'asc' }],
+    },
+    parameters: [],
+    health: { status: 'Broken', issues: ['Notes (DE_Vendor.Description) was blocked in the Data Dictionary on Dec 9, so this report no longer runs.'] },
+    starredBy: [],
+    runs: [{ at: '2026-12-02T15:30:00Z', status: 'Success', trigger: 'Manual', userId: 101003, rows: 14, durationMs: 120 }],
+  },
+  {
+    id: 'qr_0015',
+    name: 'Inactive accounts review',
+    description: 'User accounts and their last login. Its owner has left the district.',
+    module: 'System', mode: 'Visual', regionIds: [101], ownerUserId: 101037,
+    createdBy: 101037, createdOn: '2026-08-20T14:00:00Z',
+    visual: userAccounts(), parameters: [],
+    starredBy: [],
+    runs: [{ at: '2026-10-14T13:05:00Z', status: 'Success', trigger: 'Manual', userId: 101037, rows: 40, durationMs: 210 }],
+  },
+  {
+    id: 'qr_0016',
+    name: 'Site list for the new school year',
+    description: 'Every active Site with its type. Saved but never run.',
+    module: 'System', mode: 'Visual', regionIds: [101], ownerUserId: 101002,
+    createdBy: 101002, createdOn: '2026-12-07T19:20:00Z',
+    visual: sitesBySiteType(), parameters: [],
+    starredBy: [],
+    runs: [],
   },
   {
     id: 'qr_0013',

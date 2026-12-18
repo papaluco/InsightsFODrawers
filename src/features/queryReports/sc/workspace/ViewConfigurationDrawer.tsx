@@ -3,8 +3,10 @@
 // (decision 91: there is no sharing).
 
 import { formatClockUS, formatIsoDateUS } from '../../engine/dateFormat';
-import { SUMMARIZE_LABEL } from '../../workspace/labels';
+import { SUMMARIZE_SECTION } from '../../workspace/labels';
 import type { ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
+import { describeViews } from '../../workspace/views';
 import { DEMO_DISTRICTS } from '../../access/personas';
 import type { Dictionary } from '../../engine/dictionary';
 import { DATE_SMART_CHOICES, SITE_TYPE_CHOICES } from '../../engine/parameters';
@@ -58,6 +60,9 @@ function scheduleText(s: ScheduleConfig): string[] {
 }
 
 export function ViewConfigurationDrawer({ report, dict, distribution, directory, sql, containsPii, timeZone, onClose }: Props) {
+  // Prompt 4 item 28: the saved views (name and type). SchoolCafe never shows Chart or Pivot, so only Table and Print are listed there.
+  const inSc = useLocation().pathname.startsWith('/sc');
+  const views = describeViews(report.views ?? [], !inSc);
   const summary = report.mode === 'Visual' && report.visual ? describeConfiguration(report.visual, dict, report.parameters) : null;
   const names = (ids: number[]) => ids.map((id) => directory.users.find((u) => u.userId === id)?.name ?? `User ${id}`);
   const roles = (ids: number[]) => ids.map((id) => directory.roles.find((r) => r.roleId === id)?.name ?? `Role ${id}`);
@@ -89,13 +94,19 @@ export function ViewConfigurationDrawer({ report, dict, distribution, directory,
               <Field label="Reads from">{summary.source}</Field>
               <Field label="Columns">{summary.columns.join(', ')}</Field>
               <Field label="Filters">{summary.filters.length ? <ul className="list-disc pl-5">{summary.filters.map((f, i) => <li key={i}>{f}</li>)}</ul> : 'None'}</Field>
-              {summary.summary.length > 0 && <Field label={SUMMARIZE_LABEL}><ul className="list-disc pl-5">{summary.summary.map((f, i) => <li key={i}>{f}</li>)}</ul></Field>}
+              {summary.summary.length > 0 && <Field label={SUMMARIZE_SECTION}><ul className="list-disc pl-5">{summary.summary.map((f, i) => <li key={i}>{f}</li>)}</ul></Field>}
               {summary.sort.length > 0 && <Field label="Sorted by">{summary.sort.join(', ')}</Field>}
               {summary.options.length > 0 && <Field label="Options">{summary.options.join(', ')}</Field>}
             </dl>
           ) : (
             <Empty>This is an SQL report. Its query is below.</Empty>
           )}
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-600">Saved views</p>
+            <ul className="mt-1 space-y-1">
+              {views.map((v) => <li key={v.id} className="flex items-baseline justify-between gap-3"><span className="font-medium">{v.name}</span><span className="text-gray-700">{v.kind}</span></li>)}
+            </ul>
+          </div>
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-600">SQL</p>
             <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded border border-gray-200 bg-gray-50 p-3 font-mono text-[12px] leading-relaxed text-gray-900">{sql ?? 'Not available.'}</pre>

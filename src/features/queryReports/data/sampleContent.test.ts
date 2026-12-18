@@ -24,8 +24,8 @@ function compile(def: { visual?: never } | { visual?: unknown; sqlText?: string;
 }
 
 describe('sample reports', () => {
-  it('has 10 reports across Data Exchange and System with the required variety', () => {
-    expect(SAMPLE_REPORTS).toHaveLength(13);
+  it('has 16 reports across Data Exchange and System with the required variety', () => {
+    expect(SAMPLE_REPORTS).toHaveLength(16);
     expect(new Set(SAMPLE_REPORTS.map((r) => r.module))).toEqual(new Set(['DataExchange', 'System']));
     expect(SAMPLE_REPORTS.some((r) => r.mode === 'SQL')).toBe(true);
     expect(SAMPLE_REPORTS.some((r) => r.schedule)).toBe(true);

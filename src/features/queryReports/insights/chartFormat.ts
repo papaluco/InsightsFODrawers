@@ -3,7 +3,9 @@
 import { columnKind, schoolYearLabel, type ColumnInfo, type DateBucket, type WidgetDef } from '../engine/widget';
 
 /** Insights palette: indigo first (the product color), then distinct, colour-blind-safer hues. */
-export const SERIES_COLORS = ['#4F46E5', '#0EA5E9', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#14B8A6', '#F97316', '#64748B', '#EC4899'];
+// Prompt 4 item 27: every colour is at least 3:1 against white (WCAG 1.4.11), checked in chartFormat.test.ts. Legend text is dark gray; the colour is only in the swatch.
+export const SERIES_COLORS = ['#4F46E5', '#0284C7', '#059669', '#B45309', '#DC2626', '#7C3AED', '#0F766E', '#C2410C', '#64748B', '#BE185D'];
+export const CHART_TEXT = '#334155';
 export const seriesColor = (i: number) => SERIES_COLORS[i % SERIES_COLORS.length];
 
 

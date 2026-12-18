@@ -36,16 +36,25 @@ describe('Query Reports permissions (feature-notes permission model)', () => {
     expect(canDeleteReport(viewer, report(currentUser(viewer).userId))).toBe(false);
   });
 
-  it('Create (District Editor) edits and deletes only their own Visual reports, never SQL mode', () => {
+  it('District Editor holds Create and Edit: edits any district report and uses SQL mode; deletes only their own (Prompt 4 item 34)', () => {
     const mine = report(currentUser(editor).userId);
     const theirs = report(101003);
     expect(canCreateReports(editor)).toBe(true);
     expect(canEditReport(editor, mine)).toBe(true);
+    expect(canEditReport(editor, theirs)).toBe(true);
+    expect(canEditReport(editor, report(101003, 'SQL'))).toBe(true);
+    expect(canDistributeReport(editor, theirs)).toBe(true);
+    expect(canUseSqlMode(editor)).toBe(true);
     expect(canDeleteReport(editor, mine)).toBe(true);
-    expect(canEditReport(editor, theirs)).toBe(false);
     expect(canDeleteReport(editor, theirs)).toBe(false);
-    expect(canUseSqlMode(editor)).toBe(false);
-    expect(canEditReport(editor, report(currentUser(editor).userId, 'SQL'))).toBe(false);
+    expect(canEditReport(editor, report(102002, 'Visual', [102]))).toBe(false); // another district
+  });
+
+  it('Create alone (no Edit) edits and deletes only reports the user owns, Visual only', () => {
+    const createOnly = { ...editor, persona: { ...editor.persona, permissions: { view: true, create: true, edit: false, delete: false } } };
+    expect(canEditReport(createOnly, report(currentUser(createOnly).userId))).toBe(true);
+    expect(canEditReport(createOnly, report(101003))).toBe(false);
+    expect(canUseSqlMode(createOnly)).toBe(false);
   });
 
   it('Edit (District IT) changes anyone\'s report in the district and uses SQL mode', () => {
@@ -106,7 +115,9 @@ describe('Distribute and the list actions (PO answers, Prompt 2b)', () => {
   it('Distribute needs Edit, or ownership with Create', () => {
     expect(canDistributeReport(it101, others)).toBe(true); // Edit
     expect(canDistributeReport(editor, owned)).toBe(true); // owner with Create
-    expect(canDistributeReport(editor, others)).toBe(false); // Create alone doesn't reach other people's reports
+    expect(canDistributeReport(editor, others)).toBe(true); // the Editor role holds Edit too (Prompt 4 item 34)
+    const createOnly = { ...editor, persona: { ...editor.persona, permissions: { view: true, create: true, edit: false, delete: false } } };
+    expect(canDistributeReport(createOnly, others)).toBe(false); // Create alone doesn't reach other people's reports
     expect(canDistributeReport(viewer, owned)).toBe(false);
     expect(canDistributeReport(support, others)).toBe(true);
   });
@@ -117,7 +128,8 @@ describe('Distribute and the list actions (PO answers, Prompt 2b)', () => {
   it('View History needs only View; Distribute Now needs the right to distribute and a distribution', () => {
     expect(reportActions(viewer, owned, true)).toEqual(['run', 'viewConfiguration', 'viewHistory', 'recentRuns', 'emailNow']);
     expect(reportActions(editor, owned, true)).toContain('distributeNow');
-    expect(reportActions(editor, others, true)).not.toContain('distributeNow');
+    expect(reportActions(editor, others, true)).toContain('distributeNow');
+    expect(reportActions(editor, others, true)).not.toContain('delete'); // Delete stays owner-only or the Delete permission
     expect(reportActions(it101, others, false)).not.toContain('distributeNow');
     expect(reportActions(it101, others, true)).toEqual(expect.arrayContaining(['viewHistory', 'distributeNow', 'clone', 'delete']));
   });

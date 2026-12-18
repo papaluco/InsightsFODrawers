@@ -38,6 +38,18 @@ export type ParameterInput =
 export const DATE_SMART_CHOICES = SMART_PARAMETERS.filter((p) => p.meaning === 'Date').map((p) => ({ id: p.id, name: p.name }));
 export const SITE_TYPE_CHOICES = SMART_PARAMETERS.filter((p) => siteTypeCategoryFor(p.id) || p.id === 'AllSites').map((p) => ({ id: p.id, name: p.name }));
 
+/**
+ * Smart parameters switched off in SC Admin (A6 "Active: hidden from users when off") leave the choice lists. The lists are updated in
+ * place so every component that imported them sees the change on its next render. Saved reports that already use one keep working.
+ */
+export function applyInactiveSmartParameters(inactiveIds: string[]): void {
+  const off = new Set(inactiveIds);
+  DATE_SMART_CHOICES.length = 0;
+  DATE_SMART_CHOICES.push(...SMART_PARAMETERS.filter((p) => p.meaning === 'Date' && !off.has(p.id)).map((p) => ({ id: p.id, name: p.name })));
+  SITE_TYPE_CHOICES.length = 0;
+  SITE_TYPE_CHOICES.push(...SMART_PARAMETERS.filter((p) => (siteTypeCategoryFor(p.id) || p.id === 'AllSites') && !off.has(p.id)).map((p) => ({ id: p.id, name: p.name })));
+}
+
 export function defaultInput(def: ParameterDef): ParameterInput | undefined {
   if (!def.default) return undefined;
   if ('smart' in def.default) return { smart: def.default.smart };

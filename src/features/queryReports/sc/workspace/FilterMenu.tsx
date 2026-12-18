@@ -19,6 +19,7 @@ import {
   newParameterFor,
   operatorNeedsValue,
   operatorsFor,
+  parameterLabel,
   type ConditionRef,
 } from '../../workspace/model';
 import { ScCheckbox, ScSelect, ScTextField, ScToggle } from '../ui/ScForm';
@@ -160,7 +161,7 @@ export function FilterMenu({ def, dict, params, panel, editing, readOnly, loadOp
       const base = existingParam ?? newParameterFor(pLabel.trim(), selected.meaning ?? null, taken);
       param = {
         ...base,
-        label: pLabel.trim(),
+        label: parameterLabel(pLabel, selected.label, existingParam?.type ?? (paramKind === 'text' || paramKind === 'number' ? paramKind : base.type)),
         type: existingParam?.type ?? (paramKind === 'text' || paramKind === 'number' ? paramKind : base.type),
         required: pRequired,
         default: pSmart ? { smart: pSmart } : pFixed.trim() ? { value: paramKind === 'number' ? Number(pFixed) : pFixed.trim() } : null,

@@ -12,7 +12,8 @@ import { DEMO_DISTRICTS } from '../access/personas';
 import { demoNow } from '../engine/demoClock';
 import { hasStudentPii } from '../engine/pii';
 import { stripPiiFields } from '../workspace/recipients';
-import { buildExportTable, exportFileName, FORMAT_INFO, FORMAT_LABEL, type ExportFormat } from '../engine/files';
+import { pivotToExportTable } from '../workspace/widgetData';
+import { buildExportTable, exportFileName, FORMAT_INFO, FORMAT_LABEL, toXlsx, type ExportFormat } from '../engine/files';
 import { DEFAULT_TEMPLATE_HTML, parametersUsedText, renderPdfChrome } from '../engine/pdfTemplate';
 import { newWidget, suggestChart, type WidgetDef } from '../engine/widget';
 import { getPdfSettings, type PdfSettings } from '../service/distributionService';
@@ -144,7 +145,10 @@ function Viewer({ report, dict, calendars, switches, onEdit, onToast }: {
 
   const reportTsql = runDraft.mode === 'Visual' ? generatedTsql(runDraft, dict, ctx).tsql : runDraft.sqlText.trim() || null;
   const chartRef = useRef<HTMLDivElement>(null);
+  const [viewRows, setViewRows] = useState<number | null>(null);
+  const [pivotExport, setPivotExport] = useState<Parameters<NonNullable<WidgetEnv['onPivot']>>[0]>(null);
   const env: WidgetEnv = {
+    onRowsUsed: setViewRows, onPivot: setPivotExport,
     dict, ctx, reportTsql, columns, timeZone, reports: [], canSaveView: false,
     withheld: piiPlan.withheld, saveBlockedReason: 'Open the report in Queriosity to add views.', onOpenReport: (id) => onEdit(id),
   };
@@ -166,7 +170,9 @@ function Viewer({ report, dict, calendars, switches, onEdit, onToast }: {
     runDateTime: formatDateTimeUS(run.asOf ?? now, timeZone), containsPii: !!run.compiled?.containsPii, studentPii: hasStudentPii(run.compiled?.outputs ?? []),
   }), [pdfSettings, districtName, report.name, parametersUsed, run.asOf, run.compiled, timeZone, now]);
   const chartOpen = activeTab === 'chart' || (!!viewWidget && viewWidget.type !== 'pivot');
+  const pivotOpen = activeTab === 'pivot' || viewWidget?.type === 'pivot';
   const items: Array<ActionMenuItem<string>> = [
+    ...(pivotOpen && pivotExport ? [{ id: 'pivot-excel', label: 'Pivot as Excel' }] : []),
     ...(table ? [{ id: 'excel', label: FORMAT_LABEL.EXCEL }, { id: 'csv', label: FORMAT_LABEL.CSV }, { id: 'tab', label: FORMAT_LABEL['TAB-DELIMITED'] }, { id: 'pipe', label: FORMAT_LABEL['PIPED-DELIMITED'] }, { id: 'pdf', label: FORMAT_LABEL.PDF }] : []),
     ...(chartOpen ? [{ id: 'chart-png', label: 'Chart as image (PNG)' }, { id: 'chart-pdf', label: 'Chart as PDF' }] : []),
   ];
@@ -174,6 +180,12 @@ function Viewer({ report, dict, calendars, switches, onEdit, onToast }: {
   const exportAs = async (id: string) => {
     try {
       const at = demoNow();
+      if (id === 'pivot-excel') {
+        if (!pivotExport) return;
+        const name = exportFileName({ reportName: `${pivotExport.title || report.name} pivot`, format: 'EXCEL', now: at });
+        downloadBytes(name, FORMAT_INFO.EXCEL.mime, toXlsx(pivotToExportTable(pivotExport.data, pivotExport.format, pivotExport.valueLabel), 'Pivot', true));
+        return onToast(`Downloaded ${name}.`, 'success');
+      }
       if (id === 'chart-png' || id === 'chart-pdf') {
         const el = chartRef.current;
         if (!el || !canExportChart(el)) return onToast("There's no chart to export yet. A table view has no picture: export its data instead.");
@@ -223,7 +235,7 @@ function Viewer({ report, dict, calendars, switches, onEdit, onToast }: {
       </div>
       <ResultsPanel
         run={run} formats={formats} timeZone={timeZone} viewSql={null} dict={dict} tables={[]} audience={{ audience: ctx.audience, piiViewer: ctx.piiViewer }}
-        hasContent missingRequired={missing.length > 0} tabs={tabs} tab={activeTab} onTab={setTab} panel={panel} look="insights"
+        hasContent missingRequired={missing.length > 0} tabs={tabs} tab={activeTab} onTab={setTab} panel={panel} look="insights" viewRows={viewRows}
         exportItems={items} onExport={(id) => void exportAs(id)} onCopied={() => undefined}
       />
     </div>

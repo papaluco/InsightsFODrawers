@@ -50,7 +50,7 @@ export function ChartSettingsPanel({ widget, columns, suggestion, onChange, repo
     const f = aggregate === 'COUNT' || aggregate === 'COUNT_DISTINCT' ? field : field ?? numberCols[0]?.name;
     const label = aggregate === 'COUNT' && !f ? 'Rows' : `${AGGREGATES.find((a) => a.id === aggregate)?.label} of ${f}`;
     const spec = { field: f, aggregate, label: aggregate === 'COUNT' && !f ? 'Rows' : f && aggregate === 'SUM' ? f : label };
-    if (widget.type === 'map') setMap({ map: { zipField: m.map?.zipField ?? '', value: spec } });
+    if (widget.type === 'map') setMap({ map: { ...m.map, zipField: m.map?.zipField ?? '', value: spec } });
     else setMap({ y: spec });
   };
 
@@ -118,8 +118,14 @@ export function ChartSettingsPanel({ widget, columns, suggestion, onChange, repo
       {widget.type === 'map' && (
         <Section title="ZIP code">
           <Field label="ZIP field" hint="Uses the prototype's ZIP lookup for coordinates.">
-            <select className={inputCls} value={m.map?.zipField ?? ''} onChange={(e) => setMap({ map: { zipField: e.target.value, value: m.map?.value ?? { aggregate: 'COUNT', label: 'Rows' } } })}>
+            <select className={inputCls} value={m.map?.zipField ?? ''} onChange={(e) => setMap({ map: { ...m.map, zipField: e.target.value, value: m.map?.value ?? { aggregate: 'COUNT', label: 'Rows' } } })}>
               <option value="">Choose a field…</option>
+              {columns.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Name in the tooltip" hint="Shown with the ZIP and the value when you hover a bubble.">
+            <select className={inputCls} value={m.map?.labelField ?? ''} onChange={(e) => setMap({ map: { zipField: m.map?.zipField ?? '', value: m.map?.value ?? { aggregate: 'COUNT', label: 'Rows' }, labelField: e.target.value || undefined } })}>
+              <option value="">Automatic (District or Name column)</option>
               {columns.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
             </select>
           </Field>

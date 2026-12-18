@@ -15,6 +15,7 @@ export const QR_ROUTES = {
 export const ADMIN_TABS: Array<{ id: AdminTab; label: string }> = [
   { id: 'dictionary', label: 'Data Dictionary' },
   { id: 'health', label: 'Health' },
+  { id: 'run-log', label: 'Run log' },
   { id: 'templates', label: 'Templates' },
   { id: 'smart-parameters', label: 'Smart parameters' },
   { id: 'pdf-template', label: 'PDF template' },

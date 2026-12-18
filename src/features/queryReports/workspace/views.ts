@@ -77,3 +77,12 @@ export const renameView = (views: ReportView[], id: string, name: string): Repor
 
 /** A stable text of the views, for "Unsaved changes". */
 export const viewsSnapshot = (views: ReportView[]): string => JSON.stringify(views);
+
+/** Saved views as "name, type" for View Configuration (Prompt 4 item 28). `withWidgets` is false in SchoolCafe (no Chart or Pivot there). */
+export function describeViews(views: ReportView[], withWidgets: boolean): Array<{ id: string; name: string; kind: string }> {
+  const list = views.length ? views : [TABLE_VIEW];
+  const KIND: Record<string, string> = { card: 'Number card', bar: 'Bar chart', line: 'Line chart', table: 'Chart table', map: 'Map', pivot: 'Pivot' };
+  return list
+    .filter((v) => withWidgets || v.type !== 'widget')
+    .map((v) => ({ id: v.id, name: v.name, kind: v.type === 'table' ? 'Table' : v.type === 'print' ? 'Print' : KIND[v.widget?.type ?? ''] ?? 'Chart' }));
+}

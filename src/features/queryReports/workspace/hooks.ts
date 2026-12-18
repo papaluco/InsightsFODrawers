@@ -22,20 +22,34 @@ export function loadDictionaryOnce(): ReturnType<typeof loadDictionary> {
   return dictionaryPromise;
 }
 
+/**
+ * A rule saved in SC Admin takes effect on the next run, without a redeploy (brief: Data Dictionary): the cached dictionary is dropped,
+ * and every open workspace reloads it.
+ */
+export function invalidateDictionary(): void {
+  dictionaryPromise = null;
+  window.dispatchEvent(new Event('qr-dictionary-changed'));
+}
+
 export function useDictionary(): { dict: Dictionary | null; calendars: DistrictCalendar[]; error: string | null } {
   const [state, setState] = useState<{ dict: Dictionary | null; calendars: DistrictCalendar[]; error: string | null }>({ dict: null, calendars: [], error: null });
   useEffect(() => {
-    dictionaryPromise ??= loadDictionary();
     let alive = true;
-    dictionaryPromise.then(
-      (d) => alive && setState({ dict: d.dictionary, calendars: d.calendars, error: null }),
-      (e) => {
-        dictionaryPromise = null;
-        if (alive) setState({ dict: null, calendars: [], error: (e as Error).message });
-      },
-    );
+    const load = () => {
+      dictionaryPromise ??= loadDictionary();
+      dictionaryPromise.then(
+        (d) => alive && setState({ dict: d.dictionary, calendars: d.calendars, error: null }),
+        (e) => {
+          dictionaryPromise = null;
+          if (alive) setState({ dict: null, calendars: [], error: (e as Error).message });
+        },
+      );
+    };
+    load();
+    window.addEventListener('qr-dictionary-changed', load);
     return () => {
       alive = false;
+      window.removeEventListener('qr-dictionary-changed', load);
     };
   }, []);
   return state;

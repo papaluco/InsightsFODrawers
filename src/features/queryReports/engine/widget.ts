@@ -60,7 +60,8 @@ export interface WidgetMapping {
   x?: { field: string; bucket?: DateBucket };
   y?: ValueSpec;
   series?: { field: string };
-  map?: { zipField: string; value: ValueSpec };
+  /** `labelField`: the report column that names each bubble in the tooltip (Prompt 4 item 32); blank = the first District or Name column. */
+  map?: { zipField: string; value: ValueSpec; labelField?: string };
   pivot?: { rows: string[]; columns: string | null; values: ValueSpec; totals: boolean };
 }
 
@@ -210,6 +211,11 @@ export function groupedSql({ reportTsql, widget, columns }: BuildInput): string 
   );
 }
 
+/** How many report rows a view used (Prompt 4 item 26): the report's rows that pass the view's own filters, counted in SQL. */
+export function usedRowsSql({ reportTsql, widget }: Pick<BuildInput, 'reportTsql' | 'widget'>): string {
+  return `SELECT COUNT(*) AS ${br('n')} FROM (${wrapReportSql(reportTsql)}) AS q${whereSql(widget.filters)}`;
+}
+
 /** Number card: a single aggregate over the whole result. */
 export function cardSql({ reportTsql, widget }: BuildInput): string {
   const y = widget.mapping.y;
@@ -217,11 +223,20 @@ export function cardSql({ reportTsql, widget }: BuildInput): string {
   return `SELECT ${aggregateSql(y)} AS ${br('y')} FROM (${wrapReportSql(reportTsql)}) AS q${whereSql(widget.filters)}`;
 }
 
+/** The column that names a bubble: the chosen one, else the first District or Name column that isn't the ZIP. */
+export function mapLabelField(widget: WidgetDef, columns: ColumnInfo[]): string | null {
+  const m = widget.mapping.map;
+  if (!m) return null;
+  if (m.labelField) return columns.some((c) => c.name === m.labelField) ? m.labelField : null;
+  return columns.find((c) => c.name !== m.zipField && columnKind(c) === 'text' && /district|name/i.test(c.name))?.name ?? null;
+}
+
 /** Map: one value per ZIP code (the coordinates come from the ZIP lookup). */
-export function mapSql({ reportTsql, widget }: BuildInput): string {
+export function mapSql({ reportTsql, widget, columns }: BuildInput): string {
   const m = widget.mapping.map;
   if (!m) throw new Error('Choose the ZIP field and a value.');
-  return `SELECT ${col(m.zipField)} AS ${br('zip')}, ${aggregateSql(m.value)} AS ${br('y')} FROM (${wrapReportSql(reportTsql)}) AS q${whereSql(widget.filters)} GROUP BY ${col(m.zipField)}`;
+  const label = mapLabelField(widget, columns);
+  return `SELECT ${col(m.zipField)} AS ${br('zip')}${label ? `, MIN(${col(label)}) AS ${br('label')}` : ''}, ${aggregateSql(m.value)} AS ${br('y')} FROM (${wrapReportSql(reportTsql)}) AS q${whereSql(widget.filters)} GROUP BY ${col(m.zipField)}`;
 }
 
 export interface PivotSql {

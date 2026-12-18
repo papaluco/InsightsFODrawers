@@ -33,13 +33,13 @@ function Bubbles({ points, radius, color, format, valueLabel, onSelect, onHover 
             cx={xy[0]} cy={xy[1]} r={radius(p.value)} fill={color} fillOpacity={0.45} stroke={color} strokeWidth={1.5}
             tabIndex={0}
             role="button"
-            aria-label={`${p.city}, ${p.state} ${p.zip}: ${formatNumber(p.value, format)}`}
+            aria-label={`${p.label ? `${p.label}, ` : ''}${p.city}, ${p.state} ${p.zip}: ${formatNumber(p.value, format)}`}
             onMouseEnter={() => onHover(p)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(p)} onBlur={() => onHover(null)}
             onClick={() => onSelect?.(p)}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect?.(p); } }}
             style={{ cursor: onSelect ? 'pointer' : 'default' }}
           >
-            <title>{`${p.city}, ${p.state} ${p.zip}: ${valueLabel} ${formatNumber(p.value, format)}`}</title>
+            <title>{`${p.label ? `${p.label} · ` : ''}${p.city}, ${p.state} ${p.zip}: ${valueLabel} ${formatNumber(p.value, format)}`}</title>
           </circle>
         );
       })}
@@ -72,10 +72,20 @@ export function MapView({ points, missing, format, color = '#4F46E5', valueLabel
       </div>
       {hover && (
         <div className="pointer-events-none absolute left-4 top-4 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] shadow-lg">
-          <p className="font-semibold text-slate-900">{hover.city}, {hover.state} {hover.zip}</p>
+          {hover.label && <p className="font-semibold text-slate-900">{hover.label}</p>}
+          <p className={hover.label ? 'text-slate-700' : 'font-semibold text-slate-900'}>ZIP {hover.zip} · {hover.city}, {hover.state}</p>
           <p className="text-slate-600">{valueLabel}: <span className="font-semibold text-slate-900">{formatNumber(hover.value, format)}</span></p>
         </div>
       )}
+      <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-2 text-[12px] text-slate-700" aria-label="Bubble size legend">
+        <span className="font-semibold">Bubble size: {valueLabel}</span>
+        {[0.25, 0.5, 1].map((f) => (
+          <span key={f} className="flex items-end gap-1.5">
+            <svg width={radius(max * f) * 2 + 2} height={radius(max * f) * 2 + 2} aria-hidden><circle cx={radius(max * f) + 1} cy={radius(max * f) + 1} r={radius(max * f)} fill={color} fillOpacity={0.45} stroke={color} strokeWidth={1.5} /></svg>
+            {formatNumber(max * f, format)}
+          </span>
+        ))}
+      </div>
       {missing > 0 && <p className="mt-2 text-[12px] text-slate-600">{missing} {missing === 1 ? 'ZIP code has' : 'ZIP codes have'} no coordinates in the prototype's ZIP lookup and {missing === 1 ? 'is' : 'are'} not shown.</p>}
     </div>
   );

@@ -2,12 +2,12 @@
 // view). A tab holds the settings panel on the right and the drawing on the left. Data comes from engine/widget.ts SQL run through
 // the compiler; drill-down opens the rows behind a click, goes down a path, or opens another report.
 
-import { forwardRef, useCallback, useMemo, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, Loader2 } from 'lucide-react';
 import type { Dictionary } from '../engine/dictionary';
 import type { QueryContext } from '../engine/types';
 import { drillRowsSql, widgetProblem, type ColumnInfo, type Suggestion, type WidgetDef } from '../engine/widget';
-import { runWidgetSql, liveDeps, loadCard, loadGrouped, loadMap, loadPivot, type RunDeps } from '../workspace/widgetData';
+import { runWidgetSql, liveDeps, loadCard, loadGrouped, loadMap, loadPivot, type PivotData, type RunDeps } from '../workspace/widgetData';
 import { ChartCanvas, type ChartData, type DrillClick } from './ChartCanvas';
 import { xIsDate, xLabel } from './chartFormat';
 import { ChartSettingsPanel } from './ChartSettingsPanel';
@@ -15,6 +15,18 @@ import { DrillDrawer } from './DrillDrawer';
 import { PivotSettingsPanel } from './PivotSettingsPanel';
 import { PivotView } from './PivotView';
 import { useAsync } from './useWidgetData';
+import { usedRowsSql, type NumberFormatId } from '../engine/widget';
+
+/** Counts the report rows a view used and tells the header. */
+function useRowsUsed(env: WidgetEnv, widget: WidgetDef, enabled: boolean) {
+  const deps = env.deps ?? liveDeps;
+  const key = enabled && env.reportTsql ? JSON.stringify(['rows', widget.filters, env.reportTsql, ctxKey(env.ctx)]) : null;
+  const state = useAsync<number>(key, async () => Number((await runWidgetSql(usedRowsSql({ reportTsql: env.reportTsql!, widget }), env.dict, env.ctx, deps, 1)).rows[0]?.n ?? 0), 0);
+  const n = state.status === 'ready' ? state.data : null;
+  const report = env.onRowsUsed;
+  useEffect(() => { report?.(n); }, [n, report]);
+  useEffect(() => () => report?.(null), [report]);
+}
 
 /** What both tabs need from the page. */
 export interface WidgetEnv {
@@ -32,6 +44,10 @@ export interface WidgetEnv {
   deps?: RunDeps;
   /** Output columns left out because the viewer has no PII access ('all': the whole report needs PII). Prompt 3b answers. */
   withheld?: readonly string[] | 'all';
+  /** Told how many report rows the open view used, so the results header can show it (Prompt 4 item 26). */
+  onRowsUsed?: (n: number | null) => void;
+  /** Told the open pivot's data, so Export can offer "Pivot as Excel" (Prompt 4 item 33). */
+  onPivot?: (p: { data: PivotData; format: NumberFormatId; valueLabel: string; title?: string } | null) => void;
 }
 
 const ctxKey = (c: QueryContext) => `${c.audience}|${c.piiViewer}|${c.regionIds.join(',')}|${JSON.stringify(c.parameters ?? {})}`;
@@ -67,6 +83,7 @@ export const ChartTab = forwardRef<HTMLDivElement, ChartTabProps>(function Chart
 
   const problem = env.reportTsql ? widgetProblem(effective, env.columns, env.withheld) : 'Run the report, then set up a chart.';
   const key = !problem && env.reportTsql ? JSON.stringify([effective, env.reportTsql, ctxKey(env.ctx)]) : null;
+  useRowsUsed(env, effective, !problem);
   const state = useAsync<ChartData>(key, async () => {
     const i = { reportTsql: env.reportTsql!, widget: effective, columns: env.columns, dict: env.dict, ctx: env.ctx };
     if (effective.type === 'card') return { kind: 'card', value: (await loadCard(i, deps)).value };
@@ -130,7 +147,12 @@ export function PivotTab({ env, widget, onWidget, editingView, onSaveAsView }: P
   const deps = env.deps ?? liveDeps;
   const problem = env.reportTsql ? widgetProblem(widget, env.columns, env.withheld) : 'Run the report, then set up a pivot.';
   const key = !problem && env.reportTsql ? JSON.stringify([widget, env.reportTsql, ctxKey(env.ctx)]) : null;
+  useRowsUsed(env, widget, !problem);
   const state = useAsync(key, () => loadPivot({ reportTsql: env.reportTsql!, widget, columns: env.columns, dict: env.dict, ctx: env.ctx }, deps));
+  const ready = state.status === 'ready' ? state.data : null;
+  const report = env.onPivot;
+  useEffect(() => { report?.(ready ? { data: ready, format: widget.format.numberFormat, valueLabel: widget.mapping.pivot?.values.label ?? 'Value', title: widget.format.title } : null); }, [ready, report, widget.format.numberFormat, widget.format.title, widget.mapping.pivot?.values.label]);
+  useEffect(() => () => report?.(null), [report]);
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[1fr_340px]">
       <div className="min-w-0">

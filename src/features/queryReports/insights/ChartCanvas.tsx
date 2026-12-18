@@ -99,8 +99,8 @@ export const ChartCanvas = forwardRef<HTMLDivElement, Props>(function ChartCanva
   const axes = (
     <>
       <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-      <XAxis dataKey="xLabel" tick={{ fontSize: 12, fill: '#475569' }} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval="preserveStartEnd" />
-      <YAxis tick={{ fontSize: 12, fill: '#475569' }} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => formatNumber(v, fmt)} />
+      <XAxis dataKey="xLabel" tick={{ fontSize: 12, fill: '#334155' }} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval="preserveStartEnd" />
+      <YAxis tick={{ fontSize: 12, fill: '#334155' }} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => formatNumber(v, fmt)} />
       <Tooltip formatter={(v: number, name: string) => [formatNumber(v, fmt), name === 'y' ? yName : name]} labelStyle={{ fontWeight: 600 }} />
       {widget.format.showLegend && keys.length > 1 && <Legend iconType="square" formatter={(v: string) => <span style={{ color: '#334155', fontSize: 13 }}>{v}</span>} />}
     </>

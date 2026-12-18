@@ -39,7 +39,7 @@ export interface Persona {
   description: string;
 }
 
-export type AdminTab = 'dictionary' | 'health' | 'templates' | 'smart-parameters' | 'pdf-template' | 'global-dashboards';
+export type AdminTab = 'dictionary' | 'health' | 'run-log' | 'templates' | 'smart-parameters' | 'pdf-template' | 'global-dashboards';
 
 export const PERSONAS: Persona[] = [
   {
@@ -62,7 +62,8 @@ export const PERSONAS: Persona[] = [
     id: 'district-editor',
     label: 'District Editor',
     kind: 'district',
-    permissions: { view: true, create: true, edit: false, delete: false },
+    // Prompt 4 item 34: Edit comes from the role's permissions, and SQL mode is part of Edit (no separate SQL permission).
+    permissions: { view: true, create: true, edit: true, delete: false },
     piiViewerDefault: false,
     users: {
       101: { userId: 101002, name: 'Jordan Brightwater' },
@@ -72,7 +73,7 @@ export const PERSONAS: Persona[] = [
     adminTabs: [],
     dictionaryAccess: 'none',
     districtAdmin: false,
-    description: 'Builds and saves Visual reports; edits and deletes their own; no SQL mode.',
+    description: 'Builds and saves reports; edits any district report and uses SQL mode; deletes only their own.',
   },
   {
     id: 'district-it',
@@ -97,7 +98,7 @@ export const PERSONAS: Persona[] = [
     permissions: { view: true, create: true, edit: true, delete: true },
     piiViewerDefault: true,
     users: { userId: 1001, name: 'Dana Kettering' },
-    adminTabs: ['dictionary', 'health', 'templates', 'global-dashboards'],
+    adminTabs: ['dictionary', 'health', 'run-log', 'templates', 'global-dashboards'],
     dictionaryAccess: 'read',
     districtAdmin: false,
     description: 'All four permissions in every district; publishes templates; Data Dictionary read-only.',
@@ -109,7 +110,7 @@ export const PERSONAS: Persona[] = [
     permissions: { view: true, create: true, edit: true, delete: true },
     piiViewerDefault: true,
     users: { userId: 1002, name: 'Alex Lockridge' },
-    adminTabs: ['dictionary', 'health', 'smart-parameters', 'pdf-template', 'global-dashboards'],
+    adminTabs: ['dictionary', 'health', 'run-log', 'smart-parameters', 'pdf-template', 'global-dashboards'],
     dictionaryAccess: 'all',
     districtAdmin: false,
     description: 'Owns the Data Dictionary (all modules), smart parameters and the PDF template layout.',
