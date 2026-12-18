@@ -165,4 +165,4 @@ export const MOCK_SYSTEM_SETTINGS: SystemSetting[] = [
   },
 ];
 
-export const MOCK_MODULES = ['AI', 'Insights', 'Menu Analysis', 'Reports', 'System'];
+export const MOCK_MODULES = ['AI', 'Insights', 'Menu Analysis', 'Queriosity', 'Reports', 'System'];

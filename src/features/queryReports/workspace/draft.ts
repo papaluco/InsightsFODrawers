@@ -16,6 +16,7 @@ import type { CompileResult, QueryContext } from '../engine/types';
 import { compileVisual, visualToTsql, type VisualDefinition } from '../engine/visual';
 import type { ReportMode, ReportModule, SaveReportInput, SavedReport } from '../service/reportsService';
 import { emptyVisual, syncParameters } from './model';
+import { ensureViews, viewsSnapshot, type ReportView } from './views';
 
 export interface Draft {
   name: string;
@@ -30,12 +31,15 @@ export interface Draft {
   /** Global users: the districts the query runs against (and a new report is saved for). */
   regionIds: number[];
   allDistricts: boolean;
+  /** Table, Print and (in Insights) chart and pivot views. */
+  views: ReportView[];
+  defaultViewId: string;
 }
 
 export function newDraft(regionId: number): Draft {
   return {
     name: '', description: '', ownerUserId: null, module: null, mode: 'Visual', visual: emptyVisual(), sqlText: '',
-    parameters: [], templateOrigin: null, regionIds: [regionId], allDistricts: false,
+    parameters: [], templateOrigin: null, regionIds: [regionId], allDistricts: false, views: ensureViews([]), defaultViewId: 'v1',
   };
 }
 
@@ -52,12 +56,14 @@ export function draftFromReport(r: SavedReport, regionId: number): Draft {
     templateOrigin: r.templateOrigin,
     regionIds: r.regionIds.length ? r.regionIds : [regionId],
     allDistricts: r.scopeLevel === 'Global' && r.regionIds.length === 0,
+    views: ensureViews(r.views),
+    defaultViewId: r.defaultViewId || 'v1',
   };
 }
 
 /** What counts as a change for "Unsaved changes": everything that is saved with the report. */
 export const snapshot = (d: Draft): string =>
-  JSON.stringify([d.name, d.description, d.ownerUserId, d.module, d.mode, d.mode === 'Visual' ? d.visual : d.sqlText, d.parameters]);
+  JSON.stringify([d.name, d.description, d.ownerUserId, d.module, d.mode, d.mode === 'Visual' ? d.visual : d.sqlText, d.parameters, viewsSnapshot(d.views), d.defaultViewId]);
 
 /** Parameters a draft needs: those its filters use (Visual) or its @placeholders name (SQL). */
 export function effectiveParameters(d: Draft): ParameterDef[] {
@@ -100,7 +106,8 @@ export function toSqlMode(d: Draft, tsql: string): Draft {
 
 /** Changing the module clears the configuration (after a warning). */
 export function clearConfiguration(d: Draft, module: ReportModule): Draft {
-  return { ...d, module, visual: emptyVisual(), sqlText: '', parameters: [] };
+  // The views point at the old columns, so they go with the configuration (except Table).
+  return { ...d, module, visual: emptyVisual(), sqlText: '', parameters: [], views: ensureViews([]), defaultViewId: 'v1' };
 }
 
 export function savePayload(d: Draft, compiled: Pick<CompileResult, 'dependencies'>, existing: SavedReport | null): SaveReportInput {

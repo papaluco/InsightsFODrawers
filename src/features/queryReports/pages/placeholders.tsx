@@ -1,13 +1,10 @@
 // Placeholder pages for every Query Reports route (Prompt 1). Each names the prompt that builds it.
 
 import { Navigate, useParams } from 'react-router-dom';
-import { Telescope } from 'lucide-react';
-import { ToastProvider } from '../../../components/Common/prototype/Toast';
 import { canOpenAdminTab, canOpenScAdmin } from '../access/access';
-import { DEMO_DISTRICTS, type AdminTab } from '../access/personas';
-import { PrototypeBar } from '../components/PrototypeBar';
+import type { AdminTab } from '../access/personas';
 import { ComingSoon, ScPageHeader } from '../sc/ui/ScUi';
-import { useQueriositySettings, useViewer } from '../store/prototypeStore';
+import { useViewer } from '../store/prototypeStore';
 import { ADMIN_TABS, QR_ROUTES } from '../routes';
 
 // --- SC Admin (A1–A7, D2–D4) ---------------------------------------------------------------------
@@ -39,44 +36,7 @@ export function ScAdminPage() {
   );
 }
 
-// --- Insights: Queriosity (Q1–Q4) ---------------------------------------------------------------
-export function QueriosityPage() {
-  const { id } = useParams();
-  const viewer = useViewer();
-  const settings = useQueriositySettings();
-  const district = DEMO_DISTRICTS.find((d) => d.regionId === viewer.regionId)?.name ?? '';
-  return (
-    <ToastProvider>
-    <div className="min-h-full">
-      <PrototypeBar />
-      <header className="mb-6">
-        <h1 className="flex items-center gap-3 text-3xl font-bold tracking-tight text-gray-900">
-          <Telescope className="text-primary" size={28} aria-hidden /> Queriosity
-        </h1>
-        <p className="mt-1 text-gray-500">{id ? `Query ${id}` : 'Untitled query'}</p>
-      </header>
-      <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center shadow-sm">
-        {settings.show_queriosity ? (
-          <>
-            <p className="text-[12px] font-semibold uppercase tracking-widest text-primary">Coming in Prompt 3</p>
-            <h2 className="mt-2 text-lg font-semibold text-gray-900">Query page</h2>
-            <p className="mx-auto mt-2 max-w-xl text-sm text-gray-600">
-              The full builder with Table, Chart and Pivot (each following the district&apos;s switches) and Print, plus the Open panel.
-            </p>
-          </>
-        ) : (
-          <>
-            <h2 className="text-lg font-semibold text-gray-900">Queriosity is off for {district}</h2>
-            <p className="mx-auto mt-2 max-w-xl text-sm text-gray-600">
-              CyberSoft turns it on in Settings → System Settings → Queriosity. Use the Show Queriosity switch in the prototype bar to try it.
-            </p>
-          </>
-        )}
-      </div>
-    </div>
-    </ToastProvider>
-  );
-}
+// --- Insights: Queriosity (Q1–Q4) is insights/QueriosityPage.tsx ----------------------------------------------------
 
 export function QueriosityIndexRedirect() {
   return <Navigate to={QR_ROUTES.queriosityNew} replace />;

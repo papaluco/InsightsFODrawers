@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { UnifiedReport } from '../../types/ReportTypes';
 import { DistributeNowButton } from './DistributeNowButton';
+import { QrMenu } from '../../features/queryReports/insights/QrDirectory';
+import { isQr } from '../../features/queryReports/insights/qrCache';
 import { EmailModal } from './EmailModal';
 import {
   ViewIcon,
@@ -17,7 +19,7 @@ interface Props {
   onDistributeReport: (report: UnifiedReport) => void; // Add this line
 }
 
-const ReportActionMenu: React.FC<Props> = ({ report, onViewHistory, onViewConfig, onDistributeReport }) => {
+const ReportActionMenuInner: React.FC<Props> = ({ report, onViewHistory, onViewConfig, onDistributeReport }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isEmailOpen, setIsEmailOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -111,5 +113,8 @@ const ReportActionMenu: React.FC<Props> = ({ report, onViewHistory, onViewConfig
     </>
   );
 };
+
+// A Query Report row has its own menu (Prompt 3, decision 94); every other type keeps this one.
+const ReportActionMenu: React.FC<Props> = (props) => (isQr(props.report) ? <QrMenu report={props.report} /> : <ReportActionMenuInner {...props} />);
 
 export default ReportActionMenu;

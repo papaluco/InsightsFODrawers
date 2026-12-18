@@ -26,8 +26,17 @@ interface Props {
   audience: PanelAudience;
   hasContent: boolean;
   missingRequired: boolean;
-  /** The Print tab's content (PrintPanel), built by the workspace. */
-  print: ReactNode;
+  /**
+   * Tabs of the results (default Table | Print). Insights adds Chart, Pivot and one tab per saved view (Prompt 3). The workspace
+   * owns which one is open and what each non-Table tab shows (`panel`); this component draws the Table tab itself.
+   */
+  tabs?: Array<{ id: string; label: string }>;
+  tab?: string;
+  onTab?: (id: string) => void;
+  /** Content of the open tab when it is not Table (Print layout, a chart, a pivot, a saved view). */
+  panel: ReactNode;
+  /** Insights draws the results as a rounded slate card with indigo tabs; SchoolCafé keeps its purple, squared look. */
+  look?: 'sc' | 'insights';
   /** Items of the Export menu; empty hides it until there is something to export. */
   exportItems: Array<ActionMenuItem<string>>;
   onExport: (id: string) => void;
@@ -35,13 +44,17 @@ interface Props {
 }
 
 const PAGE_SIZES = [25, 50, 100];
+const DEFAULT_TABS = [{ id: 'table', label: 'Table' }, { id: 'print', label: 'Print' }];
 
-export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, audience, hasContent, missingRequired, print, exportItems, onExport, onCopied }: Props) {
+export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, audience, hasContent, missingRequired, tabs = DEFAULT_TABS, tab: tabProp, onTab, panel, look = 'sc', exportItems, onExport, onCopied }: Props) {
   const [sort, setSort] = useState<{ col: string; dir: 'asc' | 'desc' } | null>(null);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(50);
   const [showSql, setShowSql] = useState(false);
-  const [tab, setTab] = useState<'table' | 'print'>('table');
+  const [ownTab, setOwnTab] = useState('table');
+  const tab = tabProp ?? ownTab;
+  const setTab = onTab ?? setOwnTab;
+  const insights = look === 'insights';
 
   const result = run.result;
   const cols = useMemo(() => (result?.columns ?? []).map((c) => ({ ...c, kind: cellKind(c.type) })), [result]);
@@ -70,21 +83,23 @@ export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, au
   const cutOff = result?.truncated;
 
   return (
-    <section aria-label="Results" className="rounded border border-gray-200 bg-white">
+    <section aria-label="Results" className={insights ? 'rounded-xl border border-slate-200 bg-white shadow-sm' : 'rounded border border-gray-200 bg-white'}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-gray-200 px-4">
         <div role="tablist" aria-label="Results view" className="flex">
-          {(['table', 'print'] as const).map((t) => (
+          {tabs.map((t) => (
             <button
-              key={t}
+              key={t.id}
               role="tab"
-              id={`results-tab-${t}`}
-              aria-selected={tab === t}
+              id={`results-tab-${t.id}`}
+              aria-selected={tab === t.id}
               aria-controls="results-tabpanel"
               type="button"
-              onClick={() => setTab(t)}
-              className={`-mb-px border-b-2 px-4 py-3 text-[14px] font-semibold uppercase tracking-wide ${tab === t ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-primary'}`}
+              onClick={() => setTab(t.id)}
+              className={insights
+                ? `-mb-px border-b-2 px-4 py-3 text-[14px] font-semibold ${tab === t.id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-indigo-600'}`
+                : `-mb-px border-b-2 px-4 py-3 text-[14px] font-semibold uppercase tracking-wide ${tab === t.id ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-primary'}`}
             >
-              {t === 'table' ? 'Table' : 'Print'}
+              {t.label}
             </button>
           ))}
         </div>
@@ -151,7 +166,7 @@ export function ResultsPanel({ run, formats, timeZone, viewSql, dict, tables, au
         </div>
       )}
 
-      {tab === 'print' && <div id="results-tabpanel" role="tabpanel" aria-labelledby="results-tab-print">{print}</div>}
+      {tab !== 'table' && <div id="results-tabpanel" role="tabpanel" aria-labelledby={`results-tab-${tab}`} className={insights ? 'bg-slate-50/60 p-4' : ''}>{panel}</div>}
 
       {tab === 'table' && result && (run.status === 'done' || run.status === 'running') && (
         <div id="results-tabpanel" role="tabpanel" aria-labelledby="results-tab-table">

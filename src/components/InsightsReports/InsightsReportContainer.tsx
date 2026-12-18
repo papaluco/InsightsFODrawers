@@ -9,6 +9,9 @@ import StarredReportsGrid from './StarredReportsGrid';
 import ReportSidebar from './ReportSidebar';
 import ReportFilters from './ReportFilters';
 import DownloadReadyBanner from './DownloadReadyBanner';
+import { QrHost } from '../../features/queryReports/insights/QrDirectory';
+import { QrActionsContext, isQr, type QrAction } from '../../features/queryReports/insights/qrCache';
+import { useViewer } from '../../features/queryReports/store/prototypeStore';
 
 const EIGHT_HOURS_MS = 8 * 60 * 60 * 1000;
 
@@ -26,6 +29,11 @@ const InsightsReportsContainer: React.FC = () => {
   const [selectedSource, setSelectedSource] = useState<ReportSource | 'All'>('All');
   const [selectedDataSource, setSelectedDataSource] = useState('All');
   
+  // Query Reports (Prompt 3, decision 94): their row actions open Query Reports drawers or Queriosity.
+  const viewer = useViewer();
+  const [qr, setQr] = useState<{ action: QrAction; reportId: string; name: string } | null>(null);
+  const qrAct = useCallback((report: UnifiedReport, action: QrAction) => setQr({ action, reportId: report.id, name: report.name }), []);
+
   // --- DRAWER STATES ---
   const [historyDrawer, setHistoryDrawer] = useState<{ 
     isOpen: boolean; 
@@ -73,10 +81,14 @@ const InsightsReportsContainer: React.FC = () => {
   const [dirItemsPerPage, setDirItemsPerPage] = useState(5);
 
   // Load data from service on mount
-  useEffect(() => {
+  // (reloads when the prototype bar changes who is using the app, since Query Reports follow the person)
+  const reloadReports = useCallback(() => {
     getReports().then(setReports);
     getReportHistory().then(setReportHistory);
   }, []);
+  useEffect(() => {
+    reloadReports();
+  }, [reloadReports, viewer]);
 
   // Reset paging on filter change
   useEffect(() => {
@@ -101,12 +113,14 @@ const InsightsReportsContainer: React.FC = () => {
   }, []);
 
   const openHistoryDrawer = useCallback((id: string | null = null, name: string | null = null) => {
+    const asQr = id ? reports.find((r) => r.id === id) : undefined;
+    if (asQr && isQr(asQr)) return setQr({ action: 'recentRuns', reportId: asQr.id, name: asQr.name });
     setHistoryDrawer({
       isOpen: true,
       reportId: id,
       reportName: name
     });
-  }, []);
+  }, [reports]);
 
   const closeHistoryDrawer = () => {
     setHistoryDrawer(prev => ({ ...prev, isOpen: false }));
@@ -129,6 +143,7 @@ const InsightsReportsContainer: React.FC = () => {
 
   const handleViewConfig = useCallback((reportId: string, historyItem?: ReportHistoryItem) => {
     const report = reports.find(r => r.id === reportId);
+    if (report && isQr(report)) return setQr({ action: 'viewConfiguration', reportId: report.id, name: report.name });
     if (report) {
       // For Download type, auto-resolve most recent history item if none provided
       let resolvedItem = historyItem ?? null;
@@ -161,6 +176,7 @@ const InsightsReportsContainer: React.FC = () => {
   };
 
   const openReportViewer = useCallback((report: UnifiedReport) => {
+    if (isQr(report)) return setQr({ action: 'run', reportId: report.id, name: report.name });
     setViewerDrawer({
       isOpen: true,
       report: report
@@ -182,7 +198,8 @@ const InsightsReportsContainer: React.FC = () => {
       const matchesSearch = report.name.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesModule = selectedModule === 'All' || report.module === selectedModule;
       const matchesSource = selectedSource === 'All' || report.sourceType === selectedSource;
-      const matchesDataSource = selectedDataSource === 'All' || report.dataSource === selectedDataSource;
+      // A Query Report's Data Source is "All" (it can read any source of its module), so it matches whichever source is chosen.
+      const matchesDataSource = selectedDataSource === 'All' || report.dataSource === selectedDataSource || isQr(report);
       return matchesSearch && matchesModule && matchesSource && matchesDataSource;
     });
 
@@ -213,6 +230,7 @@ const InsightsReportsContainer: React.FC = () => {
  
 
   return (
+    <QrActionsContext.Provider value={qrAct}>
     <div className=" max-w-[1600px] mx-auto px-4 pb-20">
       <ReportFilters
         searchTerm={searchTerm} setSearchTerm={setSearchTerm}
@@ -366,7 +384,10 @@ const InsightsReportsContainer: React.FC = () => {
           />
         )}
       </React.Suspense>
+
+      {qr && <QrHost action={qr.action} reportId={qr.reportId} name={qr.name} onClose={() => setQr(null)} onChanged={reloadReports} />}
     </div>
+    </QrActionsContext.Provider>
   );
 };
 

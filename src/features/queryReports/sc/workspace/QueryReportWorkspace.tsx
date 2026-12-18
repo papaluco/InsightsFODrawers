@@ -1,13 +1,16 @@
-// Screen 3: the workspace, a full-page overlay. One screen for building, running and editing a Query Report: header with the
+// Screen 3 (SchoolCafé) and Q2 (Insights, Queriosity): the workspace. In SchoolCafé it is a full-page overlay. One screen for building, running and editing a Query Report: header with the
 // four states (New, Saved with Edit, Saved View-only, Template), Module and Visual | SQL, the Data panel and configuration,
 // the Parameters bar, and the results. Brief: "One screen, no stepper".
 //
-// The component only wires things together. The rules are in engine/ (compiler, visual, parameters), workspace/ (model,
+// ONE workspace, two skins (plan 9.3: "Write the workspace once"). `variant="insights"` is the Queriosity query page: the same
+// Data panel, configuration, parameters, SQL editor, column settings, filters and drawers, in the Insights page frame, with an
+// inline-editable title, Open, the Chart and Pivot tabs (each following its switch), saved views as extra tabs, a kept draft
+// and a warning on leave. The component only wires things together. The rules are in engine/ (compiler, visual, parameters), workspace/ (model,
 // draft, dataPanel, format) and access/ (permissions).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { MoreVertical, X } from 'lucide-react';
+import { ChevronRight, FolderOpen, MoreVertical, Pencil, Telescope, Trash2, X } from 'lucide-react';
 import { useToast } from '../../../../components/Common/toastContext';
 import { ActionMenu, type ActionMenuItem } from '../../../goals/components/ActionMenu';
 import { ConfirmDialog } from '../../../onboarding/components/ui/primitives';
@@ -21,16 +24,26 @@ import { isUsableTable } from '../../engine/dictionary';
 import { SITE_TYPE_CHOICES, DATE_SMART_CHOICES, type ParameterDef, type ParameterInput } from '../../engine/parameters';
 import { buildExportTable, exportFileName, FORMAT_INFO, type ExportFormat } from '../../engine/files';
 import { DEFAULT_TEMPLATE_HTML, parametersUsedText, renderPdfChrome } from '../../engine/pdfTemplate';
-import { DEFAULT_PRINT, type PrintOptions } from '../../engine/printLayout';
+import type { PrintOptions } from '../../engine/printLayout';
+import { suggestChart, newWidget, type ColumnInfo, type Suggestion, type WidgetDef } from '../../engine/widget';
 import { QR_ROUTES } from '../../routes';
 import {
   createExportJob, getPdfSettings, getRunFile, recordDelivery, setExportJob, type PdfSettings,
 } from '../../service/distributionService';
 import { ROW_LIMIT } from '../../service/queryReportsService';
+import { ChartTab, PivotTab, type WidgetEnv } from '../../insights/WidgetTabs';
+import { OpenPanel } from '../../insights/OpenPanel';
+import { BtnPrimary, BtnSecondary } from '../../insights/panelUi';
+import { canExportChart, chartPicture } from '../../insights/chartExport';
+import { useLeaveGuard } from '../../insights/useLeaveGuard';
+import { clearDraft, draftHasContent, loadDraft, saveDraft, type StoredDraft } from '../../workspace/draftStore';
 import {
-  cloneReport, deleteReport, getReport, listDistrictUsers, saveReport, type DistrictUser, type SavedReport,
+  addWidgetView, ensureViews, printSettings, removeView, renameView, replaceWidgetView, visibleViews, withPrintSettings, type ReportView,
+} from '../../workspace/views';
+import {
+  cloneReport, deleteReport, getReport, listDistrictUsers, saveReport, saveViews, type DistrictUser, type SavedReport,
 } from '../../service/reportsService';
-import { useViewer } from '../../store/prototypeStore';
+import { useQueriositySettings, useViewer } from '../../store/prototypeStore';
 import { buildDataPanel } from '../../workspace/dataPanel';
 import {
   clearConfiguration, compileDraft, draftFromReport, effectiveParameters, generatedTsql, hasContent, newDraft, reconcileInputs,
@@ -60,11 +73,21 @@ import { SqlEditor, type SqlEditorHandle } from './SqlEditor';
 
 const MAIN_IDS = DEMO_DISTRICTS.map((d) => d.regionId);
 
+export type WorkspaceVariant = 'schoolcafe' | 'insights';
+
+/** SchoolCafé: the full-page overlay at /sc/reports/query-reports/:id. */
+export const QueryReportWorkspacePage = () => <WorkspaceLoader variant="schoolcafe" />;
+
 /** Loads the report (if any), then mounts the workspace keyed by it so each report starts from clean state. */
-export function QueryReportWorkspacePage() {
+export function WorkspaceLoader({ variant }: { variant: WorkspaceVariant }) {
   const { id } = useParams();
   const viewer = useViewer();
   const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const insights = variant === 'insights';
+  const listRoute = insights ? QR_ROUTES.queriosityNew : QR_ROUTES.scQueryReports;
+  // Queriosity: "?draft=1" opens the kept unsaved draft (Open panel, Q1); read once when the page is entered.
+  const startDraft = useMemo<StoredDraft | null>(() => (insights && !id && search.get('draft') === '1' ? loadDraft(currentUser(viewer).userId) : null), []); // eslint-disable-line react-hooks/exhaustive-deps
   const { dict, calendars, error: dictError } = useDictionary();
   const [report, setReport] = useState<SavedReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,12 +110,15 @@ export function QueryReportWorkspacePage() {
     };
   }, [id, viewer]);
 
-  const shell = (children: React.ReactNode) => (
-    <div className="fixed inset-0 z-40 flex flex-col bg-[#F6F5FB]">
-      <PrototypeBar compact />
-      <div className="flex flex-1 items-center justify-center p-6">{children}</div>
-    </div>
-  );
+  const shell = (children: React.ReactNode) =>
+    insights ? (
+      <div className="flex min-h-[320px] items-center justify-center p-6">{children}</div>
+    ) : (
+      <div className="fixed inset-0 z-40 flex flex-col bg-[#F6F5FB]">
+        <PrototypeBar compact />
+        <div className="flex flex-1 items-center justify-center p-6">{children}</div>
+      </div>
+    );
 
   if (dictError) return shell(<p role="alert" className="text-red-700">Couldn't load the Data Dictionary: {dictError}</p>);
   if (error)
@@ -100,7 +126,7 @@ export function QueryReportWorkspacePage() {
       <div className="max-w-md rounded border border-gray-200 bg-white p-8 text-center">
         <p className="text-[16px] font-semibold text-gray-900">This report isn't available</p>
         <p className="mt-1 text-[14px] text-gray-600">{error}</p>
-        <div className="mt-4"><ScButton onClick={() => navigate(QR_ROUTES.scQueryReports)}>Back to the list</ScButton></div>
+        <div className="mt-4"><ScButton onClick={() => navigate(listRoute)}>{insights ? 'Start a new query' : 'Back to the list'}</ScButton></div>
       </div>,
     );
   if (!loaded || !dict) return shell(<p className="text-gray-600">Loading…</p>);
@@ -109,25 +135,31 @@ export function QueryReportWorkspacePage() {
       <div className="max-w-md rounded border border-gray-200 bg-white p-8 text-center">
         <p className="text-[16px] font-semibold text-gray-900">You can't create Query Reports</p>
         <p className="mt-1 text-[14px] text-gray-600">Building a report needs the Create permission. You can still run and email saved reports.</p>
-        <div className="mt-4"><ScButton onClick={() => navigate(QR_ROUTES.scQueryReports)}>Back to the list</ScButton></div>
+        <div className="mt-4"><ScButton onClick={() => navigate(listRoute)}>{insights ? 'Back' : 'Back to the list'}</ScButton></div>
       </div>,
     );
-  return <Workspace key={report?.id ?? 'new'} initial={report} dict={dict} calendars={calendars} />;
+  return <Workspace key={`${report?.id ?? 'new'}${startDraft ? '-draft' : ''}`} variant={variant} initial={report} startDraft={startDraft} dict={dict} calendars={calendars} />;
 }
 
-type ModalState = null | { kind: 'close' } | { kind: 'sql' } | { kind: 'module'; module: 'System' | 'DataExchange' } | { kind: 'delete' };
+type ModalState = null | { kind: 'close' } | { kind: 'leave'; to: string } | { kind: 'renameView'; id: string } | { kind: 'sql' } | { kind: 'module'; module: 'System' | 'DataExchange' } | { kind: 'delete' };
 
-function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; dict: NonNullable<ReturnType<typeof useDictionary>['dict']>; calendars: ReturnType<typeof useDictionary>['calendars'] }) {
+function Workspace({ variant, initial, startDraft, dict, calendars }: { variant: WorkspaceVariant; initial: SavedReport | null; startDraft: StoredDraft | null; dict: NonNullable<ReturnType<typeof useDictionary>['dict']>; calendars: ReturnType<typeof useDictionary>['calendars'] }) {
   const viewer = useViewer();
   const navigate = useNavigate();
   const [search] = useSearchParams();
   const { showToast } = useToast();
   const cyber = isCyberSoft(viewer);
   const me = currentUser(viewer);
+  const insights = variant === 'insights';
+  const switches = useQueriositySettings();
+  const routeFor = (id: string) => (insights ? QR_ROUTES.queriosityQuery(id) : QR_ROUTES.scQueryReport(id));
+  const listRoute = insights ? QR_ROUTES.queriosityNew : QR_ROUTES.scQueryReports;
 
   const [saved, setSaved] = useState<SavedReport | null>(initial);
-  const [draft, setDraft] = useState<Draft>(() => (initial ? draftFromReport(initial, viewer.regionId) : newDraft(viewer.regionId)));
-  const [savedSnap, setSavedSnap] = useState(() => snapshot(draft));
+  const baseDraft = useMemo(() => (initial ? draftFromReport(initial, viewer.regionId) : newDraft(viewer.regionId)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [draft, setDraft] = useState<Draft>(() => startDraft?.draft ?? baseDraft);
+  // A kept draft or a template opened from Q1 starts out unsaved: it differs from the empty report it is compared with.
+  const [savedSnap, setSavedSnap] = useState(() => snapshot(baseDraft));
   const dirty = snapshot(draft) !== savedSnap;
   const [convertedFrom, setConvertedFrom] = useState<string | null>(null);
 
@@ -151,7 +183,15 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
   const afterSave = useRef<HostAction | null>(null);
   const [fullOpen, setFullOpen] = useState(false);
   const [runsKey, setRunsKey] = useState(0);
-  const [printOpts, setPrintOpts] = useState<PrintOptions>(DEFAULT_PRINT);
+  // The Print tab's settings are the report's Print view (decision 65): they live in the draft's views and are saved with it.
+  const printOpts: PrintOptions = useMemo(() => printSettings(draft.views), [draft.views]);
+  const setPrintOpts = (o: PrintOptions) => setDraft((d) => ({ ...d, views: withPrintSettings(d.views, o) }));
+  const [openPanel, setOpenPanel] = useState(false);
+  const [tab, setTab] = useState('table');
+  const [chartWidget, setChartWidget] = useState<WidgetDef | null>(null);
+  const [pivotWidget, setPivotWidget] = useState<WidgetDef | null>(null);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const [storedDraft, setStoredDraft] = useState<StoredDraft | null>(() => (insights ? loadDraft(me.userId) : null));
   const [pdfSettings, setPdfSettings] = useState<PdfSettings | null>(null);
 
   // --- Query context ---------------------------------------------------------------------------------
@@ -164,7 +204,7 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
   const timeZone = DEMO_DISTRICTS.find((d) => d.regionId === viewer.regionId)?.timeZone ?? calendar.timeZone;
 
   const defs = useMemo(() => effectiveParameters(draft), [draft]);
-  const [inputs, setInputs] = useState<Record<string, ParameterInput>>(() => reconcileInputs(effectiveParameters(draft), {}));
+  const [inputs, setInputs] = useState<Record<string, ParameterInput>>(() => reconcileInputs(effectiveParameters(draft), startDraft?.inputs ?? {}));
   useEffect(() => setInputs((cur) => reconcileInputs(defs, cur)), [defs]);
 
   const now = useMemo(() => demoNow(), []);
@@ -251,7 +291,7 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
   const setVisual = (visual: Draft['visual']) => setDraft((d) => ({ ...d, visual }));
   const setParams = (updater: (prev: ParameterDef[]) => ParameterDef[]) => setDraft((d) => ({ ...d, parameters: updater(d.parameters) }));
 
-  const close = () => (dirty ? setModal({ kind: 'close' }) : navigate(QR_ROUTES.scQueryReports));
+  const close = () => (dirty ? setModal({ kind: 'close' }) : navigate(listRoute));
 
   const pickModule = (module: 'System' | 'DataExchange') => {
     if (module === draft.module) return;
@@ -297,7 +337,12 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
     const c = compileDraft(next, dict, ctx);
     if (!c.ok && next.mode === 'SQL') return `Fix the SQL before saving: ${c.diagnostics.find((d) => d.severity === 'error')?.message ?? ''}`;
     try {
-      const out = await saveReport(viewer, savePayload(next, c, saved));
+      let out = await saveReport(viewer, savePayload(next, c, saved));
+      // The views (Table, Print settings, chart and pivot widgets) are saved with the report (decision 65). Changing only the
+      // views is also a change to the report, so it goes through the same permission check.
+      if (JSON.stringify(ensureViews(out.views)) !== JSON.stringify(next.views) || out.defaultViewId !== next.defaultViewId) {
+        out = await saveViews(viewer, out.id, next.views, next.defaultViewId);
+      }
       const wasNew = !saved;
       setSaved(out);
       const fresh = { ...draftFromReport(out, viewer.regionId), regionIds: draft.regionIds, allDistricts: draft.allDistricts };
@@ -305,6 +350,10 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
       setSavedSnap(snapshot(fresh));
       setConvertedFrom(null);
       setSaveOpen(false);
+      if (insights) {
+        clearDraft(me.userId);
+        setStoredDraft(null);
+      }
       showToast(wasNew ? `Saved "${out.name}".` : `Saved changes to "${out.name}".`, 'success');
       if (afterSave.current) {
         const next = afterSave.current;
@@ -312,7 +361,7 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
         setHost(next);
       }
       // The report now has an address; update the URL without remounting (results stay on screen).
-      if (wasNew) window.history.replaceState(null, '', QR_ROUTES.scQueryReport(out.id));
+      if (wasNew) window.history.replaceState(null, '', routeFor(out.id));
       return null;
     } catch (err) {
       return (err as Error).message;
@@ -324,7 +373,7 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
     try {
       const copy = await cloneReport(viewer, saved.id);
       showToast(`Cloned "${saved.name}". The copy is yours to change.`, 'success');
-      navigate(`${QR_ROUTES.scQueryReport(copy.id)}?edit=1`, { replace: true });
+      navigate(`${routeFor(copy.id)}?edit=1`, { replace: true });
     } catch (err) {
       showToast((err as Error).message);
     }
@@ -335,7 +384,7 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
     try {
       await deleteReport(viewer, saved.id);
       showToast(`Deleted "${saved.name}".`, 'success');
-      navigate(QR_ROUTES.scQueryReports, { replace: true });
+      navigate(listRoute, { replace: true });
     } catch (err) {
       showToast((err as Error).message);
       setModal(null);
@@ -401,12 +450,90 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
   );
   const source: DeliverySource = useMemo(() => ({ reportId: saved?.id ?? null, name: reportTitle, draft, inputs, regionIds }), [saved, reportTitle, draft, inputs, regionIds]);
 
+  // --- Tabs, chart and pivot views (Insights, Prompt 3) ----------------------------------------------------------------
+  // Table | Chart | Pivot | Print, then one tab per saved view. Chart and Pivot follow the district's switches (decision 97);
+  // a saved chart or pivot view is hidden while its switch is off and comes back when it is on. SchoolCafé shows Table and Print.
+  const resultColumns: ColumnInfo[] = useMemo(() => run.result?.columns ?? [], [run.result]);
+  const columnsKey = resultColumns.map((c) => `${c.name}:${c.type}`).join('|');
+  const suggestion: Suggestion | null = useMemo(() => (resultColumns.length ? suggestChart(resultColumns, run.result?.rowCount ?? 0) : null), [columnsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!insights || !resultColumns.length || !suggestion) return;
+    const first = resultColumns.find((c) => /^(text|character|boolean)/i.test(c.type) || c.name);
+    setChartWidget(newWidget(suggestion.type, suggestion.mapping, ''));
+    const cats = resultColumns.filter((c) => !/^(integer|smallint|bigint|numeric|double|real|decimal|timestamp|date)/i.test(c.type));
+    setPivotWidget(newWidget('pivot', { pivot: { rows: [(cats[0] ?? first ?? resultColumns[0]).name], columns: cats[1]?.name ?? null, values: { aggregate: 'COUNT', label: 'Rows' }, totals: true } }, ''));
+  }, [columnsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const viewsShown = visibleViews(draft.views, { product: insights ? 'insights' : 'schoolcafe', chartView: switches.chart_view, pivotView: switches.pivot_view });
+  const widgetViewTabs = viewsShown.filter((v) => v.type === 'widget');
+  const tabs = [
+    { id: 'table', label: 'Table' },
+    ...(insights && switches.chart_view ? [{ id: 'chart', label: 'Chart' }] : []),
+    ...(insights && switches.pivot_view ? [{ id: 'pivot', label: 'Pivot' }] : []),
+    { id: 'print', label: 'Print' },
+    ...widgetViewTabs.map((v) => ({ id: v.id, label: v.name })),
+  ];
+  const activeTab = tabs.some((t) => t.id === tab) ? tab : 'table';
+  const activeView: ReportView | undefined = draft.views.find((v) => v.id === activeTab && v.type === 'widget');
+  const reportTsql = draft.mode === 'Visual' ? viewSql : draft.sqlText.trim() ? draft.sqlText : null;
+  const [reportChoices, setReportChoices] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => {
+    if (insights) void import('../../service/reportsService').then((m) => m.listReports(viewer)).then((r) => setReportChoices(r.map((x) => ({ id: x.id, name: x.name })))).catch(() => undefined);
+  }, [insights, viewer]);
+  const canSaveView = state === 'new' ? canCreateReports(viewer) : canEdit;
+  const widgetEnv: WidgetEnv = {
+    dict, ctx, reportTsql, columns: resultColumns, timeZone, reports: reportChoices, canSaveView,
+    saveBlockedReason: canSaveView ? undefined : "You can't change this report, so you can't add views to it.",
+    onOpenReport: (id) => (dirty ? setModal({ kind: 'leave', to: QR_ROUTES.queriosityQuery(id) }) : navigate(QR_ROUTES.queriosityQuery(id))),
+  };
+  const addView = (w: WidgetDef | null, name: string) => {
+    if (!w) return;
+    const copy: WidgetDef = { ...w, id: `w_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, format: { ...w.format, title: w.format.title || name } };
+    const added = addWidgetView(draft.views, name, copy);
+    setDraft((d) => ({ ...d, views: addWidgetView(d.views, name, copy).views }));
+    setTab(added.view.id);
+    showToast(`Added the view "${added.view.name}". Save the report to keep it.`, 'success');
+  };
+  const setViewWidget = (id: string, w: WidgetDef) => setDraft((d) => ({ ...d, views: replaceWidgetView(d.views, id, w) }));
+  const rename = (id: string, name: string) => setDraft((d) => ({ ...d, views: renameView(d.views, id, name) }));
+  const dropView = (id: string) => {
+    setDraft((d) => ({ ...d, views: removeView(d.views, id), defaultViewId: d.defaultViewId === id ? 'v1' : d.defaultViewId }));
+    setTab('table');
+  };
+
+  let resultsPanel: React.ReactNode = null;
+  if (activeTab === 'print') {
+    resultsPanel = (
+      <PrintPanel table={exportTable} formats={formats} timeZone={timeZone} chrome={chrome} options={printOpts} onOptions={setPrintOpts} onDownload={() => exportAs('pdf')} containsPii={!!run.compiled?.containsPii} />
+    );
+  } else if (activeTab === 'chart') {
+    resultsPanel = chartWidget ? <ChartTab ref={chartRef} env={widgetEnv} widget={chartWidget} onWidget={setChartWidget} suggestion={suggestion} onSaveAsView={(name) => addView(chartWidget, name)} /> : <p className="p-6 text-[14px] text-slate-600">Run the report to set up a chart.</p>;
+  } else if (activeTab === 'pivot') {
+    resultsPanel = pivotWidget ? <PivotTab env={widgetEnv} widget={pivotWidget} onWidget={setPivotWidget} onSaveAsView={(name) => addView(pivotWidget, name)} /> : <p className="p-6 text-[14px] text-slate-600">Run the report to set up a pivot.</p>;
+  } else if (activeView?.widget) {
+    const w = activeView.widget;
+    resultsPanel = (
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+          <span className="font-semibold text-slate-800">View: {activeView.name}</span>
+          {canSaveView && <BtnSecondary onClick={() => setModal({ kind: 'renameView', id: activeView.id })}><Pencil size={14} aria-hidden /> Rename</BtnSecondary>}
+          {canSaveView && <BtnSecondary onClick={() => dropView(activeView.id)}><Trash2 size={14} aria-hidden /> Remove view</BtnSecondary>}
+        </div>
+        {w.type === 'pivot'
+          ? <PivotTab env={widgetEnv} widget={w} onWidget={(nw) => setViewWidget(activeView.id, nw)} editingView={activeView.name} onSaveAsView={() => undefined} />
+          : <ChartTab ref={chartRef} env={widgetEnv} widget={w} onWidget={(nw) => setViewWidget(activeView.id, nw)} suggestion={null} editingView={activeView.name} onSaveAsView={() => undefined} />}
+      </div>
+    );
+  }
+  const chartTabOpen = activeTab === 'chart' || (!!activeView?.widget && activeView.widget.type !== 'pivot');
+
   const EXPORT_IDS: Record<string, ExportFormat> = { excel: 'EXCEL', csv: 'CSV', tab: 'TAB-DELIMITED', pipe: 'PIPED-DELIMITED', pdf: 'PDF' };
   const exportItems: Array<ActionMenuItem<string>> = [
     ...(exportTable ? [
       { id: 'excel', label: 'Excel (.xlsx)' }, { id: 'csv', label: 'CSV' }, { id: 'tab', label: 'Tab-delimited' }, { id: 'pipe', label: 'Pipe-delimited' },
       { id: 'pdf', label: 'PDF (Print layout)' },
     ] : []),
+    ...(insights && chartTabOpen ? [{ id: 'chart-png', label: 'Chart as image (PNG)' }, { id: 'chart-pdf', label: 'Chart as PDF' }] : []),
     ...(content ? [{ id: 'full', label: 'Download full data' }] : []),
   ];
 
@@ -414,6 +541,26 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
     if (id === 'full') {
       if (missing.length) return setShowMissing(true);
       return setFullOpen(true);
+    }
+    if (id === 'chart-png' || id === 'chart-pdf') {
+      const el = chartRef.current;
+      if (!el || !canExportChart(el)) return showToast("There's no chart to export yet. A table view has no picture: export its data instead.");
+      try {
+        const pic = await chartPicture(el);
+        const base = (el.dataset.chartTitle || reportTitle).replace(/[\\/:*?"<>|]/g, '').trim() || 'Chart';
+        const at = demoNow();
+        if (id === 'chart-png') {
+          downloadBytes(`${base} ${at.toISOString().slice(0, 10)}.png`, 'image/png', new Uint8Array(await pic.blob.arrayBuffer()));
+          showToast('Downloaded the chart as an image.', 'success');
+        } else {
+          const bytes = await (await import('../export/renderChartPdf')).renderChartPdf(pic, chrome);
+          downloadBytes(`${base} ${at.toISOString().slice(0, 10)}.pdf`, 'application/pdf', bytes);
+          showToast('Downloaded the chart as a PDF.', 'success');
+        }
+      } catch (err) {
+        showToast(`The chart couldn't be exported: ${(err as Error).message}`);
+      }
+      return;
     }
     const format = EXPORT_IDS[id];
     if (!format || !exportTable) return;
@@ -457,6 +604,24 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
     }, 3000);
   };
 
+  // --- Queriosity: kept draft, warning on leave, Open panel ------------------------------------------------------------
+  // The last unsaved query is kept as a draft (brief Q2) and offered in the Open panel (Q1).
+  useEffect(() => {
+    if (!insights || saved || !dirty || !draftHasContent(draft)) return;
+    saveDraft(me.userId, draft, inputs, demoNow());
+    setStoredDraft(loadDraft(me.userId));
+  }, [insights, saved, dirty, draft, inputs, me.userId]);
+  useLeaveGuard(insights && dirty, useCallback((to: string) => setModal({ kind: 'leave', to }), []));
+
+  const goTo = (to: string) => (dirty ? setModal({ kind: 'leave', to }) : navigate(to));
+  const openTemplate = (t: SavedReport) => {
+    const d = draftFromReport(t, viewer.regionId);
+    saveDraft(me.userId, { ...d, name: t.name, ownerUserId: null, templateOrigin: { templateId: t.id, version: t.templateVersion ?? 1 }, views: ensureViews(t.views) }, {}, demoNow());
+    setStoredDraft(loadDraft(me.userId));
+    setOpenPanel(false);
+    goTo(`${QR_ROUTES.queriosityNew}?draft=1`);
+  };
+
   // --- Render ----------------------------------------------------------------------------------------------
   const title = saved ? saved.name : 'New Query Report';
   const changed = saved ? `${formatDate(saved.updatedOn ?? saved.createdOn, timeZone)}${saved.updatedByName ?? saved.createdByName ? ` by ${saved.updatedByName ?? saved.createdByName}` : ''}` : '';
@@ -466,9 +631,62 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
   const diagnosticsForEditor = draft.mode === 'SQL' && compiled ? compiled.diagnostics : [];
   const inSql = draft.mode === 'SQL';
 
+  const insightsHeader = (
+    <header className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[15px] text-slate-500">
+          <Telescope size={18} className="text-indigo-600" aria-hidden /> <span>Queriosity</span> <ChevronRight size={14} aria-hidden />
+        </nav>
+        <label className="flex min-w-[240px] max-w-[560px] flex-1 items-center gap-1">
+          <span className="sr-only">Query title</span>
+          <input
+            value={draft.name}
+            placeholder="Untitled query"
+            maxLength={200}
+            readOnly={state === 'view' || state === 'template'}
+            onChange={(e) => patch({ name: e.target.value })}
+            className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-[22px] font-semibold text-slate-900 placeholder-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200 read-only:hover:border-transparent"
+          />
+          {state !== 'view' && state !== 'template' && <Pencil size={15} className="shrink-0 text-slate-400" aria-hidden />}
+        </label>
+        {dirty && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[12px] font-semibold text-amber-900">Unsaved changes</span>}
+        {state === 'template' && <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[12px] font-semibold text-violet-800">CyberSoft template</span>}
+        {state === 'view' && <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[12px] font-semibold text-slate-800">View only</span>}
+        {saved?.health.status === 'Broken' && <span title={saved.health.issues.join(' ')} className="rounded-full bg-red-100 px-2.5 py-0.5 text-[12px] font-semibold text-red-800">Broken</span>}
+        {saved?.health.status === 'Needs attention' && <span title={saved.health.issues.join(' ')} className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[12px] font-semibold text-amber-900">Needs attention</span>}
+
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <BtnSecondary onClick={() => setOpenPanel(true)}><FolderOpen size={15} aria-hidden /> Open</BtnSecondary>
+          {isRunning ? <BtnSecondary onClick={cancel}>Cancel</BtnSecondary> : <BtnPrimary onClick={doRun} disabled={!content} title={!content ? 'Choose a module and build a query first' : undefined}>Run</BtnPrimary>}
+          {state === 'template' ? (
+            canCreateReports(viewer) && <BtnSecondary onClick={() => void clone()}>Clone</BtnSecondary>
+          ) : (
+            <>
+              {(state === 'new' || (dirty && canEdit)) && <BtnSecondary onClick={() => setSaveOpen(true)} disabled={!draft.module || !content}>Save</BtnSecondary>}
+              {(saved ? canDistributeReport(viewer, reportRef(saved)) : canCreateReports(viewer)) && <BtnSecondary onClick={openDistribute} disabled={!content}>Distribute</BtnSecondary>}
+              <BtnSecondary onClick={openEmail} disabled={!content}>Email Now</BtnSecondary>
+            </>
+          )}
+          {saved && (
+            <ActionMenu items={menuItems} onSelect={onMenu} label={`More actions for ${saved.name}`} trigger={<MoreVertical size={18} aria-hidden />}
+              triggerClassName="rounded-lg border border-slate-300 bg-white p-2 text-slate-700 hover:bg-slate-50" menuWidth="w-56" />
+          )}
+        </div>
+      </div>
+      {saved && (
+        <p className="mt-1 text-[13px] text-slate-600">
+          Owner {saved.ownerName} · Changed {changed}
+          {saved.distributedMethods.length > 0 && ` · Distributed via ${saved.distributedMethods.join(', ')}`}
+          {sched && ` · ${sched}`}
+        </p>
+      )}
+    </header>
+  );
+
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-[#F6F5FB]">
-      <PrototypeBar compact />
+    <div className={insights ? 'pb-16' : 'fixed inset-0 z-40 flex flex-col bg-[#F6F5FB]'}>
+      {!insights && <PrototypeBar compact />}
+      {insights ? insightsHeader : (
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-gray-200 bg-white px-5 py-3">
         <button type="button" onClick={close} aria-label="Close" className="rounded p-1.5 text-gray-700 hover:bg-gray-100"><X size={22} /></button>
         <h1 className="text-[22px] font-semibold text-gray-900">{title}</h1>
@@ -517,8 +735,9 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
           </p>
         )}
       </header>
+      )}
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+      <div className={insights ? 'mt-4 space-y-4' : 'flex-1 space-y-4 overflow-y-auto px-5 py-4'}>
         {/* Module, District, mode */}
         <div className="flex flex-wrap items-center gap-4">
           <div className="w-[260px]">
@@ -646,18 +865,11 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
           audience={audience}
           hasContent={content}
           missingRequired={missing.length > 0}
-          print={
-            <PrintPanel
-              table={exportTable}
-              formats={formats}
-              timeZone={timeZone}
-              chrome={chrome}
-              options={printOpts}
-              onOptions={setPrintOpts}
-              onDownload={() => exportAs('pdf')}
-              containsPii={!!run.compiled?.containsPii}
-            />
-          }
+          tabs={tabs}
+          tab={activeTab}
+          onTab={setTab}
+          panel={resultsPanel}
+          look={insights ? 'insights' : 'sc'}
           exportItems={exportItems}
           onExport={(id) => void exportAs(id)}
           onCopied={() => showToast('SQL copied.', 'success')}
@@ -693,8 +905,34 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
       )}
       {fullOpen && <DownloadFullDrawer reportName={source.name} rowLimit={ROW_LIMIT} wasCutOff={!!run.result?.truncated} onConfirm={(f) => { setFullOpen(false); void startFullDownload(f); }} onClose={() => setFullOpen(false)} />}
 
+      {openPanel && (
+        <OpenPanel
+          draft={storedDraft}
+          timeZone={timeZone}
+          onClose={() => setOpenPanel(false)}
+          onOpenReport={(id) => { setOpenPanel(false); goTo(QR_ROUTES.queriosityQuery(id)); }}
+          onOpenTemplate={openTemplate}
+          onOpenDraft={() => { setOpenPanel(false); goTo(`${QR_ROUTES.queriosityNew}?draft=1`); }}
+          onDiscardDraft={() => {
+            clearDraft(me.userId);
+            setStoredDraft(null);
+            setOpenPanel(false);
+            showToast('Discarded the unsaved draft.', 'success');
+            // The page that is open may be that draft: start from a clean query rather than keep (and re-save) it.
+            if (!saved && dirty) navigate(QR_ROUTES.queriosityNew, { replace: true });
+          }}
+        />
+      )}
+      {modal?.kind === 'leave' && (
+        <ConfirmDialog title="Leave without saving?" confirmLabel="Leave" destructive onConfirm={() => { const to = modal.to; setModal(null); navigate(to); }} onClose={() => setModal(null)}>
+          <p>This query isn't saved. We keep the last unsaved query as a draft, so you can pick it up again from Open.</p>
+        </ConfirmDialog>
+      )}
+      {modal?.kind === 'renameView' && (
+        <RenameViewDialog current={draft.views.find((v) => v.id === modal.id)?.name ?? ''} onSave={(n) => { rename(modal.id, n); setModal(null); }} onClose={() => setModal(null)} />
+      )}
       {modal?.kind === 'close' && (
-        <ConfirmDialog title="Discard unsaved changes?" confirmLabel="Discard" destructive onConfirm={() => navigate(QR_ROUTES.scQueryReports)} onClose={() => setModal(null)}>
+        <ConfirmDialog title="Discard unsaved changes?" confirmLabel="Discard" destructive onConfirm={() => navigate(listRoute)} onClose={() => setModal(null)}>
           <p>{saved ? `Your changes to "${saved.name}" haven't been saved.` : "This query isn't saved."} If you close now you'll lose them.</p>
         </ConfirmDialog>
       )}
@@ -715,5 +953,18 @@ function Workspace({ initial, dict, calendars }: { initial: SavedReport | null; 
         </ConfirmDialog>
       )}
     </div>
+  );
+}
+
+/** Rename a saved view (a tab). */
+function RenameViewDialog({ current, onSave, onClose }: { current: string; onSave: (name: string) => void; onClose: () => void }) {
+  const [name, setName] = useState(current);
+  return (
+    <ConfirmDialog title="Rename view" confirmLabel="Rename" onConfirm={() => name.trim() && onSave(name.trim())} onClose={onClose}>
+      <label className="block text-[14px] text-slate-800">
+        <span className="mb-1 block font-medium">View name</span>
+        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+      </label>
+    </ConfirmDialog>
   );
 }

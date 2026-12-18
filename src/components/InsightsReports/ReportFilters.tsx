@@ -22,6 +22,7 @@ const SOURCE_TYPES: { label: string; value: ReportSource | 'All' }[] = [
   { label: 'Insights',         value: ReportSource.Insights },
   { label: 'Download',         value: ReportSource.Download },
   { label: 'Distributed',      value: ReportSource.Distributed },
+  { label: 'Query Report',     value: ReportSource.QueryReport },
 ];
 
 const MODULE_OPTIONS = ['All', ...REPORT_MODULES];

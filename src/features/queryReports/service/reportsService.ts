@@ -10,6 +10,7 @@ import { currentUser, type Viewer } from '../access/access';
 import { demoNow } from '../engine/demoClock';
 import type { ParameterDef } from '../engine/parameters';
 import type { VisualDefinition } from '../engine/visual';
+import type { ReportView } from '../workspace/views';
 
 export type ReportMode = 'Visual' | 'SQL';
 export type ReportModule = 'System' | 'DataExchange';
@@ -32,7 +33,7 @@ export interface SavedReport {
   visual: VisualDefinition | null;
   sqlText: string | null;
   parameters: ParameterDef[];
-  views: Array<{ id: string; type: string; name: string }>;
+  views: ReportView[];
   defaultViewId: string;
   templateOrigin: { templateId: string; version: number } | null;
   dependencies: { tables: string[]; columns: string[] };
@@ -136,3 +137,41 @@ export interface RunLogInput {
 
 /** Brief, Query safety layer 5 "Log the run": runs and blocked attempts (previews are not logged). */
 export const logRun = (viewer: Viewer, run: RunLogInput) => call<number>('qr_log_run', { p_ctx: viewerCtx(viewer), p_run: run });
+
+// --- Saved views (Prompt 3) -------------------------------------------------------------------------
+/** Replaces the report's views (Table, Print, chart and pivot widgets). Needs the right to edit the report; returns the report. */
+export const saveViews = (viewer: Viewer, id: string, views: ReportView[], defaultViewId: string) =>
+  call<SavedReport>('qr_save_views', { p_ctx: viewerCtx(viewer), p_id: id, p_views: views, p_default: defaultViewId });
+
+export interface ZipLocation {
+  zip: string;
+  city: string;
+  state: string;
+  lat: number;
+  lon: number;
+}
+
+/** Map widget: coordinates for ZIP codes (the seeded ZIPs; a prototype stand-in, plan 9.2). */
+export const getZipLocations = (zips: string[]) => call<ZipLocation[]>('qr_get_zip_locations', { p_zips: zips });
+
+export interface RecentRun {
+  id: number;
+  reportId: string;
+  name: string;
+  module: ReportModule;
+  status: 'Success' | 'Failed' | 'Cancelled' | 'Blocked';
+  startedOn: string;
+  trigger: string;
+  runBy: string;
+  rowCount: number | null;
+  fileName: string | null;
+}
+
+/** Recent runs across the reports the viewer can see (Reports Directory). */
+export const listRecentRuns = (viewer: Viewer) => call<RecentRun[]>('qr_list_recent_runs', { p_ctx: viewerCtx(viewer) });
+
+/** Settings → System Settings → Queriosity: CyberSoft roles only (the database checks). */
+export const saveQueriositySetting = (viewer: Viewer, regionId: number, key: 'show_queriosity' | 'chart_view' | 'pivot_view', value: boolean) =>
+  call<{ region_id: number; show_queriosity: boolean; chart_view: boolean; pivot_view: boolean }>('qr_save_queriosity_setting', {
+    p_ctx: viewerCtx(viewer), p_region: regionId, p_key: key, p_value: value,
+  });

@@ -5,6 +5,8 @@
 // Owners are the prototype personas (access/personas.ts): 101001 viewer, 101002 editor, 101003 IT (Cedar Valley),
 // 102003 / 103002 (Harbor Point, Mesa Ridge), 1001 Customer Support.
 
+import type { ReportView } from '../workspace/views';
+import { newWidget, type WidgetDef } from '../engine/widget';
 import type { ParameterDef } from '../engine/parameters';
 import type { VisualDefinition } from '../engine/visual';
 
@@ -47,6 +49,11 @@ export interface SampleReport {
   };
   schedule?: { kind: 'Once' | 'Recurring'; startDate: string; endDate: string | null; days: string[]; timeLocal: string };
   runs: SampleRun[];
+  /** An all-districts report (Customer Support's): scope Global, no district. */
+  global?: boolean;
+  /** Saved views beyond Table: Print settings, chart and pivot widgets (Prompt 3, decision 65). */
+  views?: ReportView[];
+  defaultViewId?: string;
 }
 
 export interface SampleTemplate {
@@ -138,6 +145,11 @@ const userAccounts = (): VisualDefinition => ({
   sort: [{ field: 'f3', dir: 'desc' }],
   top: 25,
 });
+
+/** A widget with a fixed id (so reseeding keeps the same widget rows). */
+function seedWidget(id: string, type: WidgetDef['type'], mapping: WidgetDef['mapping'], title: string, extra: Partial<WidgetDef> = {}): WidgetDef {
+  return { ...newWidget(type, mapping, title), id, ...extra };
+}
 
 // --- Reports -------------------------------------------------------------------------------------------
 export const SAMPLE_REPORTS: SampleReport[] = [
@@ -297,6 +309,85 @@ export const SAMPLE_REPORTS: SampleReport[] = [
     parameters: [dateParam('LastWeek')],
     starredBy: [],
     runs: [{ at: '2026-12-07T15:40:00Z', status: 'Success', trigger: 'Manual', userId: 103002, rows: 9, durationMs: 301 }],
+  },
+  // --- Queriosity-ready saved views (Prompt 3, step 8) -------------------------------------------------------------
+  {
+    id: 'qr_0011',
+    name: 'Import run detail',
+    description: 'Every import run with its vendor, status and import. Has saved chart, pivot and print views.',
+    module: 'DataExchange', mode: 'Visual', regionIds: [101], ownerUserId: 101003,
+    createdBy: 101003, createdOn: '2026-12-08T15:00:00Z',
+    visual: {
+      baseTable: 'dbo.DE_ImportHeader',
+      fields: [
+        { id: 'f1', label: 'Run started', source: { table: 'dbo.DE_ImportHeader', column: 'CreatedOn' } },
+        { id: 'f2', label: 'Vendor', source: { table: 'dbo.DE_Config', column: 'VendorName' } },
+        { id: 'f3', label: 'Status', source: { table: 'dbo.DE_ImportHeader', column: 'Status' } },
+        { id: 'f4', label: 'Import', source: { table: 'dbo.DE_ImportHeader', column: 'ImportId' } },
+      ],
+      filters: { op: 'AND', conditions: [{ field: 'f1', operator: 'between', value: { param: 'DateRange' } }], groups: [] },
+      sort: [{ field: 'f1', dir: 'desc' }],
+    },
+    parameters: [dateParam('Last30Days')],
+    starredBy: [101003, 1001],
+    views: [
+      { id: 'v1', type: 'table', name: 'Table' },
+      { id: 'v_runs_day', type: 'widget', name: 'Runs per day', widget: seedWidget('w_seed_day', 'bar', { x: { field: 'Run started', bucket: 'day' }, y: { aggregate: 'COUNT', label: 'Runs' } }, 'Runs per day', { sort: [{ by: 'x', dir: 'asc' }] }) },
+      { id: 'v_vendor', type: 'widget', name: 'Runs by vendor', widget: seedWidget('w_seed_vendor', 'bar', { x: { field: 'Vendor' }, y: { aggregate: 'COUNT', label: 'Runs' } }, 'Runs by vendor') },
+      { id: 'v_pivot', type: 'widget', name: 'Vendor by status', widget: seedWidget('w_seed_pivot', 'pivot', { pivot: { rows: ['Vendor'], columns: 'Status', values: { aggregate: 'COUNT', label: 'Runs' }, totals: true } }, 'Vendor by status') },
+      { id: 'v_print', type: 'print', name: 'Print', settings: { groupBy: 'Vendor', subtotals: false, pageBreak: false, orientation: 'portrait' } },
+    ],
+    defaultViewId: 'v_runs_day',
+    runs: [{ at: '2026-12-08T15:10:00Z', status: 'Success', trigger: 'Manual', userId: 101003, rows: 1100, durationMs: 512 }],
+  },
+  {
+    id: 'qr_0012',
+    name: 'Errors this week',
+    description: 'How many import runs ended in an error this week, as a number card.',
+    module: 'DataExchange', mode: 'Visual', regionIds: [101], ownerUserId: 101003,
+    createdBy: 101003, createdOn: '2026-12-08T15:30:00Z',
+    visual: {
+      baseTable: 'dbo.DE_ImportHeader',
+      fields: [
+        { id: 'f1', label: 'Run started', source: { table: 'dbo.DE_ImportHeader', column: 'CreatedOn' } },
+        { id: 'f2', label: 'Status', source: { table: 'dbo.DE_ImportHeader', column: 'Status' } },
+      ],
+      filters: { op: 'AND', conditions: [{ field: 'f1', operator: 'between', value: { param: 'DateRange' } }], groups: [] },
+      sort: [{ field: 'f1', dir: 'desc' }],
+    },
+    parameters: [dateParam('ThisWeek', 'This week')],
+    starredBy: [101002],
+    views: [
+      { id: 'v1', type: 'table', name: 'Table' },
+      { id: 'v_errors', type: 'widget', name: 'Errors this week', widget: seedWidget('w_seed_errors', 'card', { y: { aggregate: 'COUNT', label: 'Errors' } }, 'Errors this week', { filters: [{ field: 'Status', operator: 'equals', value: 'Error' }] }) },
+    ],
+    defaultViewId: 'v_errors',
+    runs: [{ at: '2026-12-09T13:00:00Z', status: 'Success', trigger: 'Manual', userId: 101003, rows: 41, durationMs: 288 }],
+  },
+  {
+    id: 'qr_0013',
+    name: 'Districts by ZIP',
+    description: "Every district's ZIP code and enrollment, for the customer map. For Customer Support.",
+    module: 'System', mode: 'Visual', regionIds: [], global: true, ownerUserId: 1001,
+    createdBy: 1001, createdOn: '2026-12-08T16:00:00Z',
+    visual: {
+      baseTable: 'dbo.PR_District',
+      fields: [
+        { id: 'f1', label: 'District', source: { table: 'dbo.PR_District', column: 'DistrictName' } },
+        { id: 'f2', label: 'ZIP', source: { table: 'dbo.PR_District', column: 'DistrictZip' } },
+        { id: 'f3', label: 'Students enrolled', source: { table: 'dbo.PR_District', column: 'NSLPStudentsCount' } },
+      ],
+      filters: { op: 'AND', conditions: [], groups: [] },
+      sort: [{ field: 'f1', dir: 'asc' }],
+    },
+    parameters: [],
+    starredBy: [1001],
+    views: [
+      { id: 'v1', type: 'table', name: 'Table' },
+      { id: 'v_map', type: 'widget', name: 'District map', widget: seedWidget('w_seed_map', 'map', { map: { zipField: 'ZIP', value: { field: 'Students enrolled', aggregate: 'SUM', label: 'Students enrolled' } } }, 'Districts by ZIP') },
+    ],
+    defaultViewId: 'v_map',
+    runs: [{ at: '2026-12-09T12:30:00Z', status: 'Success', trigger: 'Manual', userId: 1001, rows: 43, durationMs: 331 }],
   },
 ];
 

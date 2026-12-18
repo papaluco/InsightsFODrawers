@@ -13,9 +13,9 @@ import { QueryReportsListPage } from '../../features/queryReports/sc/QueryReport
 import { QueryReportWorkspacePage } from '../../features/queryReports/sc/workspace/QueryReportWorkspace';
 import {
   QueriosityIndexRedirect,
-  QueriosityPage,
   ScAdminPage,
 } from '../../features/queryReports/pages/placeholders';
+import { QueriosityPage } from '../../features/queryReports/insights/QueriosityPage';
 // /insights is production's own Layout + Dashboard (see prototype/ProductionInsightsRoute.tsx)
 import { productionInsightsRoutes } from '../../prototype/ProductionInsightsRoute';
 
