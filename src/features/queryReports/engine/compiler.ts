@@ -394,7 +394,7 @@ class SqlCompiler {
       throw new Fail();
     }
     if (!table.mirrored) {
-      this.error('UNKNOWN', `${table.name} isn't available in the prototype (only the mirrored System tables are).`, { table: table.name });
+      this.error('UNKNOWN', `${table.name} isn't available yet (only the System tables in this demo are).`, { table: table.name });
       throw new Fail();
     }
     if (!isApproved(table.status)) {
@@ -848,7 +848,7 @@ export function compileSql(tsql: string, dict: Dictionary, ctx: QueryContext): C
       severity: 'error',
       code: 'PARSE',
       ...(typeof offset === 'number' ? { offset } : {}),
-      message: `This SQL couldn't be read${where}. Check the syntax, or it may use T-SQL the prototype doesn't support (for example EXCEPT, TRY_CAST or TOP … WITH TIES).`,
+      message: `This SQL couldn't be read${where}. Check the syntax, or it may use T-SQL that isn't supported yet (for example EXCEPT, TRY_CAST or TOP … WITH TIES).`,
     }]);
   }
   const statements = Array.isArray(ast) ? ast : [ast];

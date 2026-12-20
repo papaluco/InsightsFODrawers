@@ -40,6 +40,8 @@ export interface SampleReport {
   templateOrigin?: { templateId: string; version: number };
   /** Broken or needs-attention reports carry their health here (computed nightly in production). */
   health?: { status: 'Broken' | 'Needs attention'; issues: string[] };
+  /** Uses PII columns: a tag on the report, not a health problem (Prompt 6 item 51). */
+  pii?: boolean;
   starredBy: number[];
   distribution?: {
     format: string;
@@ -250,7 +252,7 @@ export const SAMPLE_REPORTS: SampleReport[] = [
       sort: [{ field: 'f2', dir: 'asc' }],
     },
     parameters: [],
-    health: { status: 'Needs attention', issues: ["Uses PII columns: First Name (DE_UserImport.FirstName). District users without the PII viewer role can't use them."] },
+    pii: true,
     starredBy: [],
     runs: [{ at: '2026-12-04T16:20:00Z', status: 'Success', trigger: 'Manual', userId: 101003, rows: 142, durationMs: 366 }],
   },
@@ -431,6 +433,26 @@ export const SAMPLE_REPORTS: SampleReport[] = [
     ],
     defaultViewId: 'v_map',
     runs: [{ at: '2026-12-09T12:30:00Z', status: 'Success', trigger: 'Manual', userId: 1001, rows: 43, durationMs: 331 }],
+  },
+  {
+    id: 'qr_0022',
+    name: 'Vendors by date added',
+    description: 'Every vendor with the date it was added. Built by Customer Support; the date column is hidden from district users.',
+    module: 'DataExchange', mode: 'Visual', regionIds: [101], ownerUserId: 1001,
+    createdBy: 1001, createdOn: '2026-12-01T17:00:00Z',
+    visual: {
+      baseTable: 'dbo.DE_Vendor',
+      fields: [
+        { id: 'f1', label: 'Vendor', source: { table: 'dbo.DE_Vendor', column: 'Name' } },
+        { id: 'f2', label: 'Added on', source: { table: 'dbo.DE_Vendor', column: 'CreatedOn' } },
+      ],
+      filters: none,
+      sort: [{ field: 'f2', dir: 'desc' }],
+    },
+    parameters: [],
+    health: { status: 'Needs attention', issues: ['Created On (DE_Vendor.CreatedOn) is hidden from district users.'] },
+    starredBy: [],
+    runs: [{ at: '2026-12-02T16:00:00Z', status: 'Success', trigger: 'Manual', userId: 1001, rows: 14, durationMs: 98 }],
   },
   // --- Prompt 5: all-district datasets behind the Global dashboards ------------------------------------------------------
   {

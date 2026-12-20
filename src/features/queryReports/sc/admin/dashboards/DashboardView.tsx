@@ -9,7 +9,7 @@ import { DEMO_DISTRICTS } from '../../../access/personas';
 import { getDashboard, markDashboardRefreshed } from '../../../service/adminService';
 import { QR_ROUTES } from '../../../routes';
 import { useViewer } from '../../../store/prototypeStore';
-import { defaultFilterValues, type FilterValues } from '../../../workspace/dashboard';
+import { cellCount, defaultFilterValues, type FilterValues } from '../../../workspace/dashboard';
 import { ScButton } from '../../ui/ScUi';
 import { ErrorNote, Loading, useLoad, when } from '../adminUi';
 import { DashboardWidget } from './DashboardWidget';
@@ -56,7 +56,7 @@ export function DashboardView({ id, onBack, onEdit }: { id: string; onBack: () =
         </div>
       </div>
 
-      <FilterBar filters={d.filters} values={values} onChange={setValues} districts={districts} />
+      <FilterBar filters={d.filters} values={values} onChange={setValues} districts={districts} widgetTotal={cellCount(d.layout)} />
 
       {d.layout.rows.length === 0 ? (
         <p className="rounded border border-dashed border-gray-300 bg-white px-6 py-14 text-center text-[14px] text-gray-700">This dashboard has no widgets yet. Choose Edit to add some.</p>

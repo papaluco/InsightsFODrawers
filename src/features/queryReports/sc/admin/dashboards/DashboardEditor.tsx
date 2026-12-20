@@ -4,7 +4,7 @@
 // Native drag and drop and pointer events: no layout library.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GripVertical, Minus, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, GripVertical, Minus, Plus, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../../../../../components/Common/toastContext';
 import { ConfirmDialog } from '../../../../onboarding/components/ui/primitives';
@@ -13,10 +13,10 @@ import { useLeaveGuard } from '../../../insights/useLeaveGuard';
 import { getDashboard, saveDashboard, type DashboardDetail, type DashboardReportRow, type DashboardWidgetRow, type PickerView } from '../../../service/adminService';
 import { useViewer } from '../../../store/prototypeStore';
 import {
-  EMPTY_LAYOUT, MIN_SPAN, addWidget, defaultFilterValues, layoutSnapshot, moveCell, removeCell, resizeCell, setCellTitle, widgetIds,
+  EMPTY_LAYOUT, MIN_SPAN, cellCount, nudgeCell, addWidget, defaultFilterValues, layoutSnapshot, moveCell, removeCell, resizeCell, setCellTitle, widgetIds,
   type CellRef, type DashboardFilter, type DashboardLayout, type DropTarget,
 } from '../../../workspace/dashboard';
-import { ScTextField } from '../../ui/ScForm';
+import { ScTextArea, ScTextField } from '../../ui/ScForm';
 import { ScButton } from '../../ui/ScUi';
 import { ErrorNote, Loading, Panel, useLoad } from '../adminUi';
 import { DashboardWidget } from './DashboardWidget';
@@ -144,7 +144,7 @@ export function DashboardEditor({ id, onDone, onCancel }: { id: string | null; o
       <Panel>
         <div className="grid gap-4 px-4 py-5 md:grid-cols-3">
           <ScTextField label="Name" required value={name} onChange={(e) => { setName(e.target.value); setError(null); }} />
-          <ScTextField label="Description" className="md:col-span-2" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <ScTextArea label="Description" className="md:col-span-2" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
       </Panel>
 
@@ -171,10 +171,10 @@ export function DashboardEditor({ id, onDone, onCancel }: { id: string | null; o
         </ul>
       </Panel>
 
-      <FilterBar filters={filters} values={values} onChange={() => undefined} districts={districts} disabled />
+      <FilterBar filters={filters} values={values} onChange={() => undefined} districts={districts} disabled widgetTotal={cellCount(layout)} />
 
       <div className="flex items-center justify-between">
-        <p className="text-[13px] text-gray-700">Drag a widget by its handle to move it. Drag the right edge, or use − and +, to resize.</p>
+        <p className="text-[13px] text-gray-700">Drag a widget by its handle to move it, or use the arrow buttons. Drag the right edge, or use − and +, to resize.</p>
         <ScButton variant="outline" onClick={() => setPicker(true)}><Plus size={14} aria-hidden /> Add widget</ScButton>
       </div>
 
@@ -218,6 +218,8 @@ export function DashboardEditor({ id, onDone, onCancel }: { id: string | null; o
                     onChange={(e) => setLayout((l) => setCellTitle(l, at, e.target.value))}
                     className="h-8 min-w-0 flex-1 rounded border border-gray-300 px-2 text-[13px] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                   />
+                  <button type="button" aria-label={`Move ${cell.title ?? w?.name ?? 'widget'} earlier`} onClick={() => setLayout((l) => nudgeCell(l, at, -1))} className="rounded p-1 text-gray-700 hover:bg-gray-100"><ArrowLeft size={14} aria-hidden /></button>
+                  <button type="button" aria-label={`Move ${cell.title ?? w?.name ?? 'widget'} later`} onClick={() => setLayout((l) => nudgeCell(l, at, 1))} className="rounded p-1 text-gray-700 hover:bg-gray-100"><ArrowRight size={14} aria-hidden /></button>
                   <button type="button" aria-label="Narrower" disabled={cell.span <= MIN_SPAN} onClick={() => setLayout((l) => resizeCell(l, at, cell.span - 1))} className="rounded p-1 text-gray-700 hover:bg-gray-100 disabled:opacity-30"><Minus size={14} aria-hidden /></button>
                   <span className="w-12 text-center text-[12px] tabular-nums text-gray-700" title="Columns of 12">{cell.span}/12</span>
                   <button type="button" aria-label="Wider" disabled={cell.span >= 12} onClick={() => setLayout((l) => resizeCell(l, at, cell.span + 1))} className="rounded p-1 text-gray-700 hover:bg-gray-100 disabled:opacity-30"><Plus size={14} aria-hidden /></button>

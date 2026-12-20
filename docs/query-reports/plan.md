@@ -534,3 +534,15 @@ Scope: step 0 fixes 36–46, then SC Admin → Global dashboards (D1–D4 of the
 - **Seeded datasets.** Four Global (all-district) Query Reports with saved chart, pivot and card views feed the dashboards: import runs, exceptions by field, licensed modules by district and enrollment. The map comes from the existing "Districts by ZIP".
 - **UI.** `sc/admin/dashboards/` in the SchoolCafé grid and drawer kit: list (D1), view (D2), editor (D3), view picker drawer (D4). The canvas uses the Insights chart components. Unsaved-changes warning on leave (link click, browser unload). Delete asks first in the small confirmation dialog.
 - **Not in this prompt:** Export PDF, Email Now and Distribute for dashboards, Insights Mine and District dashboards, auto-refresh timers (a Refresh button reloads every widget), filters beyond District and Dates.
+
+---
+
+## 12. Prompt 6 plan (polish and handoff), written Dec 20, 2026
+
+Last build prompt. Order: step 0 fixes 47–54, then the polish passes, then the handoff documents and the final screenshot set.
+
+- **Step 0.** 47 the owner message follows the report's health (Broken says it no longer works). 48 the dashboard list shows the same "last refreshed" as the view (the seed carries the demo time). 49 and 50 chart category labels are all drawn (angled or shortened, full name on hover and in a data table) and count axes use whole numbers. 51 PII is a tag, not a health status (`engine/health.ts` returns `pii`; the lists and Health show a PII tag; a Hidden column still needs attention, so one seeded report shows that case). 52 one filter line, "Dates apply to N of M widgets.", and a widget footer that says when a filter doesn't apply. 53 the district picker is one alphabetical list with search. 54 the dashboard description is a multi-line box.
+- **Accessibility.** No new library (an axe install would need asking). A small Playwright audit script (scratch, not shipped) walks every key screen as each persona and reports unnamed buttons, links and fields, low-contrast text (WCAG AA, using `insights/contrast.ts`), missing focus styles and keyboard traps; what it finds is fixed and listed in handoff.md. Charts get a text alternative: a title plus a summary line (`insights/chartSummary.ts`, pure and tested) and a "Show as table" toggle.
+- **States and wording.** Every list, grid, drawer and widget gets a loading, empty and error state (audited screen by screen). One wording pass: formats, health statuses, permissions, buttons and toasts use the same names everywhere; technical text (raw ids, "prototype" jargon, SQL error text) leaves user-facing screens.
+- **Clean-up.** No TEMPORARY code, unused files or debug logging (grepped). Reset demo data is run for real and checked: inbox, history, run log, dashboards and dictionary rules come back to the seeded state. Stray dashboards are soft-deleted by the seed (no delete statements, so no approval is needed).
+- **Handoff.** `handoff.md`, `demo-script.md` and `screenshots/final/` (one per key screen, named by the brief's screen id).

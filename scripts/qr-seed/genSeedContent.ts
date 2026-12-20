@@ -36,12 +36,12 @@ out.push(`create or replace function qr_app.${FN}() returns void`);
 out.push('language plpgsql set search_path = qr_app, pg_temp as $fn$');
 out.push('begin');
 
-const healthy = (at: string) => ({ status: 'Healthy', checkedOn: at, issues: [] });
+const healthy = (at: string, pii = false) => ({ status: 'Healthy', checkedOn: at, issues: [], ...(pii ? { pii: true } : {}) });
 const ADD = (type: string, id: string, actor: number, at: string, changes: unknown) =>
   `  insert into qr_app.audit_log (entity_type, entity_id, action, actor_user_id, at, changes) select '${type}', ${q(id)}, 'Add', ${actor}, ${ts(at)}, ${j(changes)} where not exists (select 1 from qr_app.audit_log where entity_id = ${q(id)} and action = 'Add');`;
 
 for (const r of SAMPLE_REPORTS.filter((x) => !only || only.has(x.id))) {
-  const health = r.health ? { ...r.health, checkedOn: '2026-12-09T02:00:00Z' } : healthy('2026-12-09T02:00:00Z');
+  const health = r.health ? { ...r.health, checkedOn: '2026-12-09T02:00:00Z' } : healthy('2026-12-09T02:00:00Z', r.pii);
   out.push(`  -- ${r.id} ${r.name}`);
   out.push(
     `  insert into qr_app.query_report (id, version, name, description, product, scope_level, region_ids, owner_user_id, module, database, mode, visual, sql_text, parameters, views, default_view_id, template_origin, dependencies, health, created_by, created_on, updated_by, updated_on, deleted_on) values (` +

@@ -75,7 +75,7 @@ export function EmailNowDrawer({ reportName, senderName, directory, onSend, onCl
         <ScSelect label="Format" required value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)}>
           {EXPORT_FORMATS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
         </ScSelect>
-        <p className="text-[13px] text-gray-600">Sending runs the report with its saved parameters, saves the file and emails each person a link. A person without PII access gets the file without PII columns. Email is simulated in the prototype.</p>
+        <p className="text-[13px] text-gray-600">Sending runs the report with its saved parameters, saves the file and emails each person a link. A person without PII access gets the file without PII columns. Email is simulated in this demo.</p>
       </form>
     </ScDrawer>
   );

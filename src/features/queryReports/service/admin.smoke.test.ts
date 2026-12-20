@@ -79,9 +79,9 @@ describe.skipIf(!enabled)('Supabase smoke test: SC Admin (Prompt 4)', () => {
 
   it('the run log filters by outcome and shows the refusal reason', async () => {
     const support = as('customer-support');
-    const blocked = await getRunLog(support, { status: 'Blocked', limit: 20 });
-    expect(blocked.rows.every((r) => r.status === 'Blocked')).toBe(true);
-    expect(blocked.rows.some((r) => r.reason)).toBe(true);
+    const failed = await getRunLog(support, { status: 'Failed', limit: 20 });
+    expect(failed.rows.every((r) => r.status === 'Failed')).toBe(true);
+    expect(failed.rows.some((r) => r.reportId === 'qr_0008' && r.reason?.startsWith('Skipped'))).toBe(true); // the seeded skipped send, with its reason
     const mine = await getRunLog(support, { regionId: 102, limit: 20 });
     expect(mine.rows.every((r) => r.regionIds.includes(102))).toBe(true);
   });

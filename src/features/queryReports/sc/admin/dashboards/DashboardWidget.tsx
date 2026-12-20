@@ -2,7 +2,7 @@
 // in parallel with the others; if its query fails it shows its own error with Try again and the rest of the dashboard carries on.
 // Every aggregate is computed in SQL (workspace/widgetData.ts wraps the report's own T-SQL as a derived table); nothing is added up here.
 
-import { forwardRef, useCallback, useMemo, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ExternalLink, Loader2, MoreVertical, RefreshCw, Rows3 } from 'lucide-react';
 import { demoNow } from '../../../engine/demoClock';
 import { formatDateTimeUS } from '../../../engine/dateFormat';
@@ -106,16 +106,25 @@ export const DashboardWidget = forwardRef<HTMLDivElement, Props>(function Dashbo
 
   const loadDrill = useCallback(() => runWidgetSql(drill!.sql, dict, ctx, deps, 200), [drill, dict, ctx, deps]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRoot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setMenuOpen(false); menuRoot.current?.querySelector('button')?.focus(); } };
+    const away = (e: MouseEvent) => { if (menuRoot.current && !menuRoot.current.contains(e.target as Node)) setMenuOpen(false); };
+    document.addEventListener('keydown', key, true);
+    document.addEventListener('mousedown', away);
+    return () => { document.removeEventListener('keydown', key, true); document.removeEventListener('mousedown', away); };
+  }, [menuOpen]);
 
   return (
     <section ref={ref} aria-label={title} className="flex h-full min-w-0 flex-col rounded-xl border border-slate-200 bg-white shadow-sm" data-widget={widget.id}>
       <header className="flex items-start justify-between gap-2 px-4 pt-3">
         <h3 className="min-w-0 truncate text-[15px] font-semibold text-slate-900" title={title}>{title}</h3>
         {menu && (
-          <div className="relative">
+          <div className="relative" ref={menuRoot}>
             <button type="button" aria-label={`Menu for ${title}`} aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)} className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"><MoreVertical size={16} aria-hidden /></button>
             {menuOpen && (
-              <ul role="menu" className="absolute right-0 z-20 mt-1 w-48 rounded-lg border border-slate-200 bg-white py-1 text-[13px] shadow-lg" onMouseLeave={() => setMenuOpen(false)}>
+              <ul role="menu" aria-label={`${title} actions`} className="absolute right-0 z-20 mt-1 w-48 rounded-lg border border-slate-200 bg-white py-1 text-[13px] shadow-lg">
                 <li><button type="button" role="menuitem" disabled={!ready} className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-40" onClick={() => { setMenuOpen(false); openRows(); }}><Rows3 size={14} aria-hidden /> View data</button></li>
                 <li><button type="button" role="menuitem" disabled={!report} className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-40" onClick={() => { setMenuOpen(false); if (report) onRunNow?.(report.id, report.name); }}><ExternalLink size={14} aria-hidden /> Open Run Now</button></li>
                 <li><button type="button" role="menuitem" className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-slate-50" onClick={() => { setMenuOpen(false); setRetry((n) => n + 1); }}><RefreshCw size={14} aria-hidden /> Refresh this widget</button></li>
@@ -144,7 +153,7 @@ export const DashboardWidget = forwardRef<HTMLDivElement, Props>(function Dashbo
         )}
       </div>
       <footer className="px-4 pb-3 text-[12px] text-slate-600">
-        {ready ? <>Data as of {formatDateTimeUS(ready.asOf, timeZone)}{scope.appliedFilters.length > 0 && <> · Filtered by {scope.appliedFilters.join(' and ')}</>}</> : state.status === 'error' ? 'No data' : 'Loading…'}
+        {ready ? <>Data as of {formatDateTimeUS(ready.asOf, timeZone)}{scope.appliedFilters.length > 0 && <> · Filtered by {scope.appliedFilters.join(' and ')}</>}{scope.notApplied.length > 0 && <> · {scope.notApplied.join(' and ')} {scope.notApplied.length === 1 && !/s$/.test(scope.notApplied[0]) ? 'doesn’t' : 'don’t'} apply to this widget</>}</> : state.status === 'error' ? 'No data' : 'Loading…'}
       </footer>
       {drill && <DrillDrawer title={drill.title} subtitle={drill.subtitle} load={loadDrill} timeZone={timeZone} onClose={() => setDrill(null)} />}
     </section>

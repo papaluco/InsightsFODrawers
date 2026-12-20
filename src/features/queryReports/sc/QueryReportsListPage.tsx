@@ -387,6 +387,7 @@ export function QueryReportsListPage() {
                         <button type="button" onClick={() => onAction(r, 'run')} className="truncate text-left font-medium text-gray-900 hover:text-primary hover:underline">
                           {r.name}
                         </button>
+                        {r.health.pii && <span title="Uses PII columns. Only people with the PII viewer role get them." className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-900">PII</span>}
                       </div>
                     </td>
                     <td className={scTd}>{MODULE_LABEL[r.module]}</td>

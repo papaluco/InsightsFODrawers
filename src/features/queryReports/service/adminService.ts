@@ -68,6 +68,8 @@ export interface HealthItem {
   regionIds: number[];
   module: string;
   turnedOff: boolean;
+  /** Uses PII columns (a tag). */
+  pii?: boolean;
 }
 export interface OrphanItem { id: string; name: string; ownerUserId: number; ownerName: string | null; module: string; regionIds: number[]; turnedOff: boolean; reason: 'Never run' | 'Owner disabled' | 'District decommissioned' }
 export interface FailedRun { runId: number; reportId: string; reportName: string; ownerUserId: number; ownerName: string | null; startedOn: string; error: string | null; status: string }

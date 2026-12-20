@@ -19,10 +19,12 @@ describe('report health (brief: Report health items 4 and 5)', () => {
     expect(h.dependencies?.tables).toContain('dbo.DE_ImportHeader');
   });
 
-  it('Needs attention: a report that uses PII columns works for CyberSoft but not for district users', () => {
+  it('Healthy with a PII tag: using PII columns is not a health problem (Prompt 6 item 51)', () => {
     const h = assessReport(input('qr_0007'), loadTestDictionary(), [], QR_DEMO_NOW);
-    expect(h.status).toBe('Needs attention');
-    expect(h.issues.length).toBeGreaterThan(0);
+    expect(h.status).toBe('Healthy');
+    expect(h.issues).toEqual([]);
+    expect(h.pii).toBe(true);
+    expect(assessReport(input('qr_0001'), loadTestDictionary(), [], QR_DEMO_NOW).pii).toBe(false);
   });
 
   it('Broken: SQL that names a column that no longer exists', () => {
@@ -89,6 +91,5 @@ describe('one friendly wording for why a report is unhealthy (Prompt 5 items 38 
   it('gives the same text for a report whether it was seeded or validated', () => {
     const dict = loadTestDictionary();
     expect(assessReport(input('qr_0008'), dict, [], QR_DEMO_NOW).issues).toEqual(['Vendor Code (DE_Vendor.VendorCode) no longer exists.']);
-    expect(assessReport(input('qr_0007'), dict, [], QR_DEMO_NOW).issues[0]).toMatch(/^Uses PII columns: First Name \(DE_UserImport\.FirstName\)/);
   });
 });

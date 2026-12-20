@@ -86,7 +86,7 @@ export function MapView({ points, missing, format, color = '#4F46E5', valueLabel
           </span>
         ))}
       </div>
-      {missing > 0 && <p className="mt-2 text-[12px] text-slate-600">{missing} {missing === 1 ? 'ZIP code has' : 'ZIP codes have'} no coordinates in the prototype's ZIP lookup and {missing === 1 ? 'is' : 'are'} not shown.</p>}
+      {missing > 0 && <p className="mt-2 text-[12px] text-slate-600">{missing} {missing === 1 ? 'ZIP code has' : 'ZIP codes have'} no coordinates in the ZIP lookup and {missing === 1 ? 'is' : 'are'} not shown.</p>}
     </div>
   );
 }

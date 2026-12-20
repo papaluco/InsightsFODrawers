@@ -221,7 +221,7 @@ export function DistributeDrawer({ reportName, state, directory, timeZone, now, 
                 </ScSelect>
                 <ScTextField label="UserName" required value={ftp.username} onChange={(e) => setF('username', e.target.value)} error={errors['ftp.username']} autoComplete="off" />
                 <div className="relative">
-                  <ScTextField label="Password" required={!hadFtp} type={showPassword ? 'text' : 'password'} value={ftp.password} onChange={(e) => setF('password', e.target.value)} error={errors['ftp.password']} autoComplete="new-password" hint={hadFtp ? 'Not stored. Enter it to test the connection.' : 'Not stored in the prototype.'} />
+                  <ScTextField label="Password" required={!hadFtp} type={showPassword ? 'text' : 'password'} value={ftp.password} onChange={(e) => setF('password', e.target.value)} error={errors['ftp.password']} autoComplete="new-password" hint={hadFtp ? 'Not stored. Enter it to test the connection.' : 'Not stored in the demo.'} />
                   <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-2 top-2 rounded p-1 text-gray-600 hover:bg-gray-100">
                     {showPassword ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
                   </button>
@@ -259,7 +259,7 @@ export function DistributeDrawer({ reportName, state, directory, timeZone, now, 
                   {errors['schedule.days'] && <p role="alert" className="mt-1 text-[12px] text-red-600">{errors['schedule.days']}</p>}
                 </fieldset>
               )}
-              <p className="text-[13px] text-gray-600">The prototype has no background job. Use "Run due schedules now" in the prototype bar to run what is due.</p>
+              <p className="text-[13px] text-gray-600">In production a background job runs schedules. Here, use "Run due schedules now" in the demo bar to run what is due.</p>
             </div>
           )}
         </Section>

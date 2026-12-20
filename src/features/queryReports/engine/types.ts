@@ -60,4 +60,4 @@ export interface CompileResult {
   containsPii: boolean;
 }
 
-export const PROTOTYPE_LIMITATION = 'Not supported in the prototype';
+export const PROTOTYPE_LIMITATION = 'Not supported yet';

@@ -31,6 +31,8 @@ export interface HealthResult {
   id: string;
   status: HealthStatus;
   issues: string[];
+  /** The report uses PII columns. That is a tag, not a health problem (Prompt 6 item 51). */
+  pii: boolean;
   /** The dependency index; null when the report doesn't compile (the previous index is kept). */
   dependencies: { tables: string[]; columns: string[] } | null;
 }
@@ -90,14 +92,16 @@ export function assessReport(input: ValidationInput, dict: Dictionary, calendars
   const staff = compileFor(input, dict, { ...base, audience: 'cybersoft', piiViewer: true });
   const staffErrors = errorsOf(staff);
   if (staffErrors.length > 0 || !staff.ok && !staff.diagnostics.every((d) => d.code === 'PARAMETER')) {
-    return { id: input.id, status: 'Broken', issues: staffErrors.length ? friendlyIssues(staffErrors, dict) : ['It no longer compiles.'], dependencies: null };
+    return { id: input.id, status: 'Broken', issues: staffErrors.length ? friendlyIssues(staffErrors, dict) : ['It no longer compiles.'], pii: false, dependencies: null };
   }
   const district = compileFor(input, dict, { ...base, audience: 'district', piiViewer: false });
+  // Using PII columns is normal: it is tagged, and only people with the PII viewer role get them. A Hidden column is different: district users lose it.
+  const isPii = (d: Diagnostic) => !!d.table && !!d.column && findColumn(findTable(dict, d.table) ?? ({ columns: [] } as never), d.column)?.visibility === 'PII';
   const districtErrors = errorsOf(district);
-  if (districtErrors.length > 0) {
-    return { id: input.id, status: 'Needs attention', issues: friendlyIssues(districtErrors, dict), dependencies: staff.dependencies };
-  }
-  return { id: input.id, status: 'Healthy', issues: [], dependencies: staff.dependencies };
+  const otherErrors = districtErrors.filter((d) => !isPii(d));
+  const pii = staff.containsPii || districtErrors.some(isPii);
+  if (otherErrors.length > 0) return { id: input.id, status: 'Needs attention', issues: friendlyIssues(otherErrors, dict), pii, dependencies: staff.dependencies };
+  return { id: input.id, status: 'Healthy', issues: [], pii, dependencies: staff.dependencies };
 }
 
 export function assessAll(inputs: ValidationInput[], dict: Dictionary, calendars: DistrictCalendar[], now: Date): HealthResult[] {

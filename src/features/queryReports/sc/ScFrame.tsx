@@ -99,7 +99,7 @@ function ScFrameInner() {
           <span className="flex h-8 w-8 items-center justify-center rounded-md border-2 border-white text-lg font-black leading-none">S</span>
           <span className="text-[26px] font-bold tracking-tight">SchoolCafé</span>
         </Link>
-        <div className="flex h-[38px] w-[300px] items-center gap-2 rounded border border-white/30 bg-white/10 px-3 text-white/80">
+        <div className="flex h-[38px] w-[300px] items-center gap-2 rounded border border-white/30 bg-black/15 px-3 text-white">
           <Search size={18} aria-hidden />
           <span className="flex-1 text-[15px]">Quick Search</span>
           <ChevronDown size={16} aria-hidden />

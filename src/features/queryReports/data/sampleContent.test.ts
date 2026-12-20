@@ -24,8 +24,8 @@ function compile(def: { visual?: never } | { visual?: unknown; sqlText?: string;
 }
 
 describe('sample reports', () => {
-  it('has 21 reports across Data Exchange and System with the required variety', () => {
-    expect(SAMPLE_REPORTS).toHaveLength(21);
+  it('has 22 reports across Data Exchange and System with the required variety', () => {
+    expect(SAMPLE_REPORTS).toHaveLength(22);
     expect(new Set(SAMPLE_REPORTS.map((r) => r.module))).toEqual(new Set(['DataExchange', 'System']));
     expect(SAMPLE_REPORTS.some((r) => r.mode === 'SQL')).toBe(true);
     expect(SAMPLE_REPORTS.some((r) => r.schedule)).toBe(true);
@@ -48,9 +48,13 @@ describe('sample reports', () => {
   });
 
   it('district users can run the ones without PII; the PII report needs the PII viewer', () => {
-    for (const r of SAMPLE_REPORTS.filter((x) => x.health?.status !== 'Broken' && x.id !== 'qr_0007')) {
+    for (const r of SAMPLE_REPORTS.filter((x) => x.health?.status === undefined && x.id !== 'qr_0007')) {
       expect(compile(r, r.regionIds[0] ?? 101, { audience: 'district', piiViewer: false }).ok, r.name).toBe(true);
     }
+    // Needs attention: a Hidden column that district users lose (Prompt 6 item 51 keeps PII out of this status).
+    const hidden = SAMPLE_REPORTS.find((r) => r.id === 'qr_0022')!;
+    expect(compile(hidden, 101, { audience: 'district', piiViewer: false }).ok).toBe(false);
+    expect(compile(hidden, 101, { audience: 'cybersoft', piiViewer: true }).ok).toBe(true);
     const pii = SAMPLE_REPORTS.find((r) => r.id === 'qr_0007')!;
     expect(compile(pii, 101, { audience: 'district', piiViewer: false }).ok).toBe(false);
     expect(compile(pii, 101, { audience: 'district', piiViewer: true }).ok).toBe(true);

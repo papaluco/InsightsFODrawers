@@ -199,7 +199,7 @@ describe('Data Dictionary checks', () => {
 
   it('rejects tables outside the dictionary or not mirrored in the prototype', () => {
     blockedWith(run('SELECT * FROM NotATable'), /isn't in the Data Dictionary/);
-    blockedWith(run('SELECT * FROM PR_ContactInfo'), /isn't available in the prototype/);
+    blockedWith(run('SELECT * FROM PR_ContactInfo'), /isn't available yet/);
   });
 
   it('rejects functions outside the catalog and user-defined functions', () => {
@@ -279,9 +279,9 @@ describe('T-SQL → Postgres translation', () => {
 
 describe('Prototype limitations get a clear message', () => {
   it.each([
-    ['SELECT a.SiteName FROM PR_Site a CROSS APPLY (SELECT 1 AS x) b', /Not supported in the prototype: CROSS APPLY/],
-    ['SELECT SiteName FROM PR_Site PIVOT (COUNT(SiteId) FOR SiteTypeId IN ([1])) p', /Not supported in the prototype: PIVOT/],
-    ["SELECT SiteName FROM PR_Site FOR XML PATH('')", /Not supported in the prototype: FOR XML/],
+    ['SELECT a.SiteName FROM PR_Site a CROSS APPLY (SELECT 1 AS x) b', /Not supported yet: CROSS APPLY/],
+    ['SELECT SiteName FROM PR_Site PIVOT (COUNT(SiteId) FOR SiteTypeId IN ([1])) p', /Not supported yet: PIVOT/],
+    ["SELECT SiteName FROM PR_Site FOR XML PATH('')", /Not supported yet: FOR XML/],
     ['WITH RECURSIVE c AS (SELECT 1 AS n) SELECT n FROM c', /recursive CTEs/],
     ['SELECT SUM(NumLines) OVER (ORDER BY SiteName ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS s FROM PR_Site', /window frames/],
     ['DECLARE @x int', /variables \(DECLARE\)/],

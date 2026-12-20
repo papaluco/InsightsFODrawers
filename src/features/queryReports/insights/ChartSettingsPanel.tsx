@@ -117,7 +117,7 @@ export function ChartSettingsPanel({ widget, columns, suggestion, onChange, repo
 
       {widget.type === 'map' && (
         <Section title="ZIP code">
-          <Field label="ZIP field" hint="Uses the prototype's ZIP lookup for coordinates.">
+          <Field label="ZIP field" hint="Uses the ZIP lookup for coordinates.">
             <select className={inputCls} value={m.map?.zipField ?? ''} onChange={(e) => setMap({ map: { ...m.map, zipField: e.target.value, value: m.map?.value ?? { aggregate: 'COUNT', label: 'Rows' } } })}>
               <option value="">Choose a field…</option>
               {columns.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}

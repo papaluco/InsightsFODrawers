@@ -37,7 +37,7 @@ export interface SavedReport {
   defaultViewId: string;
   templateOrigin: { templateId: string; version: number } | null;
   dependencies: { tables: string[]; columns: string[] };
-  health: { status: HealthStatus; issues: string[]; checkedOn?: string };
+  health: { status: HealthStatus; issues: string[]; checkedOn?: string; /** Uses PII columns: a tag, not a problem. */ pii?: boolean };
   createdBy: number;
   createdByName: string | null;
   createdOn: string;

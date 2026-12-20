@@ -37,14 +37,16 @@ export function defaultFilterValues(filters: DashboardFilter[]): FilterValues {
   };
 }
 
-const applies = (f: DashboardFilter | undefined, widgetId: string): f is DashboardFilter => !!f && (f.appliesTo === 'all' || f.appliesTo.includes(widgetId));
+const applies = (f: DashboardFilter | undefined, widgetId: string): boolean => !!f && (f.appliesTo === 'all' || f.appliesTo.includes(widgetId));
 
 export interface WidgetScope {
   regionIds: number[];
   parameters: Record<string, ParameterValue>;
   missing: string[];
-  /** What the dashboard's filters changed for this widget, for the "Applies" hint. */
+  /** What the dashboard's filters changed for this widget. */
   appliedFilters: string[];
+  /** Filters the dashboard has that don't apply to this widget (left out of it, or its data has nothing to filter), for its footer. */
+  notApplied: string[];
 }
 
 /** The districts and parameter values one widget's query runs with. */
@@ -61,21 +63,22 @@ export function scopeForWidget(i: {
   const district = i.filters.find((f) => f.semantic === 'District');
   const date = i.filters.find((f) => f.semantic === 'Date');
   const applied: string[] = [];
+  const notApplied: string[] = [];
   let regionIds = i.report.regionIds.length ? i.report.regionIds : i.allRegionIds;
   if (applies(district, i.widgetId)) {
     regionIds = i.values.districts === 'all' ? i.allRegionIds : i.values.districts.length ? i.values.districts : i.allRegionIds;
-    applied.push(district.label);
-  }
+    applied.push(district!.label);
+  } else if (district) notApplied.push(district.label);
   const inputs: Record<string, ParameterInput> = { ...defaultInputs(i.report.parameters) };
   if (applies(date, i.widgetId) && i.values.dateSmart) {
     const dateParam = i.report.parameters.find((p) => p.type === 'dateRange' && p.semantic === 'Date');
     if (dateParam) {
       inputs[dateParam.name] = { smart: i.values.dateSmart };
-      applied.push(date.label);
-    }
-  }
+      applied.push(date!.label);
+    } else notApplied.push(date!.label);
+  } else if (date) notApplied.push(date.label);
   const resolved = resolveParameters(i.report.parameters, inputs, i.calendarFor(regionIds[0]), i.now);
-  return { regionIds, parameters: resolved.values, missing: resolved.missing.map((m) => m.name), appliedFilters: applied };
+  return { regionIds, parameters: resolved.values, missing: resolved.missing.map((m) => m.name), appliedFilters: applied, notApplied };
 }
 
 // --- Layout --------------------------------------------------------------------------------------------------
@@ -96,6 +99,11 @@ function even(cells: DashboardCell[]): DashboardCell[] {
 export function normalize(layout: DashboardLayout): DashboardLayout {
   const rows = layout.rows.filter((r) => r.cells.length > 0).map((r) => (total(r) > 12 ? { cells: even(r.cells) } : r));
   return { columns: 12, rows };
+}
+
+/** "Dates apply to 2 of 4 widgets.": the one line the filter bar uses everywhere (Prompt 6 item 52). */
+export function filterLine(filters: DashboardFilter[], widgetTotal: number): string {
+  return filters.map((f) => `${f.label} apply to ${f.appliesTo === 'all' ? widgetTotal : Math.min(f.appliesTo.length, widgetTotal)} of ${widgetTotal} widgets.`).join(' ');
 }
 
 export const cellCount = (layout: DashboardLayout) => layout.rows.reduce((a, r) => a + r.cells.length, 0);
@@ -136,6 +144,20 @@ export function moveCell(layout: DashboardLayout, from: CellRef, to: DropTarget)
     if (total(target) > 12) target.cells = even(target.cells);
   }
   return normalize({ columns: 12, rows });
+}
+
+/** The keyboard way to move a widget (drag and drop is the pointer way): one place earlier or later, crossing into the next or previous row at a row's end. */
+export function nudgeCell(layout: DashboardLayout, at: CellRef, dir: -1 | 1): DashboardLayout {
+  const row = layout.rows[at.row];
+  if (!row) return layout;
+  if (dir === -1) {
+    if (at.cell > 0) return moveCell(layout, at, { kind: 'cell', row: at.row, index: at.cell - 1 });
+    if (at.row > 0) return moveCell(layout, at, { kind: 'cell', row: at.row - 1, index: layout.rows[at.row - 1].cells.length });
+    return layout;
+  }
+  if (at.cell < row.cells.length - 1) return moveCell(layout, at, { kind: 'cell', row: at.row, index: at.cell + 2 });
+  if (at.row < layout.rows.length - 1) return moveCell(layout, at, { kind: 'cell', row: at.row + 1, index: 0 });
+  return layout;
 }
 
 /**

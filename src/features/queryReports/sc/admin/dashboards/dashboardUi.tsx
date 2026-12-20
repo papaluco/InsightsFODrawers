@@ -7,7 +7,7 @@ import { DATE_SMART_CHOICES } from '../../../engine/parameters';
 import type { DistrictCalendar } from '../../../engine/smartParameters';
 import type { DashboardDetail, DashboardReportRow, DashboardWidgetRow } from '../../../service/adminService';
 import { loadDistrictChoices, useDictionary, type DistrictChoice } from '../../../workspace/hooks';
-import { scopeForWidget, type DashboardFilter, type DashboardLayout, type FilterValues, type WidgetScope } from '../../../workspace/dashboard';
+import { filterLine, scopeForWidget, type DashboardFilter, type DashboardLayout, type FilterValues, type WidgetScope } from '../../../workspace/dashboard';
 import { DistrictPicker } from '../../workspace/DistrictPicker';
 import { ScSelect } from '../../ui/ScForm';
 
@@ -55,12 +55,14 @@ export const indexWidgets = (detail: DashboardDetail | null) => ({
 });
 
 /** The dashboard's filters across the top (D3): Dates and Districts. They apply to every widget unless a widget is left out. */
-export function FilterBar({ filters, values, onChange, districts, disabled }: {
+export function FilterBar({ filters, values, onChange, districts, disabled, widgetTotal }: {
   filters: DashboardFilter[];
   values: FilterValues;
   onChange: (v: FilterValues) => void;
   districts: DistrictChoice[];
   disabled?: boolean;
+  /** How many widgets the dashboard has, for the one-line summary. */
+  widgetTotal: number;
 }) {
   const date = filters.find((f) => f.semantic === 'Date');
   const district = filters.find((f) => f.semantic === 'District');
@@ -81,9 +83,7 @@ export function FilterBar({ filters, values, onChange, districts, disabled }: {
           onChange={(ids, all) => onChange({ ...values, districts: all ? 'all' : ids })}
         />
       )}
-      <p className="pb-2 text-[12px] text-gray-600">
-        {date && date.appliesTo !== 'all' ? `Dates apply to ${date.appliesTo.length} of the widgets. ` : ''}Filters narrow every widget whose data has that meaning.
-      </p>
+      <p className="pb-2 text-[12px] text-gray-700">{filterLine(filters, widgetTotal)}</p>
     </div>
   );
 }

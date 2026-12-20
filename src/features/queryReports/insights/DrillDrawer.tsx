@@ -29,6 +29,7 @@ export function DrillDrawer({ title, subtitle, load, timeZone, onClose }: { titl
               </tbody>
             </table>
           </div>
+          {state.result.rows.length === 0 && <p className="px-3 py-6 text-center text-[13px] text-slate-600">No rows match.</p>}
           <p className="mt-2 text-[12px] text-slate-600">{state.result.rowCount.toLocaleString()} {state.result.rowCount === 1 ? 'row' : 'rows'}{state.result.truncated ? ' (the first rows only)' : ''}.</p>
         </>
       )}

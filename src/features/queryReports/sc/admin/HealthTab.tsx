@@ -77,7 +77,7 @@ export function HealthTab() {
 
   const reportRow = (r: HealthItem) => (
     <tr key={r.id}>
-      <td className={scTd}><span className="font-semibold">{r.name}</span> {r.kind === 'Template' && <ScBadge tone="info">Template</ScBadge>} {r.turnedOff && <ScBadge tone="no">Off</ScBadge>}</td>
+      <td className={scTd}><span className="font-semibold">{r.name}</span> {r.kind === 'Template' && <ScBadge tone="info">Template</ScBadge>} {r.pii && <ScBadge tone="warn">PII</ScBadge>} {r.turnedOff && <ScBadge tone="no">Off</ScBadge>}</td>
       <td className={scTd}>{r.ownerName ?? '—'}</td>
       <td className={scTd}><ul className="list-disc pl-4 text-[13px]">{r.issues.map((i, k) => <li key={k}>{i}</li>)}</ul><p className="mt-1 text-[12px] text-gray-600">Found {when(r.checkedOn, tz)}</p></td>
       <td className={scTd}><span className="flex gap-4"><button type="button" className={linkBtn} onClick={() => navigate(QR_ROUTES.scQueryReport(r.id))}>Open report</button><button type="button" className={linkBtn} disabled={busy === `n:${r.id}`} onClick={() => void notify(r, r.ownerName)}>Notify owner</button></span></td>

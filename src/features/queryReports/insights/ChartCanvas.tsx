@@ -2,13 +2,24 @@
 // indigo first series, no chart frame. Clicking a bar, point, table row or bubble calls `onDrill` (the widget's drill setting
 // decides what happens). The SVG is what "Chart as image" and "Chart as PDF" export.
 
-import { forwardRef } from 'react';
+import { forwardRef, useId, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { formatNumber, type ColumnInfo, type WidgetDef } from '../engine/widget';
+import { formatNumber, type ColumnInfo, type NumberFormatId, type WidgetDef } from '../engine/widget';
 import type { GroupedData, MapPoint } from '../workspace/widgetData';
 import { wideRows } from '../workspace/widgetData';
 import { seriesColor, xIsDate, xLabel } from './chartFormat';
 import { MapView } from './MapView';
+import { chartSummary, shortLabel, wholeNumbersOnly } from './chartSummary';
+
+/** A category label on the x axis: angled and shortened so every one is drawn; the full name is the tooltip (and in the data table). */
+function AxisTick({ x, y, payload }: { x?: number; y?: number; payload?: { value: string } }) {
+  const full = String(payload?.value ?? '');
+  return (
+    <g transform={`translate(${x ?? 0},${y ?? 0})`}>
+      <text x={0} y={0} dy={10} textAnchor="end" transform="rotate(-35)" fill="#334155" fontSize={12}><title>{full}</title>{shortLabel(full)}</text>
+    </g>
+  );
+}
 
 export type ChartData =
   | { kind: 'grouped'; data: GroupedData }
@@ -96,11 +107,15 @@ export const ChartCanvas = forwardRef<HTMLDivElement, Props>(function ChartCanva
   const keys = d.series.length ? d.series : ['y'];
   const yName = widget.mapping.y?.label ?? 'Value';
   const common = { data: rows, margin: { top: 8, right: 16, bottom: 8, left: 8 } };
+  const whole = wholeNumbersOnly(widget, d.points.map((p) => p.y));
+  const summary = chartSummary(widget, d, isDate);
+  // Every category gets a label while there are few enough to read (about 24); a longer date axis keeps its labels apart.
+  const everyLabel = rows.length <= 24;
   const axes = (
     <>
       <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-      <XAxis dataKey="xLabel" tick={{ fontSize: 12, fill: '#334155' }} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval="preserveStartEnd" />
-      <YAxis tick={{ fontSize: 12, fill: '#334155' }} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => formatNumber(v, fmt)} />
+      <XAxis dataKey="xLabel" tick={<AxisTick />} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={everyLabel ? 0 : 'preserveStartEnd'} minTickGap={everyLabel ? 0 : 12} height={64} />
+      <YAxis tick={{ fontSize: 12, fill: '#334155' }} tickLine={false} axisLine={false} width={64} allowDecimals={!whole} domain={[0, 'auto']} tickFormatter={(v) => formatNumber(v, fmt)} />
       <Tooltip formatter={(v: number, name: string) => [formatNumber(v, fmt), name === 'y' ? yName : name]} labelStyle={{ fontWeight: 600 }} />
       {widget.format.showLegend && keys.length > 1 && <Legend iconType="square" formatter={(v: string) => <span style={{ color: '#334155', fontSize: 13 }}>{v}</span>} />}
     </>
@@ -110,7 +125,7 @@ export const ChartCanvas = forwardRef<HTMLDivElement, Props>(function ChartCanva
   return (
     <div ref={ref} data-chart-kind={widget.type} data-chart-title={title} data-chart-legend={keys.length > 1 && widget.format.showLegend ? keys.join('|') : ''} className="rounded-xl border border-slate-200 bg-white p-4">
       {head}
-      <div style={{ height }} role="img" aria-label={`${widget.type === 'line' ? 'Line' : 'Bar'} chart of ${yName}`}>
+      <div style={{ height }} role="img" aria-label={`${title ? `${title}. ` : ''}${summary}`}>
         <ResponsiveContainer width="100%" height="100%">
           {widget.type === 'line' ? (
             <LineChart {...common}>
@@ -131,7 +146,31 @@ export const ChartCanvas = forwardRef<HTMLDivElement, Props>(function ChartCanva
           )}
         </ResponsiveContainer>
       </div>
+      <p className="mt-2 text-[12px] text-slate-600">{summary}</p>
+      <DataTable widget={widget} d={d} label={label} fmt={fmt} />
       {d.truncated && <p className="mt-2 text-[12px] text-amber-800">Showing the first {d.points.length.toLocaleString()} groups. Set a Top N to see the biggest.</p>}
     </div>
   );
 });
+
+/** The chart's numbers as a table: the text alternative for people who can't see the picture (Prompt 6, accessibility). */
+function DataTable({ widget, d, label, fmt }: { widget: WidgetDef; d: GroupedData; label: (x: string | number | null) => string; fmt: NumberFormatId }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="mt-1">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="text-[12px] font-semibold text-indigo-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300">
+        {open ? 'Hide the data table' : 'Show as table'}
+      </button>
+      {open && (
+        <div id={id} className="mt-2 max-h-56 overflow-auto rounded-lg border border-slate-200">
+          <table className="w-full border-collapse text-[13px]">
+            <caption className="sr-only">{widget.format.title || 'Chart data'}</caption>
+            <thead className="bg-slate-50"><tr><th scope="col" className="px-3 py-1.5 text-left font-semibold text-slate-700">{widget.mapping.x?.field}</th>{widget.mapping.series && <th scope="col" className="px-3 py-1.5 text-left font-semibold text-slate-700">{widget.mapping.series.field}</th>}<th scope="col" className="px-3 py-1.5 text-right font-semibold text-slate-700">{widget.mapping.y?.label ?? 'Value'}</th></tr></thead>
+            <tbody>{d.points.map((p, i) => <tr key={i} className="border-t border-slate-100"><td className="px-3 py-1">{label(p.x)}</td>{widget.mapping.series && <td className="px-3 py-1">{p.series}</td>}<td className="px-3 py-1 text-right tabular-nums">{formatNumber(p.y, fmt)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

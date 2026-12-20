@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { QR_DEMO_NOW } from '../engine/demoClock';
 import type { ParameterDef } from '../engine/parameters';
-import { addWidget, cellCount, defaultFilterValues, moveCell, normalize, removeCell, resizeCell, scopeForWidget, setCellTitle, type DashboardFilter, type DashboardLayout } from './dashboard';
+import { addWidget, cellCount, filterLine, nudgeCell, defaultFilterValues, moveCell, normalize, removeCell, resizeCell, scopeForWidget, setCellTitle, type DashboardFilter, type DashboardLayout } from './dashboard';
 
 const cal = (regionId: number) => ({ regionId, timeZone: 'America/Chicago', schoolYears: [{ label: 'SY 2026–27', start: '2026-08-12', end: '2027-05-27' }] });
 const dateParam = (smart: string): ParameterDef => ({ name: 'DateRange', label: 'Run dates', type: 'dateRange', required: true, default: { smart }, semantic: 'Date', dependsOn: [] });
@@ -28,10 +28,12 @@ describe('dashboard filters flow into widgets by meaning', () => {
     const week = scopeForWidget({ ...base, values: { dateSmart: 'ThisWeek', districts: 'all' }, widgetId: 'w1', report: { parameters: [dateParam('ThisWeek')], regionIds: [] } });
     expect(card.parameters.DateRange).toEqual(week.parameters.DateRange);
     expect(card.appliedFilters).toEqual(['Districts']);
+    expect(card.notApplied).toEqual(['Dates']);
   });
   it('ignores the date filter when the report has no date parameter', () => {
     const s = scopeForWidget({ ...base, values: { dateSmart: 'Last7Days', districts: 'all' }, widgetId: 'w1', report: { parameters: [], regionIds: [] } });
     expect(s.appliedFilters).toEqual(['Districts']);
+    expect(s.notApplied).toEqual(['Dates']);
     expect(s.regionIds).toEqual([101, 102, 103]);
   });
 });
@@ -66,5 +68,21 @@ describe('dashboard layout (D3, D4)', () => {
   });
   it('re-spreads a row that holds more than 12 columns', () => {
     expect(normalize(L([['a', 8], ['b', 8]])).rows[0].cells.map((c) => c.span)).toEqual([6, 6]);
+  });
+});
+
+describe('the filter line (Prompt 6 item 52)', () => {
+  it('says how many widgets each filter applies to, in one wording', () => {
+    expect(filterLine(filters, 4)).toBe('Dates apply to 1 of 4 widgets. Districts apply to 4 of 4 widgets.');
+  });
+});
+
+describe('moving a widget with the keyboard (Prompt 6, accessibility)', () => {
+  it('swaps within a row and crosses into the next or previous row at the ends', () => {
+    const l = L([['a', 6], ['b', 6]], [['c', 12]]);
+    expect(nudgeCell(l, { row: 0, cell: 0 }, 1).rows[0].cells.map((c) => c.widgetId)).toEqual(['b', 'a']);
+    expect(nudgeCell(l, { row: 0, cell: 1 }, 1).rows[1].cells.map((c) => c.widgetId)).toEqual(['b', 'c']);
+    expect(nudgeCell(l, { row: 1, cell: 0 }, -1).rows[0].cells.map((c) => c.widgetId)).toEqual(['a', 'b', 'c']);
+    expect(nudgeCell(l, { row: 0, cell: 0 }, -1)).toBe(l);
   });
 });
