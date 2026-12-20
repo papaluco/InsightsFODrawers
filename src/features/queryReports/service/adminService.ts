@@ -179,4 +179,8 @@ export interface SaveDashboardInput { id?: string; expectedVersion?: number; nam
 export const saveDashboard = (v: Viewer, d: SaveDashboardInput) => call<DashboardSummary>('qr_admin_save_dashboard', { p_ctx: ctx(v), p_dashboard: d });
 export const cloneDashboard = (v: Viewer, id: string) => call<DashboardSummary>('qr_admin_clone_dashboard', { p_ctx: ctx(v), p_id: id });
 export const deleteDashboard = (v: Viewer, id: string) => call<{ id: string; deleted: boolean }>('qr_admin_delete_dashboard', { p_ctx: ctx(v), p_id: id });
+/** Empties the bin: removes a dashboard that was already deleted (never a seeded one), with its history. */
+export const purgeDashboard = (v: Viewer, id: string) => call<{ id: string; purged: boolean }>('qr_admin_purge_dashboard', { p_ctx: ctx(v), p_id: id });
+/** Empties the bin for a throwaway test report (already deleted, id 100 or later, named "Smoke ..."), with its history. */
+export const purgeTestReport = (v: Viewer, id: string) => call<{ id: string; purged: boolean }>('qr_admin_purge_report', { p_ctx: ctx(v), p_id: id });
 export const markDashboardRefreshed = (v: Viewer, id: string) => call<{ lastRefreshedOn: string }>('qr_admin_dashboard_refreshed', { p_ctx: ctx(v), p_id: id });

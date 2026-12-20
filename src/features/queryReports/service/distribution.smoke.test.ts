@@ -9,6 +9,7 @@ import {
   deleteInboxMessage, getDistribution, getPdfSettings, getRunFile, listAudit, listInbox, listRecipients, listRuns, markInboxRead, recordDelivery, saveDistribution,
   setPdfSettings, EMPTY_DISTRIBUTION,
 } from './distributionService';
+import { purgeTestReport } from './adminService';
 import { deleteReport, getReport, listReports, saveReport, type SavedReport } from './reportsService';
 
 const enabled = process.env.QR_SMOKE === '1';
@@ -132,7 +133,7 @@ describe.skipIf(!enabled)('Supabase smoke test: distribution, runs, history, inb
     const before = await getPdfSettings(it101);
     await expect(setPdfSettings(editor, 'Nope', 'Nope')).rejects.toMatchObject({ kind: 'forbidden' });
     await expect(setPdfSettings(support, 'Nope', 'Nope')).rejects.toMatchObject({ kind: 'forbidden' });
-    const changed = await setPdfSettings(it101, before.title, before.subtitle); // writes the same values back
+    const changed = await setPdfSettings(it101, before.title, before.subtitle); // the same values: nothing is written and no history entry is left
     expect(changed.title).toBe(before.title);
     expect(changed.templateHtml).toContain('{{Title}}');
     await expect(setPdfSettings(it101, 'x'.repeat(101), '')).rejects.toMatchObject({ kind: 'invalid' });
@@ -145,7 +146,11 @@ describe.skipIf(!enabled)('Supabase smoke test: distribution, runs, history, inb
       for (const m of mine) await deleteInboxMessage(mesaViewer, m.id).catch(() => undefined);
       expect((await listInbox(mesaViewer)).some((m) => m.subject === subject)).toBe(false);
     }
-    for (const r of cleanup) await deleteReport(editor, r.id).catch(() => undefined);
+    // Delete, then purge: nothing this test makes (the report, its runs and its history) is left behind.
+    for (const r of cleanup) {
+      await deleteReport(editor, r.id).catch(() => undefined);
+      await purgeTestReport(viewerFor('platform-admin', 101, true), r.id).catch(() => undefined);
+    }
     // The throwaway report must be gone from the list.
     if (enabled && cleanup[0]) expect((await listReports(editor)).some((r) => r.id === cleanup[0].id)).toBe(false);
   });

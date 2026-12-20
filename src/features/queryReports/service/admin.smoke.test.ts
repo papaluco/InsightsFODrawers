@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { canOpenAdminTab, viewerFor } from '../access/access';
 import type { AdminTab, PersonaId } from '../access/personas';
 import {
-  cloneDashboard, deleteDashboard, getDashboard, getDictionaryOverview, getHealth, listDashboards, listWidgetViews, saveDashboard, getImpact, getPdfOverview, getRunLog, listAdminTemplates, listAdminUsers, listForValidation, listSmartParameters,
+  cloneDashboard, deleteDashboard, getDashboard, getDictionaryOverview, getHealth, listDashboards, listWidgetViews, purgeDashboard, saveDashboard, getImpact, getPdfOverview, getRunLog, listAdminTemplates, listAdminUsers, listForValidation, listSmartParameters,
   reassignOwner, saveRules, savePdfTemplate, scanSchema, setNotifyList, setTableStatus,
 } from './adminService';
 
@@ -103,6 +103,7 @@ describe.skipIf(!enabled)('Supabase smoke test: SC Admin (Prompt 4)', () => {
     const layout = { columns: 12 as const, rows: [{ cells: [{ span: 6, widgetId: 'w_gd_errors' }, { span: 6, widgetId: 'w_gd_active' }] }] };
     const base = { name: `Smoke dashboard ${Date.now()}`, description: 'made by the smoke test', module: null, filters: [], layout };
     const made = await saveDashboard(platform, base);
+    const created = [made.id];
     try {
       expect(made.version).toBe(1);
       const again = await saveDashboard(platform, { ...base, id: made.id, expectedVersion: 1, description: 'changed' });
@@ -113,11 +114,19 @@ describe.skipIf(!enabled)('Supabase smoke test: SC Admin (Prompt 4)', () => {
       await expect(saveDashboard(platform, { ...base, name: 'Data Exchange overview' })).rejects.toMatchObject({ kind: 'conflict' }); // names are unique
       const copy = await cloneDashboard(platform, made.id);
       expect(copy.name).toBe(`Copy of ${base.name}`);
-      await deleteDashboard(platform, copy.id);
+      created.push(copy.id);
     } finally {
-      await deleteDashboard(platform, made.id);
+      // Delete, then purge: nothing this test makes (the dashboards or their history) is left behind.
+      for (const id of created) {
+        await deleteDashboard(platform, id).catch(() => undefined);
+        await purgeDashboard(platform, id).catch(() => undefined);
+      }
     }
-    expect((await listDashboards(platform)).some((d) => d.id === made.id)).toBe(false);
+    const after = await listDashboards(platform);
+    expect(created.some((id) => after.some((d) => d.id === id))).toBe(false);
+    await expect(getDashboard(platform, made.id)).rejects.toMatchObject({ kind: 'notFound' });
+    await expect(purgeDashboard(platform, 'd_0001')).rejects.toMatchObject({ kind: 'forbidden' }); // a seeded dashboard can't be purged
+    await expect(purgeDashboard(platform, 'd_0002')).rejects.toMatchObject({ kind: 'forbidden' });
   }, 60_000);
 
   it('only Customer Support and Platform admin may touch dashboards (the database refuses the rest)', async () => {

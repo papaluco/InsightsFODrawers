@@ -8,6 +8,7 @@ import { newWidget } from '../engine/widget';
 import { addWidgetView, ensureViews, withPrintSettings } from '../workspace/views';
 import { DEFAULT_PRINT } from '../engine/printLayout';
 import { emptyVisual } from '../workspace/model';
+import { purgeTestReport } from './adminService';
 import { deleteReport, getReport, getZipLocations, listRecentRuns, saveQueriositySetting, saveReport, saveViews, type SavedReport } from './reportsService';
 import { getQueriositySettings } from './queryReportsService';
 
@@ -77,6 +78,10 @@ describe.skipIf(!enabled)('Supabase smoke test: saved views, Queriosity settings
   });
 
   afterAll(async () => {
-    for (const r of cleanup) await deleteReport(editor, r.id).catch(() => undefined);
+    // Delete, then purge: nothing this test makes (the report, its runs and its history) is left behind.
+    for (const r of cleanup) {
+      await deleteReport(editor, r.id).catch(() => undefined);
+      await purgeTestReport(viewerFor('platform-admin', 101, true), r.id).catch(() => undefined);
+    }
   });
 });
