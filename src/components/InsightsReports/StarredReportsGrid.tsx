@@ -11,6 +11,8 @@ import {
   ChevronRightIcon 
 } from '../Common/Icons';
 import { RunNowButton } from './RunNowButton';
+import { QrCardActions } from '../../features/queryReports/insights/QrDirectory';
+import { isQr } from '../../features/queryReports/insights/qrCache';
 import { DistributeNowButton } from './DistributeNowButton';
 import { EmailReportAction } from './EmailReportAction';
 
@@ -125,6 +127,7 @@ const StarredReportsGrid: React.FC<Props> = ({
                             />
                           </div>
 
+                          {isQr(report) ? <QrCardActions report={report} /> : (<>
                           {/* Distribute Button - Center */}
                           <div className="flex justify-center min-w-0">
                             <DistributeNowButton
@@ -141,6 +144,7 @@ const StarredReportsGrid: React.FC<Props> = ({
   />
 </div>
 
+                          </>)}
                         </div>
                       </div>
                     </div>

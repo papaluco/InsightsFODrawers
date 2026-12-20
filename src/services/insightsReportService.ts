@@ -1,25 +1,73 @@
-import { UnifiedReport, ReportHistoryItem } from '../types/ReportTypes';
+import { UnifiedReport, ReportHistoryItem, ReportSource } from '../types/ReportTypes';
 import { mockReportData } from '../data/mockReportData';
 import { mockReportHistoryData } from '../data/mockReportHistoryData';
 import reportResponse from '../data/report_response.json';
+import { viewerFor } from '../features/queryReports/access/access';
+import { rememberQrReports } from '../features/queryReports/insights/qrCache';
+import { listReports, listRecentRuns, toggleFavorite, type SavedReport } from '../features/queryReports/service/reportsService';
+import { usePrototypeStore } from '../features/queryReports/store/prototypeStore';
+import { MODULE_LABEL } from '../features/queryReports/sc/listModel';
 
 const reportStore: UnifiedReport[] = mockReportData.map(r => ({ ...r }));
 const reportHistoryStore: ReportHistoryItem[] = [...mockReportHistoryData];
 
 let histIdCounter = reportHistoryStore.length + 1;
 
+// --- Query Reports (Prompt 3, decision 94): QR rows come from the Query Reports service, for whoever the prototype bar says is
+// using the app. Data Source shows "All". The mock rows above are untouched. -----------------------------------------------
+const currentViewer = () => {
+  const s = usePrototypeStore.getState();
+  return viewerFor(s.personaId, s.regionId, s.piiViewer);
+};
+const isQrId = (id: string) => /^qr_\d+$/.test(id);
+
+const toUnified = (r: SavedReport): UnifiedReport => ({
+  id: r.id, name: r.name, description: r.description ?? '', module: MODULE_LABEL[r.module], dataSource: 'All', sourceType: ReportSource.QueryReport,
+  owner: r.ownerName ?? '', isStarred: r.isFavorite, isScheduled: r.scheduled, distributionChannels: r.distributedMethods, lastRunDate: r.lastRun,
+});
+
+async function queryReports(): Promise<UnifiedReport[]> {
+  try {
+    const list = await listReports(currentViewer());
+    rememberQrReports(list);
+    return list.map(toUnified);
+  } catch {
+    return [];
+  }
+}
+
+async function queryReportRuns(): Promise<ReportHistoryItem[]> {
+  try {
+    const runs = await listRecentRuns(currentViewer());
+    return runs.map((r) => ({
+      id: `qr-run-${r.id}`, reportId: r.reportId, name: r.name, module: MODULE_LABEL[r.module], dataSource: 'All', sourceType: ReportSource.QueryReport,
+      runDate: r.startedOn, status: r.status === 'Success' ? 'Success' as const : 'Failure' as const,
+      distributionDetails: { channels: [r.trigger], recipients: r.runBy },
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export async function getReports(): Promise<UnifiedReport[]> {
   await delay(100);
-  return [...reportStore];
+  return [...reportStore, ...(await queryReports())];
 }
 
 export async function getReportHistory(reportId?: string): Promise<ReportHistoryItem[]> {
   await delay(75);
-  if (reportId) return reportHistoryStore.filter(h => h.reportId === reportId);
-  return [...reportHistoryStore];
+  const all = [...reportHistoryStore, ...(await queryReportRuns())];
+  if (reportId) return all.filter(h => h.reportId === reportId);
+  return all;
 }
 
 export async function toggleStarReport(id: string): Promise<UnifiedReport> {
+  if (isQrId(id)) {
+    await toggleFavorite(currentViewer(), id);
+    const r = (await queryReports()).find((x) => x.id === id);
+    if (!r) throw new Error(`Report ${id} not found`);
+    return r;
+  }
   await delay(50);
   const index = reportStore.findIndex(r => r.id === id);
   if (index === -1) throw new Error(`Report ${id} not found`);

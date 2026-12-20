@@ -1,0 +1,35 @@
+/* Queriosity page skin (Prompt 3b answers): the Data panel, configuration and filter controls take the Insights style (slate and
+ * indigo, rounded cards) while SchoolCafé Query Reports keeps its own look. The workspace is the same component in both products;
+ * this file only re-colours it when the page is wrapped in .qr-insights. No layout or behaviour changes. */
+.qr-insights {
+  --qr-indigo: #4f46e5;
+  --qr-indigo-dark: #4338ca;
+  --qr-indigo-soft: #eef2ff;
+  --qr-indigo-ring: #c7d2fe;
+}
+.qr-insights .bg-primary { background-color: var(--qr-indigo); }
+.qr-insights .hover\:bg-primary\/90:hover, .qr-insights .hover\:bg-primary-dark:hover { background-color: var(--qr-indigo-dark); }
+.qr-insights .text-primary { color: var(--qr-indigo); }
+.qr-insights .hover\:text-primary:hover { color: var(--qr-indigo-dark); }
+.qr-insights .border-primary, .qr-insights .hover\:border-primary:hover, .qr-insights .focus\:border-primary:focus { border-color: var(--qr-indigo); }
+.qr-insights .accent-primary { accent-color: var(--qr-indigo); }
+.qr-insights .focus\:ring-primary:focus, .qr-insights .focus-within\:ring-primary:focus-within { --tw-ring-color: var(--qr-indigo-ring); }
+.qr-insights .bg-primary\/10, .qr-insights .bg-primary\/5 { background-color: var(--qr-indigo-soft); }
+
+/* Cards: the Data panel and the configuration frame are rounded slate cards with a soft shadow. */
+.qr-insights aside[aria-label="Data"] { border-radius: 0.75rem; border-color: #e2e8f0; box-shadow: 0 1px 2px rgb(15 23 42 / 0.06); overflow: hidden; }
+.qr-insights aside[aria-label="Data"] > div { border-color: #f1f5f9; }
+.qr-insights aside[aria-label="Data"] > div:first-child { color: #475569; letter-spacing: 0.12em; font-size: 11px; }
+
+/* Controls: slate borders, rounded corners, indigo focus. */
+.qr-insights input:not([type="checkbox"]):not([type="radio"]), .qr-insights select, .qr-insights textarea { border-color: #cbd5e1; border-radius: 0.5rem; }
+.qr-insights input:not([type="checkbox"]):not([type="radio"]):focus, .qr-insights select:focus, .qr-insights textarea:focus {
+  border-color: var(--qr-indigo); outline: none; box-shadow: 0 0 0 2px var(--qr-indigo-ring);
+}
+.qr-insights .rounded.border, .qr-insights button.rounded { border-radius: 0.5rem; }
+.qr-insights .border-gray-200 { border-color: #e2e8f0; }
+.qr-insights .border-gray-300 { border-color: #cbd5e1; }
+.qr-insights .bg-gray-50\/60, .qr-insights .bg-gray-50 { background-color: #f8fafc; }
+.qr-insights .text-gray-600, .qr-insights .text-gray-700 { color: #475569; }
+.qr-insights .hover\:bg-gray-100:hover { background-color: #f1f5f9; }
+.qr-insights [role="group"][aria-label="Mode"] { border-radius: 0.5rem; }

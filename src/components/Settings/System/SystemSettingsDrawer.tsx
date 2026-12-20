@@ -3,6 +3,8 @@ import { Loader2 } from 'lucide-react';
 import { XIcon } from '../../Common/Icons';
 import { SystemSetting } from '../../../data/mockSystemSettingsData';
 import { getSystemSettings, updateSystemSetting } from '../../../services/systemSettingsService';
+import { getQrSettingRows, isQrSetting, saveQrSetting } from '../../../features/queryReports/settings/pdfSettingRows';
+import { useViewer } from '../../../features/queryReports/store/prototypeStore';
 import { SystemSettingsFilters, defaultFilters, SystemSettingsFilterState } from './SystemSettingsFilters';
 import { SystemSettingsGrid } from './SystemSettingsGrid';
 import { SystemSettingEditModal } from './SystemSettingEditModal';
@@ -20,18 +22,20 @@ export const SystemSettingsDrawer: React.FC<SystemSettingsDrawerProps> = ({ isOp
   const [editingSetting, setEditingSetting] = useState<SystemSetting | null>(null);
   const [detailSetting, setDetailSetting] = useState<SystemSetting | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  // Query Reports adds two rows under Reports (PDF title and subtitle); their values come from the Query Reports database.
+  const viewer = useViewer();
 
   useEffect(() => {
     if (!isOpen) return;
     setIsLoading(true);
-    getSystemSettings().then(data => {
-      setSettings(data);
+    Promise.all([getSystemSettings(), getQrSettingRows(viewer).catch(() => [])]).then(([data, qr]) => {
+      setSettings([...data, ...qr]);
       setIsLoading(false);
     });
-  }, [isOpen]);
+  }, [isOpen, viewer]);
 
   const handleSave = async (setting: SystemSetting, newValue: unknown) => {
-    const updated = await updateSystemSetting(setting.settingId, newValue);
+    const updated = isQrSetting(setting) ? await saveQrSetting(viewer, setting, newValue) : await updateSystemSetting(setting.settingId, newValue);
     setSettings(prev => prev.map(s => s.settingId === updated.settingId ? updated : s));
     setEditingSetting(null);
   };

@@ -1,0 +1,16 @@
+{
+  "note": "System tables mirrored into the Supabase schema qr_demo (plan 3.3). Single source of truth for the DDL generator (scripts/qr-seed/genSchema.mjs), the dictionary loader and the engine's 'mirrored' flag. Real table names, schema dbo.",
+  "database": "System",
+  "tables": [
+    "PR_Region", "PR_District", "State",
+    "PR_Site", "PR_SiteType", "PR_SiteTypeType",
+    "NF_User", "NF_UserStatus", "NF_Role", "NF_UserRole",
+    "PR_SCLicense", "PR_SCLicenseModules", "PR_SCLicenseStatus", "PR_SCLicenseTypes",
+    "DE_Import", "DE_ConfigType", "DE_Config",
+    "DE_ImportHeader", "DE_ImportStatus", "DE_ProcessingMethod", "DE_FileFormat",
+    "DE_ImportException",
+    "DE_Vendor", "DE_VendorRegion", "DE_APIProvider", "DE_APIProviderRegion", "DE_APISource", "DE_SISImport",
+    "DE_ImportExportSchedule", "DE_SchedulerFrequency", "DE_IntervalType",
+    "DE_UserImport"
+  ]
+}

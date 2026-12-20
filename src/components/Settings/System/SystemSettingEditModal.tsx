@@ -10,7 +10,8 @@ interface SystemSettingEditModalProps {
 
 type Step = 'edit' | 'confirm';
 
-function parseValue(raw: string, valueType: ValueType): { value: unknown; error: string } {
+function parseValue(raw: string, valueType: ValueType, allowEmpty = false): { value: unknown; error: string } {
+  if (allowEmpty && valueType === 'String') return { value: raw, error: '' };
   if (!raw.trim()) return { value: null, error: 'This field is required.' };
   switch (valueType) {
     case 'Boolean': {
@@ -69,11 +70,11 @@ export const SystemSettingEditModal: React.FC<SystemSettingEditModalProps> = ({ 
 
   if (!setting) return null;
 
-  const { value: parsedValue, error: validationError } = parseValue(rawValue, setting.valueType);
+  const { value: parsedValue, error: validationError } = parseValue(rawValue, setting.valueType, setting.allowEmpty);
   const isValid = !validationError;
 
   const handleNext = () => {
-    const { error: err } = parseValue(rawValue, setting.valueType);
+    const { error: err } = parseValue(rawValue, setting.valueType, setting.allowEmpty);
     if (err) { setError(err); return; }
     setStep('confirm');
   };
@@ -84,7 +85,7 @@ export const SystemSettingEditModal: React.FC<SystemSettingEditModalProps> = ({ 
 
   const handleValueChange = (val: string) => {
     setRawValue(val);
-    const { error: err } = parseValue(val, setting.valueType);
+    const { error: err } = parseValue(val, setting.valueType, setting.allowEmpty);
     setError(err);
   };
 

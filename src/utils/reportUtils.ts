@@ -14,6 +14,8 @@ export const getReportSourceStyle = (source: ReportSource) => {
       return { text: 'DLD', bg: 'bg-teal-50 text-teal-700', border: 'border-teal-200' };
     case ReportSource.Distributed:
       return { text: 'DR', bg: 'bg-rose-50 text-rose-600', border: 'border-rose-200' };
+    case ReportSource.QueryReport:
+      return { text: 'QR', bg: 'bg-orange-50 text-orange-700', border: 'border-orange-200' };
     default:
       return { text: 'RPT', bg: 'bg-gray-50 text-gray-600', border: 'border-gray-200' };
   }

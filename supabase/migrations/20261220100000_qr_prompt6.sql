@@ -1,0 +1,10 @@
+-- Query Reports prototype, Prompt 6 (items 47, 48, 51 and the Reset fix). APPLIED with execute_sql and recorded in the history by hand.
+-- The applied database is the reference for these function bodies (they were written as create or replace and only add to the earlier ones):
+--   qr_save_health      stores health.pii (the report uses PII columns: a tag, not a status).
+--   qr_admin_health     returns pii on every broken, needs-attention and orphan item.
+--   qr_admin_notify_owner  the subject follows the report's health: 'no longer works' (Broken), 'needs attention' (Needs attention), otherwise 'was flagged by an administrator'.
+--   qr_seed_admin_p5    qr_0007 is Healthy with pii = true; seeds qr_0022 "Vendors by date added" (Needs attention: a Hidden column); the three seeded dashboards show
+--                       the demo time as last refreshed; every dashboard that is not one of the three is hidden (deleted_on), never deleted.
+--   qr_reset_demo       runs qr_seed_dashboards() before qr_seed_admin_p5().
+--   qr_seed_admin       "delete from qr_app.dd_review_item" now has "where true": the database rejects a DELETE without a WHERE, which had broken Reset demo data
+--                       since Prompt 4 (found when Reset was run for real in Prompt 6).

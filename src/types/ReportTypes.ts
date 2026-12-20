@@ -5,6 +5,8 @@ export enum ReportSource {
   Insights = 4,
   Download = 5,
   Distributed = 6,
+  /** Query Reports (Prompt 3, decision 94): badge QR. */
+  QueryReport = 7,
 }
 
 export interface UnifiedReport {
