@@ -129,8 +129,7 @@ begin
   for r in
     select d.table_name, d.column_name from qr_app.dd_column d
     join qr_app.dd_table t on t.table_name = d.table_name and t.mirrored
-    where d.column_name <> 'Match' -- TEMPORARY until the 79 spreadsheet-artifact rows are deleted (20261219120300, awaiting approval); then remove this line
-      and not exists (select 1 from information_schema.columns c where c.table_schema = 'qr_demo' and c.table_name = d.table_name and c.column_name = d.column_name)
+    where not exists (select 1 from information_schema.columns c where c.table_schema = 'qr_demo' and c.table_name = d.table_name and c.column_name = d.column_name)
       and not exists (select 1 from qr_app.dd_review_item i where i.table_name = d.table_name and i.column_name = d.column_name and i.kind = 'Dropped column' and i.resolved_on is null)
   loop
     insert into qr_app.dd_review_item (database, kind, table_name, column_name, detail, found_on)
