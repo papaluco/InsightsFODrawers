@@ -520,3 +520,17 @@ A report that breaks after a column is blocked, a report owned by a disabled use
 
 ### 10.6 Deviations from the brief (reasons in the report)
 The admin works on the 32 mirrored tables (the other 675 aren't in the prototype). Validation compiles in the browser. "Turn off" stops a report's schedule and distribution (the brief says Delete; Delete stays available). The scan compares the mirrored schema with the dictionary; there is no source system to scan.
+
+---
+
+## 11. Prompt 5 plan (Global dashboards), written Dec 19, 2026
+
+Scope: step 0 fixes 36–46, then SC Admin → Global dashboards (D1–D4 of the brief, using the three saved objects and their JSON). Decisions made here, all within the brief:
+
+- **No new library.** The layout editor uses native drag and drop (move a widget to another cell or row) and pointer dragging on a handle (resize across the 12 columns). The brief's row-and-cell layout (`layout.rows[].cells[{span, widgetId}]`) is kept, so drag and drop changes only how it is edited.
+- **Same engine as Run Now.** A dashboard widget is a row of `qr_app.widget` over a Query Report. Its data comes from `workspace/widgetData.ts` (the aggregate runs in SQL over the report's own T-SQL, scoped and checked like any query). `workspace/dashboard.ts` (pure) turns the dashboard's filters into each widget's query context: the District filter sets the districts, the Date filter fills any date parameter whose meaning is Date, and a filter can apply to named widgets only (`appliesTo`).
+- **Parallel and isolated.** Every widget loads on its own (one query each); a failing widget shows its own error and a Retry, and the others keep going.
+- **Database.** `dashboard` gains `description` and `last_refreshed_on`. `qr_admin_*` functions for list, get, save (optimistic version), clone, delete (soft), view picker and "refreshed" all check `qr_app.require_admin(ctx, 'global-dashboards')`, so only Customer Support and Platform admin pass. Reset demo data restores the three seeded dashboards (`qr_seed_dashboards()`).
+- **Seeded datasets.** Four Global (all-district) Query Reports with saved chart, pivot and card views feed the dashboards: import runs, exceptions by field, licensed modules by district and enrollment. The map comes from the existing "Districts by ZIP".
+- **UI.** `sc/admin/dashboards/` in the SchoolCafé grid and drawer kit: list (D1), view (D2), editor (D3), view picker drawer (D4). The canvas uses the Insights chart components. Unsaved-changes warning on leave (link click, browser unload). Delete asks first in the small confirmation dialog.
+- **Not in this prompt:** Export PDF, Email Now and Distribute for dashboards, Insights Mine and District dashboards, auto-refresh timers (a Refresh button reloads every widget), filters beyond District and Dates.

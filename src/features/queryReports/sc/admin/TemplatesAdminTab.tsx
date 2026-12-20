@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../../../onboarding/components/ui/primitives';
 import { MODULE_LABEL } from '../listModel';
 import { listAdminTemplates, listTemplateVersions, type AdminTemplate } from '../../service/adminService';
 import { deleteReport, setTemplateStatus } from '../../service/reportsService';
+import { canManageTemplates } from '../../access/access';
 import { useViewer } from '../../store/prototypeStore';
 import { QR_ROUTES } from '../../routes';
 import { ScDrawer } from '../ui/ScDrawer';
@@ -23,6 +24,8 @@ export function TemplatesAdminTab() {
   const [versions, setVersions] = useState<AdminTemplate | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<AdminTemplate | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const canManage = canManageTemplates(viewer);
+  const why = canManage ? undefined : 'Customer Support edits and publishes templates.';
 
   const act = async (id: string, fn: () => Promise<unknown>, done: string) => {
     setBusy(id);
@@ -30,7 +33,7 @@ export function TemplatesAdminTab() {
   };
 
   return (
-    <Panel title="Templates">
+    <Panel title="Templates" actions={canManage ? undefined : <span className="text-[13px] text-gray-600">Read-only for your role: Customer Support edits and publishes templates.</span>}>
       {list.error ? <ErrorNote message={list.error} /> : list.loading && !list.data ? <Loading /> : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
@@ -48,12 +51,12 @@ export function TemplatesAdminTab() {
                   <td className={scTd}>{t.updatedBy ?? '—'}<p className="text-[12px] text-gray-600">{when(t.updatedOn)}</p></td>
                   <td className={scTd}>
                     <span className="flex flex-wrap gap-4">
-                      <button type="button" className={linkBtn} onClick={() => navigate(QR_ROUTES.scQueryReport(t.id))}>Edit</button>
+                      <button type="button" className={linkBtn} onClick={() => navigate(QR_ROUTES.scQueryReport(t.id))} disabled={!canManage} title={why}>Edit</button>
                       {t.status === 'Draft'
-                        ? <button type="button" className={linkBtn} disabled={busy === t.id} onClick={() => void act(t.id, () => setTemplateStatus(viewer, t.id, 'Published'), `${t.name} published as version ${(t.version ?? 0) + 1}.`)}>Publish</button>
-                        : <button type="button" className={linkBtn} disabled={busy === t.id} onClick={() => void act(t.id, () => setTemplateStatus(viewer, t.id, 'Draft'), `${t.name} unpublished.`)}>Unpublish</button>}
+                        ? <button type="button" className={linkBtn} disabled={busy === t.id || !canManage} title={why} onClick={() => void act(t.id, () => setTemplateStatus(viewer, t.id, 'Published'), `${t.name} published as version ${(t.version ?? 0) + 1}.`)}>Publish</button>
+                        : <button type="button" className={linkBtn} disabled={busy === t.id || !canManage} title={why} onClick={() => void act(t.id, () => setTemplateStatus(viewer, t.id, 'Draft'), `${t.name} unpublished.`)}>Unpublish</button>}
                       <button type="button" className={linkBtn} onClick={() => setVersions(t)}>Versions ({t.versions})</button>
-                      <button type="button" className={linkBtn} onClick={() => setConfirmDelete(t)}>Delete</button>
+                      <button type="button" className={linkBtn} onClick={() => setConfirmDelete(t)} disabled={!canManage} title={why}>Delete</button>
                     </span>
                   </td>
                 </tr>
@@ -66,7 +69,7 @@ export function TemplatesAdminTab() {
       {confirmDelete && (
         <ConfirmDialog title={`Delete the template "${confirmDelete.name}"?`} confirmLabel="Delete" destructive
           onConfirm={() => { const t = confirmDelete; setConfirmDelete(null); void act(t.id, () => deleteReport(viewer, t.id), `${t.name} was deleted. Copies keep working.`); }} onClose={() => setConfirmDelete(null)}>
-          <p>{confirmDelete.copies} {confirmDelete.copies === 1 ? 'copy was' : 'copies were'} made from it. Copies are never deleted with their template.</p>
+          <p>Existing copies aren't affected{confirmDelete.copies > 0 ? `: ${confirmDelete.copies} ${confirmDelete.copies === 1 ? 'copy was' : 'copies were'} made from it and ${confirmDelete.copies === 1 ? 'keeps' : 'keep'} working` : ''}. People just can't start new copies from it.</p>
         </ConfirmDialog>
       )}
     </Panel>

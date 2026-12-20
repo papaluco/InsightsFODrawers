@@ -18,11 +18,13 @@ interface Props {
   list: ImpactReport[];
   onConfirm: () => Promise<void>;
   onCancel: () => void;
+  /** Turns "DE_Vendor.Description" into the friendly name with the raw name in brackets. */
+  refLabel?: (raw: string) => string;
 }
 
 const TONE: Record<Effect, 'danger' | 'warn' | 'info'> = { Breaks: 'danger', 'Needs attention': 'warn', 'No effect': 'info' };
 
-export function ImpactDrawer({ title, change, summary, list, onConfirm, onCancel }: Props) {
+export function ImpactDrawer({ title, change, summary, list, onConfirm, onCancel, refLabel = (r) => r }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const confirm = async () => {
@@ -58,7 +60,7 @@ export function ImpactDrawer({ title, change, summary, list, onConfirm, onCancel
                 <span>{r.name} <span className="font-normal text-gray-600">· {r.kind}</span></span>
                 <span className="flex gap-1.5">{r.scheduled && <ScBadge tone="info">Scheduled</ScBadge>}{r.distributed && <ScBadge tone="info">Distributed</ScBadge>}</span>
               </p>
-              <p className="text-[13px] text-gray-700">{EFFECT_TEXT[summary.effect](r.uses.join(', ') || 'what changed')}</p>
+              <p className="text-[13px] text-gray-700">{EFFECT_TEXT[summary.effect](r.uses.map(refLabel).join(', ') || 'what changed')}</p>
               <p className="text-[12px] text-gray-600">Owner: {r.ownerName ?? 'Unknown'}</p>
             </li>
           ))}

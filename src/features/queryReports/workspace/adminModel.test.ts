@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadTestDictionary } from '../engine/testFixtures';
-import { buildDictionaryRows, canEditModule, EMPTY_DICTIONARY_FILTERS, filterRows, inReviewQueue, statusLabel } from './adminModel';
+import { buildDictionaryRows, canEditModule, EMPTY_DICTIONARY_FILTERS, filterRows, friendlyRef, inReviewQueue, statusLabel } from './adminModel';
+import { bannerText } from '../sc/admin/HealthTab';
 
 describe('Data Dictionary list (A1)', () => {
   const dict = loadTestDictionary();
@@ -30,5 +31,18 @@ describe('Data Dictionary list (A1)', () => {
     expect(canEditModule('DataExchange', 'System')).toBe(false);
     expect(canEditModule('DataExchange', 'DataExchange')).toBe(true);
     expect(canEditModule('read', 'DataExchange')).toBe(false);
+  });
+});
+
+describe('admin wording (Prompt 5 items 36 and 39)', () => {
+  it('the health banner leads with the problems', () => {
+    expect(bannerText({ broken: 2, needsAttention: 1, healthy: 18 })).toBe('2 broken · 1 needs attention · 18 healthy');
+    expect(bannerText({ broken: 0, needsAttention: 3, healthy: 5 })).toBe('3 need attention · 5 healthy');
+    expect(bannerText({ broken: 0, needsAttention: 0, healthy: 21 })).toBe('21 healthy');
+  });
+  it('shows a column by its friendly name with the raw name in brackets', () => {
+    const dict = loadTestDictionary();
+    expect(friendlyRef(dict, 'DE_Vendor.Description')).toBe('Description (DE_Vendor.Description)');
+    expect(friendlyRef(dict, 'dbo.DE_Vendor')).toMatch(/\(DE_Vendor\)$/);
   });
 });

@@ -1,7 +1,7 @@
 // Data Dictionary admin (A1): the list rows, filters and counts. Pure TypeScript; the component renders what this decides.
 
 import type { Audience, DictTable, Dictionary, QrModule, TenantScope } from '../engine/dictionary';
-import { effectiveVisibility } from '../engine/dictionary';
+import { defaultFriendlyName, effectiveVisibility, findColumn, findTable } from '../engine/dictionary';
 
 export type TableStatus = 'Suggested' | 'Approved' | 'Changed' | 'Blocked';
 
@@ -81,4 +81,16 @@ export const inReviewQueue = (r: DictionaryRow): boolean => r.status === 'Sugges
 /** The modules a role may change: Platform admin all, a module PM their own, Customer Support none. */
 export function canEditModule(access: 'none' | 'read' | 'all' | 'DataExchange', module: QrModule): boolean {
   return access === 'all' || (access === 'DataExchange' && module === 'DataExchange');
+}
+
+/**
+ * "Description (DE_Vendor.Description)" or "Vendors (DE_Vendor)": the dictionary's friendly name with the raw name in brackets, for
+ * admin screens (Prompt 5 item 39). District-facing text drops the brackets.
+ */
+export function friendlyRef(dict: Dictionary, raw: string): string {
+  const [table, column] = raw.replace(/^dbo\./, '').split('.');
+  const t = findTable(dict, table);
+  if (!column) return `${t?.friendlyName ?? defaultFriendlyName(table)} (${table})`;
+  const c = t ? findColumn(t, column) : undefined;
+  return `${c?.friendlyName ?? defaultFriendlyName(column)} (${table}.${column})`;
 }

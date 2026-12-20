@@ -6,7 +6,7 @@ import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, Loader2 } from 'lucide-react';
 import type { Dictionary } from '../engine/dictionary';
 import type { QueryContext } from '../engine/types';
-import { drillRowsSql, widgetProblem, type ColumnInfo, type Suggestion, type WidgetDef } from '../engine/widget';
+import { drillRowsSql, PII_WITHHELD_MESSAGE, widgetProblem, type ColumnInfo, type Suggestion, type WidgetDef } from '../engine/widget';
 import { runWidgetSql, liveDeps, loadCard, loadGrouped, loadMap, loadPivot, type PivotData, type RunDeps } from '../workspace/widgetData';
 import { ChartCanvas, type ChartData, type DrillClick } from './ChartCanvas';
 import { xIsDate, xLabel } from './chartFormat';
@@ -106,7 +106,7 @@ export const ChartTab = forwardRef<HTMLDivElement, ChartTabProps>(function Chart
   const loadDrill = useCallback(() => runWidgetSql(drill!.sql, env.dict, env.ctx, deps, 200), [drill, env.dict, env.ctx, deps]);
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[1fr_340px]">
+    <div className={`grid items-start gap-4 ${problem === PII_WITHHELD_MESSAGE ? '' : 'lg:grid-cols-[1fr_340px]'}`}>
       <div className="min-w-0 space-y-3">
         {stack.length > 0 && (
           <nav aria-label="Drill path" className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -126,10 +126,10 @@ export const ChartTab = forwardRef<HTMLDivElement, ChartTabProps>(function Chart
           <Empty><span className="flex items-center gap-2"><Loader2 size={16} className="animate-spin" aria-hidden /> Drawing…</span></Empty>
         )}
       </div>
-      <ChartSettingsPanel
+      {problem !== PII_WITHHELD_MESSAGE && <ChartSettingsPanel
         widget={widget} columns={env.columns} suggestion={suggestion} onChange={(w) => { setStack([]); onWidget(w); }} reports={env.reports}
         onSaveAsView={onSaveAsView} editingView={editingView} canSaveView={env.canSaveView} saveBlockedReason={env.saveBlockedReason}
-      />
+      />}
       {drill && <DrillDrawer title={drill.title} subtitle={drill.subtitle} load={loadDrill} timeZone={env.timeZone} onClose={() => setDrill(null)} />}
     </div>
   );
@@ -154,7 +154,7 @@ export function PivotTab({ env, widget, onWidget, editingView, onSaveAsView }: P
   useEffect(() => { report?.(ready ? { data: ready, format: widget.format.numberFormat, valueLabel: widget.mapping.pivot?.values.label ?? 'Value', title: widget.format.title } : null); }, [ready, report, widget.format.numberFormat, widget.format.title, widget.mapping.pivot?.values.label]);
   useEffect(() => () => report?.(null), [report]);
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[1fr_340px]">
+    <div className={`grid items-start gap-4 ${problem === PII_WITHHELD_MESSAGE ? '' : 'lg:grid-cols-[1fr_340px]'}`}>
       <div className="min-w-0">
         {problem ? <Empty>{problem}</Empty> : state.status === 'error' ? (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-[14px] text-red-900">{state.error}</div>
@@ -164,7 +164,7 @@ export function PivotTab({ env, widget, onWidget, editingView, onSaveAsView }: P
           </div>
         ) : <Empty><span className="flex items-center gap-2"><Loader2 size={16} className="animate-spin" aria-hidden /> Calculating…</span></Empty>}
       </div>
-      <PivotSettingsPanel widget={widget} columns={env.columns} onChange={onWidget} onSaveAsView={onSaveAsView} editingView={editingView} canSaveView={env.canSaveView} saveBlockedReason={env.saveBlockedReason} />
+      {problem !== PII_WITHHELD_MESSAGE && <PivotSettingsPanel widget={widget} columns={env.columns} onChange={onWidget} onSaveAsView={onSaveAsView} editingView={editingView} canSaveView={env.canSaveView} saveBlockedReason={env.saveBlockedReason} />}
     </div>
   );
 }

@@ -15,12 +15,17 @@ import { QR_ROUTES } from '../../routes';
 import { loadDictionaryOnce, invalidateDictionary } from '../../workspace/hooks';
 import { runValidation, summaryText } from '../../workspace/validation';
 import type { ValidationInput } from '../../engine/health';
+import { friendlyRef } from '../../workspace/adminModel';
 import { ScChipPicker } from '../ui/ScChipPicker';
 import { ScSelect } from '../ui/ScForm';
 import { ScDrawer } from '../ui/ScDrawer';
 import { ScBadge, ScTh, scTd } from '../ui/ScGrid';
 import { ScButton } from '../ui/ScUi';
 import { ErrorNote, Loading, Panel, linkBtn, useLoad, when } from './adminUi';
+
+/** "2 broken · 1 needs attention · 18 healthy" (Prompt 5 item 36): problems first. */
+export const bannerText = (c: { broken: number; needsAttention: number; healthy: number }): string =>
+  [c.broken ? `${c.broken} broken` : null, c.needsAttention ? `${c.needsAttention} ${c.needsAttention === 1 ? 'needs' : 'need'} attention` : null, `${c.healthy} healthy`].filter(Boolean).join(' · ');
 
 type CardId = 'pendingReview' | 'schemaChanges' | 'broken' | 'needsAttention' | 'failedRuns' | 'orphaned';
 
@@ -45,6 +50,7 @@ export function HealthTab() {
 
   const health = useLoad(() => getHealth(viewer), [viewer.persona.id]);
   const users = useLoad(() => listAdminUsers(viewer), [viewer.persona.id]);
+  const dict = useLoad(() => loadDictionaryOnce().then((d) => ({ dictionary: d.dictionary })), []);
   const h = health.data;
 
   const run = async (key: string, fn: () => Promise<string>) => {
@@ -62,7 +68,7 @@ export function HealthTab() {
     return r.newColumns + r.droppedColumns === 0 ? 'The scan found nothing new.' : `The scan found ${r.newColumns} new and ${r.droppedColumns} dropped columns.`;
   });
   const notify = (item: { id: string; name: string }, owner: string | null) => run(`n:${item.id}`, async () => {
-    await notifyOwner(viewer, item.id, `Please check "${item.name}": it needs attention.`);
+    await notifyOwner(viewer, item.id, '');
     return `Notified ${owner ?? 'the owner'}.`;
   });
 
@@ -73,8 +79,7 @@ export function HealthTab() {
     <tr key={r.id}>
       <td className={scTd}><span className="font-semibold">{r.name}</span> {r.kind === 'Template' && <ScBadge tone="info">Template</ScBadge>} {r.turnedOff && <ScBadge tone="no">Off</ScBadge>}</td>
       <td className={scTd}>{r.ownerName ?? '—'}</td>
-      <td className={scTd}><ul className="list-disc pl-4 text-[13px]">{r.issues.map((i, k) => <li key={k}>{i}</li>)}</ul></td>
-      <td className={scTd}>{when(r.checkedOn, tz)}</td>
+      <td className={scTd}><ul className="list-disc pl-4 text-[13px]">{r.issues.map((i, k) => <li key={k}>{i}</li>)}</ul><p className="mt-1 text-[12px] text-gray-600">Found {when(r.checkedOn, tz)}</p></td>
       <td className={scTd}><span className="flex gap-4"><button type="button" className={linkBtn} onClick={() => navigate(QR_ROUTES.scQueryReport(r.id))}>Open report</button><button type="button" className={linkBtn} disabled={busy === `n:${r.id}`} onClick={() => void notify(r, r.ownerName)}>Notify owner</button></span></td>
     </tr>
   );
@@ -88,12 +93,12 @@ export function HealthTab() {
         </Grid>;
       case 'schemaChanges':
         return <Grid cols={['What changed', 'Found', 'Reports affected', 'Actions']} empty={h.schemaChanges.length === 0} emptyText="The last scan found no changes.">
-          {h.schemaChanges.map((i) => <tr key={i.id}><td className={scTd}><span className="font-semibold">{i.kind}</span>: {i.table}{i.column ? `.${i.column}` : ''}<p className="text-[13px] text-gray-600">{i.detail}</p></td><td className={scTd}>{when(i.foundOn, tz)}</td><td className={scTd}>{i.affected.length ? i.affected.map((a) => a.name).join(', ') : 'None'}</td><td className={scTd}><button type="button" className={linkBtn} onClick={() => navigate(`${QR_ROUTES.scAdmin}/dictionary?table=${i.table}`)}>Open in the Data Dictionary</button></td></tr>)}
+          {h.schemaChanges.map((i) => <tr key={i.id}><td className={scTd}><span className="font-semibold">{i.kind}</span>: {dict.data ? friendlyRef(dict.data.dictionary, `${i.table}${i.column ? `.${i.column}` : ''}`) : i.table}<p className="text-[13px] text-gray-600">{i.detail}</p></td><td className={scTd}>{when(i.foundOn, tz)}</td><td className={scTd}>{i.affected.length ? i.affected.map((a) => a.name).join(', ') : 'None'}</td><td className={scTd}><button type="button" className={linkBtn} onClick={() => navigate(`${QR_ROUTES.scAdmin}/dictionary?table=${i.table}`)}>Open in the Data Dictionary</button></td></tr>)}
         </Grid>;
       case 'broken':
-        return <Grid cols={['Report', 'Owner', 'Why', 'Checked', 'Actions']} empty={h.broken.length === 0} emptyText="No report is broken.">{h.broken.map(reportRow)}</Grid>;
+        return <Grid cols={['Report', 'Owner', 'Why', 'Actions']} empty={h.broken.length === 0} emptyText="No report is broken.">{h.broken.map(reportRow)}</Grid>;
       case 'needsAttention':
-        return <Grid cols={['Report', 'Owner', 'Why', 'Checked', 'Actions']} empty={h.needsAttention.length === 0} emptyText="No report needs attention.">{h.needsAttention.map(reportRow)}</Grid>;
+        return <Grid cols={['Report', 'Owner', 'Why', 'Actions']} empty={h.needsAttention.length === 0} emptyText="No report needs attention.">{h.needsAttention.map(reportRow)}</Grid>;
       case 'failedRuns':
         return <Grid cols={['Report', 'Owner', 'When', 'Why', 'Actions']} empty={h.failedRuns.length === 0} emptyText="No scheduled run failed in the last 7 days.">
           {h.failedRuns.map((f) => <tr key={f.runId}><td className={scTd}><span className="font-semibold">{f.reportName}</span></td><td className={scTd}>{f.ownerName ?? '—'}</td><td className={scTd}>{when(f.startedOn, tz)}</td><td className={scTd}>{f.error ?? f.status}</td>
@@ -115,7 +120,13 @@ export function HealthTab() {
       {health.error ? <ErrorNote message={health.error} /> : health.loading && !h ? <Loading /> : h && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-gray-200 bg-white px-4 py-3">
-            <p className="flex items-center gap-2 text-[14px] text-gray-800"><CheckCircle2 size={18} className="text-emerald-600" aria-hidden /> {h.counts.healthy} reports and templates are healthy · Last scan {when(h.lastScan, tz)}</p>
+            <p className="flex flex-wrap items-center gap-2 text-[14px] text-gray-800" data-testid="health-banner">
+              {h.counts.broken + h.counts.needsAttention === 0
+                ? <CheckCircle2 size={18} className="text-emerald-600" aria-label="Nothing needs attention" />
+                : h.counts.broken > 0 ? <XCircle size={18} className="text-red-600" aria-label="Something is broken" /> : <AlertTriangle size={18} className="text-amber-600" aria-label="Something needs attention" />}
+              <span className="font-semibold">{bannerText(h.counts)}</span>
+              <span className="text-gray-600">· Last scan {when(h.lastScan, tz)}</span>
+            </p>
             <div className="flex gap-2">
               <ScButton variant="outline" onClick={() => void scan()} disabled={busy !== null}>{busy === 'scan' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ScanSearch size={14} aria-hidden />} Scan now</ScButton>
               <ScButton onClick={() => void validate()} disabled={busy !== null}>{busy === 'validate' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ShieldCheck size={14} aria-hidden />} Validate now</ScButton>

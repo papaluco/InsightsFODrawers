@@ -110,7 +110,7 @@ export const PERSONAS: Persona[] = [
     permissions: { view: true, create: true, edit: true, delete: true },
     piiViewerDefault: true,
     users: { userId: 1002, name: 'Alex Lockridge' },
-    adminTabs: ['dictionary', 'health', 'run-log', 'smart-parameters', 'pdf-template', 'global-dashboards'],
+    adminTabs: ['dictionary', 'health', 'run-log', 'templates', 'smart-parameters', 'pdf-template', 'global-dashboards'],
     dictionaryAccess: 'all',
     districtAdmin: false,
     description: 'Owns the Data Dictionary (all modules), smart parameters and the PDF template layout.',

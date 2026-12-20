@@ -9,12 +9,12 @@ import { useNavigate } from 'react-router-dom';
 import { useToast } from '../../../../components/Common/toastContext';
 import { ConfirmDialog } from '../../../onboarding/components/ui/primitives';
 import { findTable, type Audience, type DictColumn, type DictTable, type Dictionary, type Meaning, type TenantScope, type Visibility } from '../../engine/dictionary';
-import { strongestChange, summarizeImpact, type ChangeKind, type ImpactReport } from '../../engine/impact';
+import { effectOf, strongestChange, summarizeImpact, type ChangeKind, type ImpactReport } from '../../engine/impact';
 import { getAdminHistory, getDictionaryOverview, getImpact, saveRules, setRelationship, setTableStatus, type AuditChange, type ImpactTarget } from '../../service/adminService';
 import { loadDictionary } from '../../service/queryReportsService';
 import { useViewer } from '../../store/prototypeStore';
 import { QR_ROUTES } from '../../routes';
-import { canEditModule, statusLabel } from '../../workspace/adminModel';
+import { canEditModule, friendlyRef, statusLabel } from '../../workspace/adminModel';
 import { invalidateDictionary } from '../../workspace/hooks';
 import { ScSelect, ScTextField } from '../ui/ScForm';
 import { ScBadge, ScTh, scTd } from '../ui/ScGrid';
@@ -73,6 +73,7 @@ export function TableDetail({ table, onClose, access }: { table: string; onClose
     const audit: AuditChange[] = [];
     const targets: ImpactTarget[] = [];
     const kinds: ChangeKind[] = [];
+    const notices: string[] = [];
     for (const c of t.columns) {
       const e = colEdits[c.name];
       if (!e) continue;
@@ -87,6 +88,7 @@ export function TableDetail({ table, onClose, access }: { table: string; onClose
         if (e.visibility === 'Hidden' || e.visibility === 'Blocked' || e.visibility === 'PII') {
           targets.push({ table: t.name, column: c.name });
           kinds.push(e.visibility);
+          notices.push(`${c.friendlyName} in ${t.friendlyName} is now ${e.visibility === 'Blocked' ? 'blocked' : e.visibility === 'Hidden' ? 'hidden from district users' : 'PII, so only people with the PII viewer role can see it'}.`);
         }
       }
       if ((e.resolveTable !== undefined || e.resolveColumn !== undefined) && (e.resolveTable ?? c.resolveTo?.table) && (e.resolveColumn ?? c.resolveTo?.column)) {
@@ -98,9 +100,9 @@ export function TableDetail({ table, onClose, access }: { table: string; onClose
     const tableChanges: Record<string, unknown> = {};
     if (tableEdit.friendlyName !== undefined && tableEdit.friendlyName !== t.friendlyName) { tableChanges.friendlyName = tableEdit.friendlyName; audit.push({ field: 'Friendly name', before: t.friendlyName, after: tableEdit.friendlyName }); }
     if (tableEdit.description !== undefined && tableEdit.description !== (t.description ?? '')) { tableChanges.description = tableEdit.description; audit.push({ field: 'Description', before: t.description ?? '', after: tableEdit.description }); }
-    if (tableEdit.tenantScope && tableEdit.tenantScope !== t.tenantScope) { tableChanges.tenantScope = tableEdit.tenantScope; audit.push({ field: 'Tenant scope', before: t.tenantScope, after: tableEdit.tenantScope }); targets.push({ table: t.name, column: null }); kinds.push(tableEdit.tenantScope === 'Blocked' ? 'Blocked' : 'ScopeChange'); }
-    if (tableEdit.audience && tableEdit.audience !== t.audience) { tableChanges.audience = tableEdit.audience; audit.push({ field: 'Audience', before: t.audience, after: tableEdit.audience }); targets.push({ table: t.name, column: null }); kinds.push(tableEdit.audience === 'None' ? 'Blocked' : 'ScopeChange'); }
-    return { columns, tableChanges, audit, targets, kind: strongestChange(kinds) };
+    if (tableEdit.tenantScope && tableEdit.tenantScope !== t.tenantScope) { tableChanges.tenantScope = tableEdit.tenantScope; audit.push({ field: 'Tenant scope', before: t.tenantScope, after: tableEdit.tenantScope }); targets.push({ table: t.name, column: null }); kinds.push(tableEdit.tenantScope === 'Blocked' ? 'Blocked' : 'ScopeChange'); notices.push(tableEdit.tenantScope === 'Blocked' ? `${t.friendlyName} is now blocked.` : `Who can use ${t.friendlyName} changed.`); }
+    if (tableEdit.audience && tableEdit.audience !== t.audience) { tableChanges.audience = tableEdit.audience; audit.push({ field: 'Audience', before: t.audience, after: tableEdit.audience }); targets.push({ table: t.name, column: null }); kinds.push(tableEdit.audience === 'None' ? 'Blocked' : 'ScopeChange'); notices.push(tableEdit.audience === 'None' ? `${t.friendlyName} is no longer available.` : `Who can use ${t.friendlyName} changed.`); }
+    return { columns, tableChanges, audit, targets, kind: strongestChange(kinds), notice: notices.join(' ') };
   }, [t, colEdits, tableEdit]);
 
   const finish = () => { setColEdits({}); setTableEdit({}); invalidateDictionary(); dict.reload(); overview.reload(); };
@@ -108,7 +110,7 @@ export function TableDetail({ table, onClose, access }: { table: string; onClose
   const save = async () => {
     if (!t || !plan) return;
     const apply = async () => {
-      await saveRules(viewer, { table: t.name, tableChanges: plan.tableChanges, columns: plan.columns, audit: plan.audit });
+      await saveRules(viewer, { table: t.name, tableChanges: plan.tableChanges, columns: plan.columns, audit: [...(plan.notice ? [{ field: '_notice', after: plan.notice, effect: effectOf(plan.kind) }] : []), ...plan.audit] });
       showToast('Saved. The rules apply on the next run, with no redeploy.', 'success');
       finish();
     };
@@ -231,7 +233,7 @@ export function TableDetail({ table, onClose, access }: { table: string; onClose
       </div>
 
       {impact && plan && (
-        <ImpactDrawer title={`Save changes to ${t?.friendlyName ?? table}`} change={impact.change} summary={summarizeImpact(impact.list, impact.kind)} list={impact.list} onCancel={() => { setImpact(null); setBusy(false); }} onConfirm={impact.run} />
+        <ImpactDrawer title={`Save changes to ${t?.friendlyName ?? table}`} change={impact.change} summary={summarizeImpact(impact.list, impact.kind)} list={impact.list} onCancel={() => { setImpact(null); setBusy(false); }} onConfirm={impact.run} refLabel={(raw) => friendlyRef(dict.data!.dictionary, raw)} />
       )}
       {confirmLeave && (
         <ConfirmDialog title="Leave without saving?" confirmLabel="Leave" destructive onConfirm={onClose} onClose={() => setConfirmLeave(false)}>

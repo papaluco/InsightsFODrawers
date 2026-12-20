@@ -76,7 +76,7 @@ describe('SC Admin and settings (PO answer 5, 9)', () => {
     expect(canOpenScAdmin(it101)).toBe(false);
     expect(canOpenScAdmin(support)).toBe(true);
     expect(canOpenAdminTab(support, 'templates')).toBe(true);
-    expect(canOpenAdminTab(platform, 'templates')).toBe(false);
+    expect(canOpenAdminTab(platform, 'templates')).toBe(true); // Prompt 5 item 44: Platform admin sees every area (publishing stays with Customer Support)
     expect(canOpenAdminTab(pm, 'global-dashboards')).toBe(false);
     expect(canOpenAdminTab(platform, 'global-dashboards')).toBe(true);
   });

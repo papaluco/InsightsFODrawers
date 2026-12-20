@@ -10,6 +10,9 @@ import { ScBadge, ScTh, scTd } from '../ui/ScGrid';
 import { ScButton } from '../ui/ScUi';
 import { ErrorNote, Loading, Panel, useLoad, when } from './adminUi';
 
+/** "Cedar Valley Unified", "2 districts" or "District 214". */
+const districtText = (ids: number[]): string => (ids.length === 0 ? 'All districts' : ids.length === 1 ? DEMO_DISTRICTS.find((d) => d.regionId === ids[0])?.name ?? `District ${ids[0]}` : `${ids.length} districts`);
+
 const STATUS_TONE: Record<string, 'yes' | 'danger' | 'warn' | 'info'> = { Success: 'yes', Failed: 'danger', Blocked: 'warn' };
 const BLANK = { status: '', trigger: '', regionId: '', report: '', from: '', to: '' };
 
@@ -44,13 +47,14 @@ export function RunLogTab() {
         {log.error ? <ErrorNote message={log.error} /> : log.loading && !log.data ? <Loading /> : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
-              <thead><tr><ScTh>When</ScTh><ScTh>Who</ScTh><ScTh>Report</ScTh><ScTh>Trigger</ScTh><ScTh className="text-right">Rows</ScTh><ScTh className="text-right">Duration</ScTh><ScTh>Outcome</ScTh><ScTh>Reason</ScTh></tr></thead>
+              <thead><tr><ScTh className="min-w-[160px]">When</ScTh><ScTh className="min-w-[170px]">Who</ScTh><ScTh>District</ScTh><ScTh>Report</ScTh><ScTh>Trigger</ScTh><ScTh className="text-right">Rows</ScTh><ScTh className="text-right">Duration</ScTh><ScTh>Outcome</ScTh><ScTh>Reason</ScTh></tr></thead>
               <tbody>
-                {log.data!.rows.length === 0 && <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-600">No runs match.</td></tr>}
+                {log.data!.rows.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-gray-600">No runs match.</td></tr>}
                 {log.data!.rows.map((r) => (
                   <tr key={r.id}>
-                    <td className={scTd}>{when(r.startedOn)}</td>
-                    <td className={scTd}>{r.userName}</td>
+                    <td className={`${scTd} whitespace-nowrap`}>{when(r.startedOn)}</td>
+                    <td className={`${scTd} whitespace-nowrap`}>{r.userName}</td>
+                    <td className={scTd}>{districtText(r.regionIds)}</td>
                     <td className={scTd}>{r.reportName ?? <span className="text-gray-600">Unsaved query</span>}{r.containsPii && <span title="This run contained PII" className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-900">PII</span>}</td>
                     <td className={scTd}>{r.trigger}</td>
                     <td className={`${scTd} text-right tabular-nums`}>{r.rowCount === null ? '—' : r.rowCount.toLocaleString()}{r.truncated && <span title="Stopped at the row limit"> +</span>}</td>

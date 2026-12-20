@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { canOpenAdminTab, viewerFor } from '../access/access';
 import type { AdminTab, PersonaId } from '../access/personas';
 import {
-  getDictionaryOverview, getHealth, getImpact, getPdfOverview, getRunLog, listAdminTemplates, listAdminUsers, listForValidation, listSmartParameters,
+  cloneDashboard, deleteDashboard, getDashboard, getDictionaryOverview, getHealth, listDashboards, listWidgetViews, saveDashboard, getImpact, getPdfOverview, getRunLog, listAdminTemplates, listAdminUsers, listForValidation, listSmartParameters,
   reassignOwner, saveRules, savePdfTemplate, scanSchema, setNotifyList, setTableStatus,
 } from './adminService';
 
@@ -23,6 +23,7 @@ describe.skipIf(!enabled)('Supabase smoke test: SC Admin (Prompt 4)', () => {
       ['templates', (v) => listAdminTemplates(v)],
       ['smart-parameters', (v) => listSmartParameters(v)],
       ['pdf-template', (v) => getPdfOverview(v)],
+      ['global-dashboards', (v) => listDashboards(v)],
     ];
     for (const id of PERSONAS) {
       const v = as(id);
@@ -83,5 +84,46 @@ describe.skipIf(!enabled)('Supabase smoke test: SC Admin (Prompt 4)', () => {
     expect(blocked.rows.some((r) => r.reason)).toBe(true);
     const mine = await getRunLog(support, { regionId: 102, limit: 20 });
     expect(mine.rows.every((r) => r.regionIds.includes(102))).toBe(true);
+  });
+
+  it('the three seeded dashboards are there, with their widgets and the reports behind them', async () => {
+    const support = as('customer-support');
+    const list = await listDashboards(support);
+    expect(list.map((d) => d.name)).toEqual(expect.arrayContaining(['Data Exchange overview', 'Districts and licensing', 'Global presence']));
+    const dx = await getDashboard(support, 'd_0001');
+    expect(dx.dashboard.widgetCount).toBe(4);
+    expect(dx.widgets.map((w) => w.id).sort()).toEqual(['w_gd_errors', 'w_gd_exceptions', 'w_gd_fail_vendor', 'w_gd_runs_day']);
+    expect(dx.reports.every((r) => r.scopeLevel === 'Global')).toBe(true);
+    const views = await listWidgetViews(support);
+    expect(views.map((v) => v.id)).toEqual(expect.arrayContaining(['w_seed_map', 'w_gd_students', 'w_gd_active', 'w_gd_modules']));
+  });
+
+  it('dashboards are saved with a version, refuse a stale save and an overfull row, and are deleted softly', async () => {
+    const platform = as('platform-admin');
+    const layout = { columns: 12 as const, rows: [{ cells: [{ span: 6, widgetId: 'w_gd_errors' }, { span: 6, widgetId: 'w_gd_active' }] }] };
+    const base = { name: `Smoke dashboard ${Date.now()}`, description: 'made by the smoke test', module: null, filters: [], layout };
+    const made = await saveDashboard(platform, base);
+    try {
+      expect(made.version).toBe(1);
+      const again = await saveDashboard(platform, { ...base, id: made.id, expectedVersion: 1, description: 'changed' });
+      expect(again.version).toBe(2);
+      await expect(saveDashboard(platform, { ...base, id: made.id, expectedVersion: 1 })).rejects.toMatchObject({ kind: 'conflict' });
+      await expect(saveDashboard(platform, { ...base, id: made.id, layout: { columns: 12, rows: [{ cells: [{ span: 8, widgetId: 'w_gd_errors' }, { span: 8, widgetId: 'w_gd_active' }] }] } })).rejects.toMatchObject({ kind: 'invalid' });
+      await expect(saveDashboard(platform, { ...base, id: made.id, layout: { columns: 12, rows: [{ cells: [{ span: 12, widgetId: 'w_nope' }] }] } })).rejects.toMatchObject({ kind: 'invalid' });
+      await expect(saveDashboard(platform, { ...base, name: 'Data Exchange overview' })).rejects.toMatchObject({ kind: 'conflict' }); // names are unique
+      const copy = await cloneDashboard(platform, made.id);
+      expect(copy.name).toBe(`Copy of ${base.name}`);
+      await deleteDashboard(platform, copy.id);
+    } finally {
+      await deleteDashboard(platform, made.id);
+    }
+    expect((await listDashboards(platform)).some((d) => d.id === made.id)).toBe(false);
+  }, 60_000);
+
+  it('only Customer Support and Platform admin may touch dashboards (the database refuses the rest)', async () => {
+    for (const id of ['district-it', 'district-editor', 'module-pm'] as PersonaId[]) {
+      await expect(cloneDashboard(as(id), 'd_0001'), id).rejects.toMatchObject({ kind: 'forbidden' });
+      await expect(deleteDashboard(as(id), 'd_0001'), id).rejects.toMatchObject({ kind: 'forbidden' });
+    }
   });
 });

@@ -10,7 +10,7 @@ import { loadDictionary } from '../../service/queryReportsService';
 import { getDictionaryOverview, getImpact, resolveReviewItem, scanSchema, setTableStatus, type ReviewItem } from '../../service/adminService';
 import { useViewer } from '../../store/prototypeStore';
 import { summarizeImpact } from '../../engine/impact';
-import { buildDictionaryRows, canEditModule, EMPTY_DICTIONARY_FILTERS, filterRows, inReviewQueue, type DictionaryFilters, type DictionaryRow, type TableStatus } from '../../workspace/adminModel';
+import { buildDictionaryRows, canEditModule, friendlyRef, EMPTY_DICTIONARY_FILTERS, filterRows, inReviewQueue, type DictionaryFilters, type DictionaryRow, type TableStatus } from '../../workspace/adminModel';
 import { invalidateDictionary } from '../../workspace/hooks';
 import { ConfirmDialog } from '../../../onboarding/components/ui/primitives';
 import { ScSelect, ScTextField } from '../ui/ScForm';
@@ -128,7 +128,7 @@ export function DictionaryTab() {
               <tbody>
                 {items.map((i) => (
                   <tr key={i.id}>
-                    <td className={scTd}><span className="font-semibold">{i.kind}</span>: {i.table}{i.column ? `.${i.column}` : ''}<p className="text-[13px] text-gray-600">{i.detail}</p></td>
+                    <td className={scTd}><span className="font-semibold">{i.kind}</span>: {dict.data ? friendlyRef(dict.data.dictionary, `${i.table}${i.column ? `.${i.column}` : ''}`) : i.table}<p className="text-[13px] text-gray-600">{i.detail}</p></td>
                     <td className={scTd}>{when(i.foundOn)}</td>
                     <td className={scTd}>{i.affected.length === 0 ? 'None' : i.affected.map((a) => a.name).join(', ')}</td>
                     <td className={scTd}>
@@ -211,6 +211,7 @@ export function DictionaryTab() {
           summary={summarizeImpact(blocking.list, 'Blocked')}
           list={blocking.list}
           onCancel={() => setBlocking(null)}
+          refLabel={(raw) => (dict.data ? friendlyRef(dict.data.dictionary, raw) : raw)}
           onConfirm={async () => {
             await setTableStatus(viewer, blocking.tables, 'blocked');
             showToast(`Blocked. ${blocking.list.length} ${blocking.list.length === 1 ? 'report' : 'reports'} will show Broken after the next validation.`, 'success');

@@ -20,7 +20,6 @@ export function SmartParametersTab() {
   const { showToast } = useToast();
   const list = useLoad(() => listSmartParameters(viewer), [viewer.persona.id]);
   const [edit, setEdit] = useState<SmartParameterRow | null>(null);
-  const nameOf = (id: string | null) => (id ? list.data?.find((p) => p.id === id)?.name ?? id : '—');
 
   return (
     <Panel title="Smart parameters">
@@ -34,7 +33,7 @@ export function SmartParametersTab() {
                   <td className={scTd}><span className="font-semibold">{p.name}</span></td>
                   <td className={scTd}>{p.meaning ?? '—'}</td>
                   <td className={`${scTd} max-w-[360px] text-[13px]`}>{p.resolves_to ?? '—'}</td>
-                  <td className={scTd}>{nameOf(p.depends_on)}</td>
+                  <td className={scTd}>{p.depends_on ? `${p.depends_on} choice` : '—'}</td>
                   <td className={scTd}><ScBadge tone={p.active ? 'yes' : 'no'}>{p.active ? 'Yes' : 'No'}</ScBadge></td>
                   <td className={scTd}><button type="button" className={linkBtn} onClick={() => setEdit(p)}>Edit</button></td>
                 </tr>
@@ -44,7 +43,7 @@ export function SmartParametersTab() {
         </div>
       )}
       {edit && (
-        <EditDrawer row={edit} others={list.data ?? []} onClose={() => setEdit(null)} onSave={async (r) => {
+        <EditDrawer row={edit} onClose={() => setEdit(null)} onSave={async (r) => {
           await saveSmartParameter(viewer, { id: r.id, name: r.name, meaning: r.meaning, dependsOn: r.depends_on, active: r.active });
           invalidateDictionary();
           showToast(`${r.name} saved. ${r.active ? '' : 'It is hidden from the choice lists. '}Reports that already use it keep working.`, 'success');
@@ -56,7 +55,7 @@ export function SmartParametersTab() {
   );
 }
 
-function EditDrawer({ row, others, onClose, onSave }: { row: SmartParameterRow; others: SmartParameterRow[]; onClose: () => void; onSave: (r: SmartParameterRow) => Promise<void> }) {
+function EditDrawer({ row, onClose, onSave }: { row: SmartParameterRow; onClose: () => void; onSave: (r: SmartParameterRow) => Promise<void> }) {
   const [v, setV] = useState(row);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,7 +69,7 @@ function EditDrawer({ row, others, onClose, onSave }: { row: SmartParameterRow; 
       <div className="space-y-5">
         <ScTextField label="Name" required value={v.name} error={error} onChange={(e) => { setV({ ...v, name: e.target.value }); setError(null); }} />
         <ScSelect label="Applies to meaning" value={v.meaning ?? ''} onChange={(e) => setV({ ...v, meaning: e.target.value || null })}><option value="">None</option>{MEANINGS.map((m) => <option key={m}>{m}</option>)}</ScSelect>
-        <ScSelect label="Depends on" value={v.depends_on ?? ''} onChange={(e) => setV({ ...v, depends_on: e.target.value || null })}><option value="">Nothing</option>{others.filter((o) => o.id !== v.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</ScSelect>
+        <ScSelect label="Depends on" hint="The choice that narrows this one, as in a cascading filter: Sites depend on Site type." value={v.depends_on ?? ''} onChange={(e) => setV({ ...v, depends_on: e.target.value || null })}><option value="">Nothing</option>{MEANINGS.filter((m) => m !== v.meaning).map((m) => <option key={m} value={m}>{m}</option>)}</ScSelect>
         <div>
           <p className="mb-1 text-[13px] font-semibold text-gray-900">Resolves to</p>
           <p className="rounded border border-gray-200 bg-gray-50 px-3 py-2 text-[13px] text-gray-800">{v.resolves_to ?? '—'}</p>

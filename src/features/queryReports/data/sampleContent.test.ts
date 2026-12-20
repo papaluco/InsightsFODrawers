@@ -24,8 +24,8 @@ function compile(def: { visual?: never } | { visual?: unknown; sqlText?: string;
 }
 
 describe('sample reports', () => {
-  it('has 16 reports across Data Exchange and System with the required variety', () => {
-    expect(SAMPLE_REPORTS).toHaveLength(16);
+  it('has 21 reports across Data Exchange and System with the required variety', () => {
+    expect(SAMPLE_REPORTS).toHaveLength(21);
     expect(new Set(SAMPLE_REPORTS.map((r) => r.module))).toEqual(new Set(['DataExchange', 'System']));
     expect(SAMPLE_REPORTS.some((r) => r.mode === 'SQL')).toBe(true);
     expect(SAMPLE_REPORTS.some((r) => r.schedule)).toBe(true);
@@ -77,7 +77,9 @@ describe('saved views on the sample reports (Prompt 3, step 8)', async () => {
 
   it('there are a runs-per-day bar, runs by vendor, a vendor × status pivot, an errors-this-week card and a district map', () => {
     const w = withViews.flatMap((r) => (r.views ?? []).filter((v) => v.type === 'widget').map((v) => ({ report: r, name: v.name, type: v.widget!.type })));
-    expect(w.map((x) => `${x.name}:${x.type}`).sort()).toEqual(['District map:map', 'Errors this week:card', 'Runs by vendor:bar', 'Runs per day:bar', 'Vendor by status:pivot']);
+    expect(w.map((x) => `${x.name}:${x.type}`).sort()).toEqual(expect.arrayContaining(['District map:map', 'Errors this week:card', 'Runs by vendor:bar', 'Runs per day:bar', 'Vendor by status:pivot']));
+    // Prompt 5: the Global dashboards' widgets (students by district, active districts, licensed modules, failures, exceptions) are saved views too.
+    expect(w.map((x) => x.name)).toEqual(expect.arrayContaining(['Students by district', 'Active districts', 'Districts by module licensed', 'Failures by vendor', 'Fields with the most exceptions']));
     expect(withViews.find((r) => r.id === 'qr_0013')).toMatchObject({ global: true, regionIds: [] });
   });
 

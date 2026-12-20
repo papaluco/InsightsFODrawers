@@ -1,13 +1,14 @@
 // SC Admin (brief "Screens: Admin"): one admin area serving both products. It opens from the ⚙ on the Query Reports list; each tab
 // follows its own permission, checked here for the menu and again in the database for every call. SchoolCafé style (grids, drawers).
 
-import { Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { canOpenAdminTab, canOpenScAdmin } from '../../access/access';
 import type { AdminTab } from '../../access/personas';
 import { ADMIN_TABS, QR_ROUTES } from '../../routes';
 import { useViewer } from '../../store/prototypeStore';
-import { ComingSoon, ScCard, ScPageHeader } from '../ui/ScUi';
+import { ScCard, ScPageHeader } from '../ui/ScUi';
 import { DictionaryTab } from './DictionaryTab';
+import { GlobalDashboardsTab } from './dashboards/GlobalDashboardsTab';
 import { HealthTab } from './HealthTab';
 import { PdfTemplateTab } from './PdfTemplateTab';
 import { RunLogTab } from './RunLogTab';
@@ -20,10 +21,11 @@ export function ScAdminPage() {
   if (!canOpenScAdmin(viewer)) {
     return (
       <>
-        <ScPageHeader crumbs={[{ label: 'SC Admin' }]} title="SC Admin" />
+        <ScPageHeader crumbs={[{ label: 'Query Reports', to: QR_ROUTES.scQueryReports }]} title="No access" />
         <ScCard className="p-10 text-center">
-          <h2 className="text-lg font-semibold text-gray-900">SC Admin is for CyberSoft roles</h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm text-gray-600">Switch to Customer Support, Platform admin or Module PM in the prototype bar.</p>
+          <h2 className="text-lg font-semibold text-gray-900">You don't have access to this page</h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-gray-600">SC Admin is for CyberSoft staff. If you think you should have it, ask your administrator.</p>
+          <Link to={QR_ROUTES.scQueryReports} className="mt-4 inline-block text-[14px] font-semibold text-primary hover:underline">Back to Query Reports</Link>
         </ScCard>
       </>
     );
@@ -40,9 +42,7 @@ export function ScAdminPage() {
       {tab === 'templates' && <TemplatesAdminTab />}
       {tab === 'smart-parameters' && <SmartParametersTab />}
       {tab === 'pdf-template' && <PdfTemplateTab />}
-      {tab === 'global-dashboards' && (
-        <ComingSoon prompt={5} title={current.label}>Internal Global dashboards (Data Exchange, districts and licenses, customer map) on the widget and dashboard engine.</ComingSoon>
-      )}
+      {tab === 'global-dashboards' && <GlobalDashboardsTab />}
     </>
   );
 }

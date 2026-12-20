@@ -233,6 +233,14 @@ function Viewer({ report, dict, calendars, switches, onEdit, onToast }: {
           <button type="button" onClick={doRun} className="rounded-lg bg-indigo-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-indigo-700">Run</button>
         )}
       </div>
+      {Array.isArray(piiPlan.withheld) && piiPlan.withheld.length > 0 && (
+        <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900">
+          {piiPlan.withheld.length} {piiPlan.withheld.length === 1 ? 'column' : 'columns'} hidden: you don't have PII access.
+        </p>
+      )}
+      {piiPlan.withheld === 'all' && (
+        <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900">This report uses PII columns and you don't have PII access, so it can't run for you.</p>
+      )}
       <ResultsPanel
         run={run} formats={formats} timeZone={timeZone} viewSql={null} dict={dict} tables={[]} audience={{ audience: ctx.audience, piiViewer: ctx.piiViewer }}
         hasContent missingRequired={missing.length > 0} tabs={tabs} tab={activeTab} onTab={setTab} panel={panel} look="insights" viewRows={viewRows}

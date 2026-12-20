@@ -38,7 +38,7 @@ export interface ImpactTarget { table: string; column: string | null }
 export const getDictionaryOverview = (v: Viewer) => call<DictionaryOverview>('qr_admin_dictionary_overview', { p_ctx: ctx(v) });
 export const getImpact = (v: Viewer, targets: ImpactTarget[]) => call<ImpactReport[]>('qr_admin_impact', { p_ctx: ctx(v), p_targets: targets });
 
-export interface AuditChange { field: string; before?: unknown; after?: unknown }
+export interface AuditChange { field: string; before?: unknown; after?: unknown; /** Only on the reserved "_notice" element: what the owners are told (friendly), and how bad it is. */ effect?: string }
 export interface SaveRulesInput {
   table: string;
   tableChanges: Record<string, unknown>;
@@ -120,3 +120,61 @@ export const saveSmartParameter = (v: Viewer, r: { id: string; name: string; mea
 export interface PdfOverview { html: string; placeholders: string[]; updatedOn: string | null; districts: Array<{ regionId: number; name: string; title: string | null; subtitle: string | null }> }
 export const getPdfOverview = (v: Viewer) => call<PdfOverview>('qr_admin_pdf_overview', { p_ctx: ctx(v) });
 export const savePdfTemplate = (v: Viewer, html: string) => call<{ updatedOn: string }>('qr_admin_save_pdf_template', { p_ctx: ctx(v), p_html: html });
+
+// --- Global dashboards (D1-D4) ---------------------------------------------------------------------------
+import type { DashboardFilter, DashboardLayout } from '../workspace/dashboard';
+import type { ParameterDef } from '../engine/parameters';
+import type { VisualDefinition } from '../engine/visual';
+
+export interface DashboardSummary {
+  id: string;
+  version: number;
+  name: string;
+  description: string | null;
+  ownerName: string | null;
+  module: string | null;
+  filters: DashboardFilter[];
+  layout: DashboardLayout;
+  createdOn: string;
+  updatedOn: string;
+  updatedByName: string | null;
+  lastRefreshedOn: string | null;
+  widgetCount: number;
+}
+export interface DashboardWidgetRow {
+  id: string;
+  version: number;
+  type: 'card' | 'bar' | 'line' | 'table' | 'map' | 'pivot';
+  name: string;
+  queryReportId: string;
+  mapping: import('../engine/widget').WidgetMapping;
+  filters: import('../engine/widget').WidgetFilter[];
+  sort: Array<{ by: 'x' | 'y'; dir: 'asc' | 'desc' }>;
+  top: number | null;
+  drill: import('../engine/widget').DrillSpec;
+  format: import('../engine/widget').WidgetFormat;
+}
+export interface DashboardReportRow {
+  id: string;
+  name: string;
+  module: 'System' | 'DataExchange';
+  mode: 'Visual' | 'SQL';
+  scopeLevel: string;
+  regionIds: number[];
+  visual: VisualDefinition | null;
+  sqlText: string | null;
+  parameters: ParameterDef[];
+  ownerName: string | null;
+  health: string;
+}
+export interface DashboardDetail { dashboard: DashboardSummary; widgets: DashboardWidgetRow[]; reports: DashboardReportRow[] }
+export interface PickerView extends DashboardWidgetRow { reportName: string; module: 'System' | 'DataExchange'; scopeLevel: string; report: DashboardReportRow }
+
+export const listDashboards = (v: Viewer) => call<DashboardSummary[]>('qr_admin_dashboards', { p_ctx: ctx(v) });
+export const getDashboard = (v: Viewer, id: string) => call<DashboardDetail>('qr_admin_get_dashboard', { p_ctx: ctx(v), p_id: id });
+export const listWidgetViews = (v: Viewer) => call<PickerView[]>('qr_admin_widget_views', { p_ctx: ctx(v) });
+export interface SaveDashboardInput { id?: string; expectedVersion?: number; name: string; description: string; module: string | null; filters: DashboardFilter[]; layout: DashboardLayout }
+export const saveDashboard = (v: Viewer, d: SaveDashboardInput) => call<DashboardSummary>('qr_admin_save_dashboard', { p_ctx: ctx(v), p_dashboard: d });
+export const cloneDashboard = (v: Viewer, id: string) => call<DashboardSummary>('qr_admin_clone_dashboard', { p_ctx: ctx(v), p_id: id });
+export const deleteDashboard = (v: Viewer, id: string) => call<{ id: string; deleted: boolean }>('qr_admin_delete_dashboard', { p_ctx: ctx(v), p_id: id });
+export const markDashboardRefreshed = (v: Viewer, id: string) => call<{ lastRefreshedOn: string }>('qr_admin_dashboard_refreshed', { p_ctx: ctx(v), p_id: id });
