@@ -1,4 +1,4 @@
-import type { EcoDisadvantage, EcoDisSchoolEligibility, MealEquivalentResponse, RevenuePayload } from "../types";
+import type { EcoDisadvantage, EcoDisSchoolEligibility, MealEquivalent, MealEquivalentResponse, RevenuePayload } from "../types";
 import { ACHIEVED, NOT_ACHIEVED, NOT_CONFIGURED, type Scenario } from "./_common";
 
 const revenueBase: Omit<RevenuePayload, "benchmark" | "benchmarkStatusId" | "revenueDifference" | "revenueDifferencePercentage"> = {
@@ -20,14 +20,23 @@ export const revenue: Scenario<RevenuePayload> = {
   noData: undefined,
 };
 
-const meqList = [
-  { mealType: "Breakfast", mealCount: 48210, saleAmount: "$0.00", mealEquivalentFactor: 0.33, reimbursementRate: "$2.35", meq: 15909.3, mealCategory: "Meals", symbolText: "÷" },
-  { mealType: "Lunch", mealCount: 121450, saleAmount: "$0.00", mealEquivalentFactor: 1, reimbursementRate: "$4.40", meq: 121450, mealCategory: "Meals", symbolText: "×" },
-  { mealType: "Snack", mealCount: 9800, saleAmount: "$0.00", mealEquivalentFactor: 0.25, reimbursementRate: "$1.10", meq: 2450, mealCategory: "Meals", symbolText: "×" },
-  { mealType: "A La Carte", mealCount: 0, saleAmount: "$72,200.75", mealEquivalentFactor: 3.6, reimbursementRate: "$0.00", meq: 20055.76, mealCategory: "A La Carte", symbolText: "÷" },
+// Same shape as the real API: the category is a ready-made phrase that includes the count or dollars, and the
+// factor is display text (the * marks the meal equivalent rate explained in About This Metric).
+const meqRow = (mealType: string, mealCount: number, phrase: string, factor: string): MealEquivalent => ({
+  mealType, mealCount, saleAmount: "$0.00", mealEquivalentFactor: factor, reimbursementRate: "$0.00",
+  meq: mealCount * Number(factor), mealCategory: `${mealCount.toLocaleString("en-US")} ${phrase}`, symbolText: "x",
+});
+const meqList: MealEquivalent[] = [
+  meqRow("Snack", 9800, "student after-school snacks", "0.33"),
+  meqRow("Snack", 620, "adult after-school snacks", "0.67"),
+  meqRow("Breakfast", 48210, "student reimbursable breakfasts", "0.67"),
+  meqRow("Lunch", 107309, "student reimbursable lunches", "1.00"),
+  meqRow("Breakfast", 390, "adult non-reimbursable breakfasts", "0.67"),
+  meqRow("Lunch", 1240, "adult non-reimbursable lunches", "1.00"),
+  { mealType: "A La Carte", mealCount: 0, saleAmount: "$72,200.75", mealEquivalentFactor: "4.78*", reimbursementRate: "$0.00", meq: 72200.75 / 4.78, mealCategory: "$72,200.75 dollars in non-program food sales", symbolText: "÷" },
 ];
 const meqMk = (benchmark: number, status: number): MealEquivalentResponse =>
-  ({ mealEquivalentList: meqList, totalMEQ: 159865.06, benchmark, benchmarkStatusId: status });
+  ({ mealEquivalentList: meqList, totalMEQ: 159865, benchmark, benchmarkStatusId: status });
 export const meqs: Scenario<MealEquivalentResponse> = {
   favorable: meqMk(150000, ACHIEVED),
   unfavorable: meqMk(175000, NOT_ACHIEVED),

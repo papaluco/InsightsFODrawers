@@ -586,6 +586,9 @@ export interface IRevenuePerMeqSummaryArgs {
   /** A benchmark of 0 means none is configured */
   hasBenchmark: boolean;
   totalRevenue: number;
+  /** The two sources combined in the breakdown's "Student Meals" row */
+  studentMealSales: number;
+  studentMealReimbursement: number;
   totalMeqs: number;
   formatCurrency: (value: number) => string;
   formatCount: (value: number) => string;
@@ -596,6 +599,8 @@ export const buildRevenuePerMeqSummary = ({
   benchmark,
   hasBenchmark,
   totalRevenue,
+  studentMealSales,
+  studentMealReimbursement,
   totalMeqs,
   formatCurrency,
   formatCount,
@@ -609,12 +614,28 @@ export const buildRevenuePerMeqSummary = ({
     return [plain("Revenue per MEQ can't be calculated because no meal equivalents were recorded.")];
   }
 
+  // Explains the breakdown's combined "Student Meals" row; left out when there is no such revenue
+  const studentMeals = studentMealSales + studentMealReimbursement;
+  const studentMealSources =
+    studentMeals !== 0
+      ? [
+          plain(' Student Meals revenue of '),
+          neutral(formatCurrency(studentMeals)),
+          plain(' combines '),
+          neutral(formatCurrency(studentMealSales)),
+          plain(' in meal sales and '),
+          neutral(formatCurrency(studentMealReimbursement)),
+          plain(' in reimbursement.'),
+        ]
+      : [];
+
   const earned = [
     plain(' Total revenue of '),
     neutral(formatCurrency(totalRevenue)),
     plain(' was earned across '),
     neutral(formatCount(totalMeqs)),
     plain(' MEQs.'),
+    ...studentMealSources,
   ];
 
   // Not specified by the story: no benchmark states the value and its context only.

@@ -19,7 +19,7 @@ export const cardValuesFavorable: CardValues = {
   Supper: mk(14.2, 10, ACHIEVED),
   Waste: mk(4210.5, 5000, ACHIEVED),
   Meals: mk(152000, 140000, ACHIEVED),
-  MEQs: mk(159865.06, 150000, ACHIEVED),
+  MEQs: mk(159865, 150000, ACHIEVED),
   "Eco Dis": mk(48.5, 45, ACHIEVED),
   "Inventory Value": mk(412350.8, 0),                 // no benchmark/status → neutral card
   "Inventory Turnover Rate": mk("11.4", 10, ACHIEVED), // value is a string for this KPI
@@ -39,7 +39,7 @@ export const cardValuesUnfavorable: CardValues = {
   Supper: mk(6.2, 10, NOT_ACHIEVED),
   Waste: mk(4210.5, 3000, NOT_ACHIEVED),
   Meals: mk(152000, 170000, NOT_ACHIEVED),
-  MEQs: mk(159865.06, 175000, NOT_ACHIEVED),
+  MEQs: mk(159865, 175000, NOT_ACHIEVED),
   "Eco Dis": mk(48.5, 55, NOT_ACHIEVED),
   "Inventory Value": mk(412350.8, 0),
   "Inventory Turnover Rate": mk("11.4", 14, NOT_ACHIEVED),

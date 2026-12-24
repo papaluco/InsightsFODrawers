@@ -985,7 +985,9 @@ export const KPIDetailsPanel: React.FC<KPIDetailsPanelProps> = ({
     }
 
     if (kpi.name === KPI_TYPES.REVENUE_PER_MEQ) {
-      return revenuePerMeqDetails ? <RevenuePerMeqDetails details={revenuePerMeqDetails} /> : null; // NXT-80220
+      return revenuePerMeqDetails ? (
+        <RevenuePerMeqDetails details={revenuePerMeqDetails} meqsResponse={meqsDetails} />
+      ) : null; // NXT-80220
     }
 
     if (kpi.name === KPI_TYPES.MEQS) {

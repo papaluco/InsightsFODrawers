@@ -1,16 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useStore } from '../../../store/useStore';
 import { MealEquivalentResponse } from '../../../types';
 
 interface MEQDetailsProps {
     meqsResponse: MealEquivalentResponse;
-    dateRange: {
+    dateRange?: {
         start: Date;
         end: Date;
     };
+    /** Makes the heading open and close the table, starting closed (Revenue per MEQ drawer, NXT-80220) */
+    collapsible?: boolean;
 }
 
-export const MEQDetails: React.FC<MEQDetailsProps> = ({ meqsResponse }) => {
+export const MEQDetails: React.FC<MEQDetailsProps> = ({ meqsResponse, collapsible = false }) => {
+    const [isExpanded, setIsExpanded] = useState(!collapsible);
     const darkMode = useStore((state) => state.darkMode);
 
     const headingColor = darkMode ? 'text-gray-200' : 'text-gray-700';
@@ -22,11 +26,23 @@ export const MEQDetails: React.FC<MEQDetailsProps> = ({ meqsResponse }) => {
 
     return (
         <div className="space-y-3">
-            <h3 className={`text-base font-semibold ${headingColor}`}>
-                Meal Equivalents (MEQ)
-            </h3>
+            {collapsible ? (
+                <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    onClick={() => setIsExpanded((prev) => !prev)}
+                    className={`flex items-center gap-2 text-base font-semibold text-left ${headingColor}`}
+                >
+                    Meal Equivalents (MEQ)
+                    <ChevronRight className={`w-4 h-4 shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
+                </button>
+            ) : (
+                <h3 className={`text-base font-semibold ${headingColor}`}>
+                    Meal Equivalents (MEQ)
+                </h3>
+            )}
 
-            <div className={`border rounded-lg overflow-hidden ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
+            {isExpanded && <div className={`border rounded-lg overflow-hidden ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
                 <div className="overflow-x-auto">
                     <table className="min-w-full">
                         <thead className={darkMode ? 'bg-gray-800' : 'bg-gray-100'}>
@@ -83,7 +99,7 @@ export const MEQDetails: React.FC<MEQDetailsProps> = ({ meqsResponse }) => {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </div>}
         </div>
     );
 };

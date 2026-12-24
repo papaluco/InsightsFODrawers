@@ -17,8 +17,7 @@ export class RevenuePerMeqExportAdapter implements IKpiExportAdapter {
     const meqs = fmtCount(d.totalMeqs);
     const row = (label: string, revenue: number) => [label, fmtUSD(revenue), '÷', meqs, '=', perMeq(revenue), pct(revenue)];
     return [
-      row('Student Meal Sales', d.totalStudentMealSales),
-      row('Student Meal Reimbursement', d.totalStudentMealReimbursement),
+      row('Student Meals', d.totalStudentMealSales + d.totalStudentMealReimbursement),
       row('Adult', d.adult),
       row('A la Carte', d.totalAlaCarte),
       row('Other', d.totalOther),
@@ -59,6 +58,8 @@ export class RevenuePerMeqExportAdapter implements IKpiExportAdapter {
               benchmark: d.benchmark,
               hasBenchmark,
               totalRevenue: d.totalRevenue,
+              studentMealSales: d.totalStudentMealSales,
+              studentMealReimbursement: d.totalStudentMealReimbursement,
               totalMeqs: d.totalMeqs,
               formatCurrency: fmtUSD,
               formatCount: fmtCount,
@@ -83,7 +84,7 @@ export class RevenuePerMeqExportAdapter implements IKpiExportAdapter {
           type: 'table' as const,
           title: 'Revenue per MEQ Breakdown',
           headers: ['Revenue Source', 'Revenue', '', 'Total MEQs', '', 'Per MEQ', '% of Total'],
-          grandTotalRows: [5],
+          grandTotalRows: [4],
           unbanded: true,
           rows: this.breakdownRows(d),
         },

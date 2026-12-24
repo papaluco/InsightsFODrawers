@@ -409,7 +409,7 @@ export interface MealEquivalent {
   mealType: string;
   mealCount: number;
   saleAmount: string; // assuming currency as string
-  mealEquivalentFactor: number;
+  mealEquivalentFactor: number | string; // the API sends display text, e.g. "1.00" or "4.78*"
   reimbursementRate: string;
   meq: number;
   mealCategory: string;

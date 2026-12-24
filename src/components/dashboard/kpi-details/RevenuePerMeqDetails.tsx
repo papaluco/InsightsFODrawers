@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useStore } from '../../../store/useStore';
-import { RevenuePerMeqPayload } from '../../../types';
+import { MealEquivalentResponse, RevenuePerMeqPayload } from '../../../types';
 import AnalyticsTable, { Column } from '../../Common/analytics-table/AnalyticsTable';
 import { formatCurrency, formatDecimal, formatInteger } from './shared/utils/formatting';
 import { buildRevenuePerMeqSummary } from '../../../utility/kpiSummaries';
 import KpiOverviewPanel from './shared/KpiOverviewPanel';
+import { MEQDetails } from './MEQDetails';
 import { formatSignedDifference } from '../../../utility/kpiDifference';
 
 // NXT-80220. Same structure as RevenueDetails: a collapsible overview (3 summary cards + summary
@@ -13,11 +14,13 @@ import { formatSignedDifference } from '../../../utility/kpiDifference';
 
 interface RevenuePerMeqDetailsProps {
   details: RevenuePerMeqPayload;
+  /** The MEQs response behind Total MEQs; its breakdown is left out when there is none */
+  meqsResponse?: MealEquivalentResponse;
 }
 
 const EM_DASH = '—';
 
-export const RevenuePerMeqDetails: React.FC<RevenuePerMeqDetailsProps> = ({ details }) => {
+export const RevenuePerMeqDetails: React.FC<RevenuePerMeqDetailsProps> = ({ details, meqsResponse }) => {
   const darkMode = useStore((state) => state.darkMode);
   const [isOverviewExpanded, setIsOverviewExpanded] = useState(true);
 
@@ -38,16 +41,18 @@ export const RevenuePerMeqDetails: React.FC<RevenuePerMeqDetailsProps> = ({ deta
     benchmark,
     hasBenchmark,
     totalRevenue,
+    studentMealSales: details.totalStudentMealSales,
+    studentMealReimbursement: details.totalStudentMealReimbursement,
     totalMeqs,
     formatCurrency,
     formatCount: formatInteger,
   });
 
 
-  // Each revenue group comes from the Revenue KPI details (same labels as its Meals / A La Carte / Other tables)
+  // Each revenue group comes from the Revenue KPI details. Student meal sales and reimbursement are one
+  // "Student Meals" row because the same MEQs cover both, so they can't be split between them.
   const groups: { label: string; revenue: number }[] = [
-    { label: "Student Meal Sales", revenue: details.totalStudentMealSales },
-    { label: "Student Meal Reimbursement", revenue: details.totalStudentMealReimbursement },
+    { label: "Student Meals", revenue: details.totalStudentMealSales + details.totalStudentMealReimbursement },
     { label: "Adult", revenue: details.adult },
     { label: "A la Carte", revenue: details.totalAlaCarte },
     { label: "Other", revenue: details.totalOther },
@@ -123,6 +128,14 @@ export const RevenuePerMeqDetails: React.FC<RevenuePerMeqDetailsProps> = ({ deta
         darkMode={darkMode}
         isTotalRow={(row) => row.isTotal === true}
       />
+
+      {/* What Total MEQs is made of: the MEQs drawer's own table, closed by default */}
+      {meqsResponse && (
+        <>
+          <hr className={darkMode ? 'border-gray-700' : 'border-gray-200'} />
+          <MEQDetails meqsResponse={meqsResponse} collapsible />
+        </>
+      )}
 
     </div>
   );
